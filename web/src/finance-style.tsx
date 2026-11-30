@@ -1,4 +1,5 @@
-export const panel = 'rounded-3xl border border-[--line] bg-[--paper]'
+export const panelEdge = 'border border-[--line]'
+export const panel = `rounded-3xl bg-[--paper] ${panelEdge}`
 export const heading = 'text-balance font-bold leading-tight tracking-[-.035em]'
 export const title = `${heading} text-[clamp(1.875rem,1.45rem+1.6vw,2.75rem)]`
 export const subtitle = `${heading} text-[1.375rem]`

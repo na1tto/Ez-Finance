@@ -47,7 +47,7 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => document.fonts.ready.then(() => null))
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    const box = await button(page, page.url() === `${origin}/` && await heading('Resumo mensal').isVisible() ? 'Salvar despesa' : 'Entrar').boundingBox()
+    const box = await button(page, await heading('Resumo mensal').isVisible() ? 'Salvar despesa' : 'Entrar').boundingBox()
     assert(box && box.x >= 0 && box.x + box.width <= width)
     if (screenshots) {
       await mkdir(screenshots, { recursive: true })
@@ -55,7 +55,7 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
       await page.screenshot({ path: join(screenshots, file), fullPage: true })
     }
   }
-  const expenseName = 'Almoço de teste'
+  const expenseName = 'Almoço de teste — ReembolsoCorporativoSemEspaçosParaTestarALeituraEmTelaEstreita'
   await page.goto(origin)
   await heading('Entre na sua conta').waitFor()
   await layout(320, 720, 'entrada-320.png')
@@ -66,10 +66,18 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
   await login({ ...a, password: 'incorreta-ficticia' }, true)
   await text('Não foi possível entrar. Confira o email e a senha da conta de teste.').waitFor()
   assert.equal(await page.getByLabel('Senha', exact).inputValue(), '')
+  const getPattern = '**/v1/monthly?*'
+  await page.route(getPattern, route => route.abort('connectionreset'), { times: 1 })
   await login(a, true)
   await heading('Resumo mensal').waitFor()
+  await text('Não foi possível carregar o resumo.').waitFor()
+  assert.equal(await page.locator('.totals').count(), 0)
+  await button(page, 'Tentar novamente').click()
   await empty()
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
+  await page.getByRole('link', { name: 'Ir para o formulário', ...exact }).press('Enter')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'expense-title')
+  if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-vazio.png'), fullPage: true })
 
   await button(page, 'Salvar despesa').click()
   await text('Informe uma descrição.').waitFor()
@@ -144,11 +152,32 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
   await button(page, 'Mês atual').click()
   await text(expenseName).waitFor()
   await layout(320, 720, 'resumo-320.png')
+  const entry = page.getByRole('button', { name: expenseName, ...exact })
+  async function readableEntry() {
+    const { lines, amountLines } = await entry.evaluate(node => {
+      const rects = element => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return range.getClientRects().length
+      }
+      return { lines: rects(node.querySelector('strong')), amountLines: rects(node.lastElementChild) }
+    })
+    assert(lines > 1, 'A descrição longa deve quebrar sem truncar.')
+    assert.equal(amountLines, 1, 'Os centavos devem ficar na mesma linha que o valor.')
+  }
+  await readableEntry()
+  await page.getByLabel('Categoria do resumo', exact).focus()
+  await page.keyboard.press('Tab')
+  assert(await entry.evaluate(node => node === document.activeElement && getComputedStyle(node).outlineStyle !== 'none'))
+  await page.keyboard.press('Enter')
+  await page.waitForFunction(() => document.activeElement.name === 'description')
+  await button(page, 'Cancelar').press('Enter')
+  await entry.evaluate(node => { if (node !== document.activeElement) throw new Error('O foco não voltou ao lançamento.') })
   await layout(1280, 900, 'resumo-1280.png')
   const worker = browser.serviceWorkers()[0] ?? await browser.waitForEvent('serviceworker', { timeout: 8000 })
   const setZoom = zoom => worker.evaluate(async ({ url, zoom }) => {
     const tabs = await chrome.tabs.query({})
-    const tab = tabs.find(tab => tab.url === url)
+    const tab = tabs.find(tab => tab.url?.split('#')[0] === url)
     await chrome.tabs.setZoom(tab.id, zoom)
     return chrome.tabs.getZoom(tab.id)
   }, { url: `${origin}/`, zoom })
@@ -156,6 +185,7 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
   assert.equal(await setZoom(2), 2)
   await page.waitForFunction(width => innerWidth === width / 2 && devicePixelRatio === 2, previousWidth)
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await readableEntry()
   await page.getByLabel('Descrição', exact).focus()
   await page.keyboard.press('Tab')
   assert.equal(await page.evaluate(() => document.activeElement.name), 'amount')
@@ -166,6 +196,10 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
     const cdp = await browser.newCDPSession(page)
     const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })
     await writeFile(join(screenshots, 'resumo-zoom-200.png'), Buffer.from(data, 'base64'))
+    await page.locator('.ledger').evaluate(panel => panel.scrollIntoView({ block: 'center' }))
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    const ledger = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })
+    await writeFile(join(screenshots, 'resumo-lancamentos-zoom-200.png'), Buffer.from(ledger.data, 'base64'))
     await cdp.detach()
   }
   assert.equal(await setZoom(1), 1)
@@ -174,7 +208,6 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
   let failRead, releaseRead
   const readStarted = new Promise(resolve => { failRead = resolve })
   const readReleased = new Promise(resolve => { releaseRead = resolve })
-  const getPattern = '**/v1/monthly?*'
   await page.route(getPattern, async route => {
     failRead()
     await readReleased
@@ -185,10 +218,12 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
   try {
     await readStarted
     assert.equal(await page.locator('.totals').count(), 0)
+    if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-carregando.png'), fullPage: true })
   } finally { releaseRead() }
   await text('Não foi possível carregar o resumo.').waitFor()
   assert.match(await page.locator('.report .state-box').innerText(), /^Exibindo dados anteriores:/)
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
+  if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-erro.png'), fullPage: true })
   await button(page, 'Tentar novamente').click()
   await empty()
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
@@ -197,8 +232,10 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
   await page.getByLabel('Categoria do resumo').selectOption('income-salary')
   await text('Nenhum lançamento para este filtro.').waitFor()
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
-  await page.getByLabel('Categoria do resumo').selectOption('')
+  await button(page, 'Limpar categoria').press('Enter')
   await text(expenseName).waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'summary-category')
+  assert.equal(await page.getByLabel('Categoria do resumo').inputValue(), '')
   console.log('OK: carregamento, erro com recorte antigo identificado, retry, vazio e filtros de mês/categoria.')
 
   await page.getByLabel('Descrição', exact).fill('Rascunho privado')
