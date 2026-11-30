@@ -1,0 +1,273 @@
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+
+const exact = { exact: true }
+const button = (page, name) => page.getByRole('button', { name, ...exact })
+const clean = text => text.trim().replace(/\s/g, ' ')
+
+export async function browseStage1(browser, [a, b], screenshots, origin) {
+  const page = browser.pages()[0]
+  page.setDefaultTimeout(10000)
+  const exceptions = []
+  page.on('pageerror', error => exceptions.push(error.name))
+  page.on('dialog', dialog => dialog.dismiss())
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window)
+    window.fetch = async (input, init) => {
+      if (typeof input === 'string' && input.startsWith('/v1/monthly?') && window.holdNextMonthly) {
+        window.holdNextMonthly = false
+        // Use the real API, but deliberately deliver its old response even after the UI aborts.
+        const response = await original(input, { ...init, signal: undefined })
+        await new Promise(resolve => { window.releaseOldMonthly = resolve })
+        window.oldMonthlyReleased = true
+        return response
+      }
+      return original(input, init)
+    }
+  })
+  const heading = title => page.getByRole('heading', { name: title, ...exact })
+  const text = value => page.getByText(value, exact)
+  const empty = () => text('Nenhum lançamento neste mês.').waitFor()
+  const amount = () => page.getByLabel('Valor (R$)', exact)
+  const rows = () => page.locator('.ledger li')
+  async function totals(balance, income, expenses) {
+    assert.deepEqual((await page.locator('.totals dd').allTextContents()).map(clean), [balance, income, expenses])
+  }
+  async function login(user, keyboard = false) {
+    await heading('Entre na sua conta').waitFor()
+    await page.getByLabel('Email', exact).fill(user.email)
+    const password = page.getByLabel('Senha', exact)
+    await password.fill(user.password)
+    if (keyboard) await password.press('Enter')
+    else await button(page, 'Entrar').click()
+  }
+  async function layout(width, height, file) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => document.fonts.ready.then(() => null))
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    const box = await button(page, page.url() === `${origin}/` && await heading('Resumo mensal').isVisible() ? 'Salvar despesa' : 'Entrar').boundingBox()
+    assert(box && box.x >= 0 && box.x + box.width <= width)
+    if (screenshots) {
+      await mkdir(screenshots, { recursive: true })
+      // Do not include login credentials; the account and expense shown are fictitious.
+      await page.screenshot({ path: join(screenshots, file), fullPage: true })
+    }
+  }
+  const expenseName = 'Almoço de teste'
+  await page.goto(origin)
+  await heading('Entre na sua conta').waitFor()
+  await layout(320, 720, 'entrada-320.png')
+  await layout(1280, 900, 'entrada-1280.png')
+  await page.keyboard.press('Tab')
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'email')
+  assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none')
+  await login({ ...a, password: 'incorreta-ficticia' }, true)
+  await text('Não foi possível entrar. Confira o email e a senha da conta de teste.').waitFor()
+  assert.equal(await page.getByLabel('Senha', exact).inputValue(), '')
+  await login(a, true)
+  await heading('Resumo mensal').waitFor()
+  await empty()
+  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
+
+  await button(page, 'Salvar despesa').click()
+  await text('Informe uma descrição.').waitFor()
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'description')
+  async function fillExpense(description) {
+    await page.getByLabel('Descrição', exact).fill(description)
+    await amount().fill('35,90')
+    await page.getByLabel('Categoria', exact).selectOption('expense-food')
+  }
+  await fillExpense(expenseName)
+  const normalPost = page.waitForResponse(response => response.url() === `${origin}/v1/expenses`)
+  await button(page, 'Salvar despesa').focus()
+  await page.keyboard.press('Enter')
+  assert.equal((await normalPost).status(), 201)
+  await text(expenseName).waitFor()
+  assert.equal(await rows().count(), 1)
+  await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
+  await page.reload()
+  await text(expenseName).waitFor()
+  assert.equal(await rows().count(), 1)
+  await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
+  console.log('OK: login real, mês vazio, POST 201, lançamento único de R$ 35,90 e três totais após reload.')
+
+  const previousRead = page.waitForResponse(response => response.url().includes('/v1/monthly?'))
+  await button(page, 'Mês anterior').click()
+  const previousMonth = new URL((await previousRead).url()).searchParams.get('month')
+  await empty()
+  const replayName = 'Almoço — teste de replay'
+  await fillExpense(replayName)
+  await page.getByLabel('Data', exact).fill(`${previousMonth}-01`)
+
+  const bodies = []
+  const statuses = []
+  let firstCommitted, releaseFirst
+  const committed = new Promise(resolve => { firstCommitted = resolve })
+  const postRelease = new Promise(resolve => { releaseFirst = resolve })
+  await page.route('**/v1/expenses', async route => {
+    bodies.push(route.request().postData())
+    const response = await route.fetch({ maxRetries: 0 })
+    statuses.push(response.status())
+    if (bodies.length === 1) {
+      firstCommitted()
+      await postRelease
+      await route.abort('connectionreset')
+    } else await route.fulfill({ response })
+  })
+  try {
+    await button(page, 'Salvar despesa').focus()
+    await page.keyboard.press('Enter')
+    await button(page, 'Salvando…').waitFor()
+    assert(await button(page, 'Salvando…').isDisabled())
+    assert(await button(page, 'Sair').isDisabled())
+    await page.locator('.expense form').evaluate(form => { form.requestSubmit(); form.requestSubmit() })
+    await Promise.race([committed, new Promise((_, reject) => setTimeout(() => reject(new Error('POST não respondeu')), 7000).unref())])
+    assert.deepEqual(statuses, [201])
+    assert.equal(bodies.length, 1)
+  } finally { releaseFirst() }
+  await page.getByRole('alert').filter({ hasText: 'Não foi possível confirmar a gravação.' }).waitFor()
+  assert.equal(await amount().inputValue(), '35,90')
+  assert.equal(await page.getByLabel('Descrição', exact).inputValue(), replayName)
+  assert(await amount().isDisabled())
+  await button(page, 'Tentar salvar novamente').click()
+  await text(replayName).waitFor()
+  assert.deepEqual(statuses, [201, 200])
+  assert.equal(bodies[0], bodies[1], 'O replay precisa preservar UUID e corpo byte a byte')
+  assert.match(JSON.parse(bodies[0]).id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  assert.equal(JSON.parse(bodies[0]).amountCents, 3590)
+  assert.equal(await rows().count(), 1)
+  await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
+  console.log('OK: nenhum POST duplicado durante envio; commit 201 descartado; replay 200, mesmo UUID/corpo e uma despesa.')
+
+  await button(page, 'Mês atual').click()
+  await text(expenseName).waitFor()
+  await layout(320, 720, 'resumo-320.png')
+  await layout(1280, 900, 'resumo-1280.png')
+  const worker = browser.serviceWorkers()[0] ?? await browser.waitForEvent('serviceworker', { timeout: 8000 })
+  const setZoom = zoom => worker.evaluate(async ({ url, zoom }) => {
+    const tabs = await chrome.tabs.query({})
+    const tab = tabs.find(tab => tab.url === url)
+    await chrome.tabs.setZoom(tab.id, zoom)
+    return chrome.tabs.getZoom(tab.id)
+  }, { url: `${origin}/`, zoom })
+  const previousWidth = await page.evaluate(() => innerWidth)
+  assert.equal(await setZoom(2), 2)
+  await page.waitForFunction(width => innerWidth === width / 2 && devicePixelRatio === 2, previousWidth)
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.getByLabel('Descrição', exact).focus()
+  await page.keyboard.press('Tab')
+  assert.equal(await page.evaluate(() => document.activeElement.name), 'amount')
+  await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
+  if (screenshots) {
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    const cdp = await browser.newCDPSession(page)
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })
+    await writeFile(join(screenshots, 'resumo-zoom-200.png'), Buffer.from(data, 'base64'))
+    await cdp.detach()
+  }
+  assert.equal(await setZoom(1), 1)
+  console.log('OK: 320×720 e 1280×900, foco/Tab/Enter e zoom real de navegador 200%, sem overflow horizontal.')
+
+  let failRead, releaseRead
+  const readStarted = new Promise(resolve => { failRead = resolve })
+  const readReleased = new Promise(resolve => { releaseRead = resolve })
+  const getPattern = '**/v1/monthly?*'
+  await page.route(getPattern, async route => {
+    failRead()
+    await readReleased
+    await route.abort('connectionreset')
+  }, { times: 1 })
+  await button(page, 'Próximo mês').click()
+  await text('Carregando resumo…').waitFor()
+  try {
+    await readStarted
+    assert.equal(await page.locator('.totals').count(), 0)
+  } finally { releaseRead() }
+  await text('Não foi possível carregar o resumo.').waitFor()
+  assert.match(await page.locator('.report .state-box').innerText(), /^Exibindo dados anteriores:/)
+  await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
+  await button(page, 'Tentar novamente').click()
+  await empty()
+  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
+  await button(page, 'Mês atual').click()
+  await text(expenseName).waitFor()
+  await page.getByLabel('Categoria do resumo').selectOption('income-salary')
+  await text('Nenhum lançamento para este filtro.').waitFor()
+  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
+  await page.getByLabel('Categoria do resumo').selectOption('')
+  await text(expenseName).waitFor()
+  console.log('OK: carregamento, erro com recorte antigo identificado, retry, vazio e filtros de mês/categoria.')
+
+  await page.getByLabel('Descrição', exact).fill('Rascunho privado')
+  await page.evaluate(() => { window.holdNextMonthly = true })
+  await page.getByLabel('Categoria do resumo').selectOption('expense-food')
+  await page.waitForFunction(() => Boolean(window.releaseOldMonthly))
+  await button(page, 'Sair').click()
+  await page.getByRole('dialog').waitFor()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  assert.equal(await page.getByLabel('Descrição', exact).inputValue(), 'Rascunho privado')
+  await button(page, 'Sair').click()
+  await button(page, 'Sair mesmo assim').click()
+  await heading('Entre na sua conta').waitFor()
+  assert.equal(await page.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null), true)
+  assert.equal(await heading('Resumo mensal').count(), 0)
+  await page.reload()
+  await login(b)
+  await empty()
+  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
+  // Reload acima proves logout persisted; exercise a genuine late read without navigating below.
+  assert.equal(await page.getByLabel('Descrição', exact).inputValue(), '')
+  assert.equal(await page.getByLabel('Categoria do resumo').inputValue(), '')
+  assert.equal(await text(expenseName).count(), 0)
+  await button(page, 'Sair').click()
+  await login(a)
+  await text(expenseName).waitFor()
+  await page.evaluate(() => { window.holdNextMonthly = true })
+  await page.getByLabel('Categoria do resumo').selectOption('expense-food')
+  await page.waitForFunction(() => Boolean(window.releaseOldMonthly))
+  await button(page, 'Sair').click()
+  await login(b)
+  await empty()
+  await page.evaluate(() => window.releaseOldMonthly())
+  await page.waitForFunction(() => window.oldMonthlyReleased === true)
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await empty()
+  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
+  assert.equal(await text(expenseName).count(), 0)
+  const otherTab = await browser.newPage()
+  await otherTab.goto(origin)
+  await otherTab.getByText('Nenhum lançamento neste mês.', exact).waitFor()
+  await button(otherTab, 'Sair').click()
+  await heading('Entre na sua conta').waitFor()
+  assert.equal(await heading('Resumo mensal').count(), 0)
+  await otherTab.close()
+  assert.deepEqual(exceptions, [])
+  console.log('OK: logout sem restauração e sincronizado entre abas, descarte de rascunho/filtro, segunda conta isolada e resposta real atrasada de A descartada em B.')
+}
+
+export async function checkDiagnostics(browser, [healthy, degraded, broken]) {
+  const page = await browser.newPage()
+  for (const [port, expected, labels] of [
+    [healthy, [[200, 'ok'], [200, 'ready']], ['Disponível', 'Disponível']],
+    [degraded, [[200, 'ok'], [503, 'unavailable']], ['Disponível', 'Indisponível']],
+    [broken, null, ['Falha de conexão', 'Estado desconhecido']],
+  ]) {
+    const origin = `http://127.0.0.1:${port}`
+    const statuses = await Promise.all(['health', 'ready'].map(async path => {
+      const response = await page.request.get(`${origin}/v1/${path}`)
+      return [response.status(), (await response.json().catch(() => null))?.status ?? null]
+    }))
+    if (expected) assert.deepEqual(statuses, expected)
+    else assert(statuses.every(([status, body]) => status >= 500 && body === null))
+    await page.goto(`${origin}/diagnostico`)
+    await button(page, 'Verificar novamente').click()
+    await page.waitForFunction(() => Array.from(document.querySelectorAll('dd')).every(node => node.textContent !== 'Verificando…'))
+    assert.deepEqual(await page.locator('dd').allTextContents(), labels)
+    console.log(`OK: diagnóstico ${port}: ${JSON.stringify(statuses)} → ${labels.join(' / ')}.`)
+  }
+  await page.close()
+}

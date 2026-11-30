@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict'
+import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { chromium } from 'playwright'
+import { browseStage1, checkDiagnostics } from './stage1-browser.mjs'
+import { browseStage2 } from './stage2-browser.mjs'
+
+const base = 'http://127.0.0.1:54321'
+const ports = (process.env.EZ_WEB_TEST_PORTS ?? '5173,5174,5175,8080,8082').split(',').map(Number)
+assert(ports.length === 5 && new Set(ports).size === 5 && ports.every(port => Number.isInteger(port) && port >= 1024 && port <= 65535), 'Configure cinco portas locais distintas.')
+const [webPort, degradedWebPort, brokenWebPort, apiPort, degradedApiPort] = ports
+const origin = port => `http://127.0.0.1:${port}`
+const publicKey = process.env.EZ_WEB_TEST_PUBLIC
+const admin = process.env.EZ_WEB_TEST_ADMIN
+// Never inherit the fixture admin key in the browser, Vite, Go or Docker.
+delete process.env.EZ_WEB_TEST_ADMIN
+assert(publicKey && admin, 'Execute via stage1-local.ps1 com o Supabase local.')
+const scratch = process.env.EZ_WEB_TEST_TMP
+assert(scratch, 'Diretório temporário não configurado.')
+const dockerContext = execFileSync('docker', ['context', 'show'], { encoding: 'utf8' }).trim()
+const endpoint = execFileSync('docker', ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}', dockerContext], { encoding: 'utf8' }).trim()
+assert(!process.env.DOCKER_HOST && ['npipe:////./pipe/docker_engine', 'npipe:////./pipe/dockerDesktopLinuxEngine'].includes(endpoint), 'Esperado Docker Desktop local.')
+const docker = ['--host', endpoint]
+function container(name, containerPort, hostPort) {
+  const [info] = JSON.parse(execFileSync('docker', [...docker, 'inspect', '--type', 'container', name], { encoding: 'utf8' }))
+  assert(info.Name === `/${name}` && info.State.Running && info.NetworkSettings.Ports[containerPort]?.some(p => p.HostPort === hostPort && ['0.0.0.0', '127.0.0.1'].includes(p.HostIp)), `Contêiner local ${name} indisponível.`)
+  return info.Id
+}
+const db = container('supabase_db_ez-finance', '5432/tcp', '54322')
+container('supabase_kong_ez-finance', '8000/tcp', '54321')
+const sql = input => execFileSync('docker', [...docker, 'exec', '-i', db, 'psql', '-X', '-qAt', '-w', '-v', 'ON_ERROR_STOP=1', '-h', '/var/run/postgresql', '-U', 'supabase_admin', '-d', 'postgres'], { input, encoding: 'utf8' }).trim()
+const run = randomBytes(8).toString('hex')
+const role = `ez_web_${run}`
+const users = []
+const jobs = []
+let roleCreated = false
+let browser
+
+function scram(password) {
+  const salt = randomBytes(16)
+  const key = pbkdf2Sync(password, salt, 4096, 32, 'sha256')
+  const hmac = name => createHmac('sha256', key).update(name).digest()
+  const stored = createHash('sha256').update(hmac('Client Key')).digest('base64')
+  return `SCRAM-SHA-256$4096:${salt.toString('base64')}$${stored}:${hmac('Server Key').toString('base64')}`
+}
+
+async function auth(method, path, body) {
+  return fetch(`${base}/auth/v1/admin/users${path}`, {
+    method, body: body && JSON.stringify(body), redirect: 'error', signal: AbortSignal.timeout(8000),
+    headers: { apikey: admin, Authorization: `Bearer ${admin}`, 'Content-Type': 'application/json' },
+  })
+}
+
+async function start(command, args, env, url, cwd = process.cwd()) {
+  const child = spawn(command, args, { cwd, env: { ...process.env, ...env }, stdio: 'ignore', windowsHide: true })
+  jobs.push(child)
+  let error
+  child.on('error', value => { error = value })
+  for (let n = 0; n < 80; n++) {
+    if (error || child.exitCode !== null) throw new Error(`Processo local não iniciou (${url}; status ${child.exitCode}).`)
+    const response = await fetch(url, { signal: AbortSignal.timeout(500) }).catch(() => null)
+    if (response) return
+    await delay(250)
+  }
+  throw new Error(`Processo local não respondeu em ${url}.`)
+}
+
+async function cleanup() {
+  try { await browser?.close() } finally {
+    for (const job of jobs.reverse()) {
+      if (job.exitCode === null && job.pid) {
+        const exited = once(job, 'exit')
+        job.kill()
+        await exited
+      }
+    }
+    if (roleCreated) {
+      const verified = []
+      for (const { id, email } of users) {
+        const response = await auth('GET', `/${id}`)
+        assert.equal(response.status, 200)
+        const user = await response.json()
+        assert(user.id === id && user.email === email && user.app_metadata?.web_fixture === run, 'Fixture divergente; limpeza interrompida.')
+        verified.push(id)
+      }
+      if (verified.length) {
+        const ids = verified.map(id => `'${id}'::uuid`).join(',')
+        const guard = `user_id IN (${ids}) AND user_id IN (SELECT id FROM auth.users WHERE raw_app_meta_data->>'web_fixture' = '${run}')`
+        sql(`DELETE FROM public.transactions WHERE ${guard};`)
+        assert.equal(sql(`SELECT count(*) FROM public.transactions WHERE user_id IN (${ids});`), '0')
+        for (const id of verified) {
+          const response = await auth('DELETE', `/${id}`)
+          assert(response.ok, `Não foi possível remover uma conta fictícia: HTTP ${response.status}.`)
+          assert.equal((await auth('GET', `/${id}`)).status, 404)
+        }
+      }
+      assert.equal(sql(`SELECT shobj_description(to_regrole('${role}'), 'pg_authid');`), run)
+      assert.equal(sql(`DROP ROLE ${role}; SELECT count(*) FROM pg_roles WHERE rolname = '${role}';`), '0')
+      console.log(`Limpeza: ${verified.length} contas (404), lançamentos e papel efêmero ausentes.`)
+    }
+  }
+}
+
+for (const port of ports) {
+  const result = await fetch(origin(port), { signal: AbortSignal.timeout(700) }).catch(() => null)
+  assert(!result, `A porta ${port} já está em uso. Não encerraremos processos existentes.`)
+}
+await mkdir(scratch, { recursive: true })
+const temp = await mkdtemp(join(scratch, 'ez-stage1-'))
+try {
+  console.log(`Fixture web local: ${run}`)
+  const exe = join(temp, 'api.exe')
+  execFileSync('go', ['build', '-o', exe, './cmd/api'], { cwd: resolve('../api'), stdio: 'inherit' })
+  const password = randomBytes(24).toString('hex')
+  sql(`BEGIN; CREATE ROLE ${role} LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '${scram(password)}'; GRANT authenticated TO ${role}; COMMENT ON ROLE ${role} IS '${run}'; COMMIT;`)
+  roleCreated = true
+  for (const side of ['a', 'b']) {
+    const email = `ez-web-${side}-${run}@example.com`
+    const password = randomBytes(20).toString('hex') + '!Aa1'
+    const response = await auth('POST', '', { email, password, email_confirm: true, app_metadata: { web_fixture: run } })
+    assert(response.ok, `Criação de fixture Auth falhou: HTTP ${response.status}.`)
+    const user = await response.json()
+    assert(/^[0-9a-f-]{36}$/.test(user.id) && user.email === email && user.app_metadata?.web_fixture === run)
+    users.push({ id: user.id, email, password })
+  }
+  const goEnv = { SUPABASE_URL: base, SUPABASE_PUBLIC_KEY: publicKey }
+  const viteEnv = { VITE_SUPABASE_URL: base, VITE_SUPABASE_PUBLIC_KEY: publicKey }
+  await start(exe, [], { ...goEnv, API_ADDR: `127.0.0.1:${apiPort}`, DATABASE_URL: `postgres://${role}:${password}@127.0.0.1:54322/postgres?sslmode=disable&connect_timeout=2` }, `${origin(apiPort)}/v1/health`, resolve('../api'))
+  const vite = resolve('node_modules/vite/bin/vite.js')
+  const startVite = (port, target) => start(process.execPath, [vite, '--port', String(port), '--strictPort'], { ...viteEnv, EZ_API_TARGET: origin(target) }, origin(port))
+  await startVite(webPort, apiPort)
+  await start(exe, [], { ...goEnv, API_ADDR: `127.0.0.1:${degradedApiPort}`, DATABASE_URL: 'postgres://fixture:fixture@127.0.0.1:1/postgres?sslmode=disable&connect_timeout=1' }, `${origin(degradedApiPort)}/v1/health`, resolve('../api'))
+  await startVite(degradedWebPort, degradedApiPort)
+  await startVite(brokenWebPort, 1)
+
+  const extension = join(temp, 'zoom')
+  await mkdir(extension)
+  await writeFile(join(extension, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'Stage 1 zoom check', version: '1.0', permissions: ['tabs'], background: { service_worker: 'zoom.js' } }))
+  await writeFile(join(extension, 'zoom.js'), 'chrome.runtime.onInstalled.addListener(() => {});')
+  browser = await chromium.launchPersistentContext(join(temp, 'profile'), {
+    channel: 'chromium', viewport: { width: 1280, height: 900 },
+    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+  })
+  const screenshots = process.env.EZ_WEB_TEST_SCREENSHOTS
+  await browseStage1(browser, users, screenshots, origin(webPort))
+  await checkDiagnostics(browser, [webPort, degradedWebPort, brokenWebPort])
+  if (process.env.EZ_WEB_TEST_STAGE2 === '1') await browseStage2(browser, users, screenshots, origin(webPort))
+} finally {
+  await cleanup()
+  await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 })
+}

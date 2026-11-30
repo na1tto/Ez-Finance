@@ -1,0 +1,110 @@
+package main
+
+import (
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestLoadDBConfigFallsBackToDotEnv(t *testing.T) {
+	const fileDSN = "postgres://fixture@127.0.0.1:54322/postgres?sslmode=disable&connect_timeout=2"
+	const processDSN = "postgres://process@localhost/postgres"
+	dir := t.TempDir()
+	t.Chdir(dir)
+	t.Setenv("DATABASE_URL", "")
+	if err := os.Unsetenv("DATABASE_URL"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("# local fixture\r\nDATABASE_URL="+fileDSN+"\r\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DB_MAX_OPEN", "5")
+	t.Setenv("DB_MAX_IDLE", "2")
+	t.Setenv("DB_MAX_IDLE_TIME", "5m")
+	for _, tc := range []struct {
+		name string
+		set  bool
+		dsn  string
+		want string
+	}{
+		{name: "from file", want: fileDSN},
+		{name: "from process", set: true, dsn: processDSN, want: processDSN},
+		{name: "explicit empty process value", set: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.set {
+				t.Setenv("DATABASE_URL", tc.dsn)
+			}
+			cfg, err := loadDBConfig()
+			if tc.want == "" {
+				if err == nil || !strings.HasPrefix(err.Error(), "DATABASE_URL:") {
+					t.Fatal("expected a DATABASE_URL error")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.dsn != tc.want || os.Getenv("DATABASE_URL") != tc.dsn {
+				t.Fatal("wrong database URL source or process environment was modified")
+			}
+		})
+	}
+}
+
+func TestRunNamesInvalidConfigWithoutValues(t *testing.T) {
+	const invalid = "DO_NOT_LOG_FIXTURE"
+	const fixtureDSN = "postgres://fixture@127.0.0.1:1/postgres?sslmode=disable&connect_timeout=1"
+
+	for _, tc := range []struct {
+		name string
+		vars map[string]string
+		want string
+	}{
+		{name: "missing database URL", vars: map[string]string{"DATABASE_URL": ""}, want: "DATABASE_URL:"},
+		{name: "malformed open limit", vars: map[string]string{"DB_MAX_OPEN": invalid}, want: "DB_MAX_OPEN:"},
+		{name: "zero open limit", vars: map[string]string{"DB_MAX_OPEN": "0"}, want: "DB_MAX_OPEN:"},
+		{name: "malformed idle limit", vars: map[string]string{"DB_MAX_IDLE": invalid}, want: "DB_MAX_IDLE:"},
+		{name: "negative idle limit", vars: map[string]string{"DB_MAX_IDLE": "-1"}, want: "DB_MAX_IDLE:"},
+		{name: "idle above open", vars: map[string]string{"DB_MAX_OPEN": "1"}, want: "DB_MAX_IDLE:"},
+		{name: "malformed idle duration", vars: map[string]string{"DB_MAX_IDLE_TIME": invalid}, want: "DB_MAX_IDLE_TIME:"},
+		{name: "zero idle duration", vars: map[string]string{"DB_MAX_IDLE_TIME": "0s"}, want: "DB_MAX_IDLE_TIME:"},
+		{name: "missing auth URL", vars: map[string]string{"SUPABASE_PUBLIC_KEY": "fixture-key"}, want: "SUPABASE_URL:"},
+		{name: "missing auth key", vars: map[string]string{"SUPABASE_URL": "https://example.test"}, want: "SUPABASE_PUBLIC_KEY:"},
+		{name: "explicitly empty auth URL", vars: map[string]string{"SUPABASE_URL": ""}, want: "SUPABASE_URL:"},
+		{name: "malformed auth URL", vars: map[string]string{
+			"SUPABASE_URL":        "https://example.test/?" + invalid,
+			"SUPABASE_PUBLIC_KEY": "fixture-key",
+		}, want: "SUPABASE_URL:"},
+		{name: "secret auth key", vars: map[string]string{
+			"SUPABASE_URL":        "https://example.test",
+			"SUPABASE_PUBLIC_KEY": "sb_secret_" + invalid,
+		}, want: "SUPABASE_PUBLIC_KEY:"},
+		{name: "invalid listen address", vars: map[string]string{
+			"API_ADDR":            invalid,
+			"SUPABASE_URL":        "https://example.test",
+			"SUPABASE_PUBLIC_KEY": "fixture-key",
+		}, want: "API_ADDR:"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("DATABASE_URL", fixtureDSN)
+			t.Setenv("API_ADDR", invalid)
+			for _, name := range []string{"DB_MAX_OPEN", "DB_MAX_IDLE", "DB_MAX_IDLE_TIME", "SUPABASE_URL", "SUPABASE_PUBLIC_KEY"} {
+				t.Setenv(name, "")
+				if err := os.Unsetenv(name); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for name, value := range tc.vars {
+				t.Setenv(name, value)
+			}
+			err := run(slog.New(slog.NewJSONHandler(io.Discard, nil)))
+			if err == nil || !strings.HasPrefix(err.Error(), tc.want) || strings.Contains(err.Error(), invalid) {
+				t.Errorf("expected a sanitized error starting with %q, got %v", tc.want, err)
+			}
+		})
+	}
+}

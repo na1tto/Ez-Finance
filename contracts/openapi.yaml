@@ -1,0 +1,573 @@
+openapi: 3.0.3
+info:
+  title: Ez Finance
+  version: 0.1.0
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /v1/health:
+    get:
+      summary: Verificar a disponibilidade da API
+      security: []
+      tags:
+        - Implementado
+      operationId: health
+      responses:
+        '200':
+          description: Disponível
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - ok
+              example:
+                status: ok
+  /v1/ready:
+    get:
+      summary: Verificar a conexão com o banco
+      security: []
+      tags:
+        - Implementado
+      operationId: readiness
+      responses:
+        '200':
+          description: Disponível
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - ready
+              example:
+                status: ready
+        '503':
+          description: Banco indisponível
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - status
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - unavailable
+              example:
+                status: unavailable
+  /v1/expenses:
+    post:
+      summary: Criar despesa
+      tags:
+        - Implementado
+      security:
+        - Supabase: []
+      operationId: createExpense
+      description: >-
+        Implementado e verificado no Supabase local. Dono derivado da sessão validada.
+        Mesmo UUID e mesmos campos normalizados retomam o resultado
+        autorizado, inclusive após perda da resposta. Campos divergentes ou UUID de outra conta
+        geram o mesmo conflito, sem devolver o lançamento. A criação implica kind expense.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseInput'
+            example:
+              id: 41992281-26da-4400-89cc-52117832c18e
+              description: Almoço
+              amountCents: 3590
+              occurredOn: '2026-11-12'
+              categoryId: expense-food
+      responses:
+        '200':
+          description: Operação retomada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+              example:
+                id: 41992281-26da-4400-89cc-52117832c18e
+                description: Almoço
+                amountCents: 3590
+                occurredOn: '2026-11-12'
+                categoryId: expense-food
+                kind: expense
+        '201':
+          description: Criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+              example:
+                id: 41992281-26da-4400-89cc-52117832c18e
+                description: Almoço
+                amountCents: 3590
+                occurredOn: '2026-11-12'
+                categoryId: expense-food
+                kind: expense
+        '400':
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: invalid_input
+        '401':
+          description: Sessão inválida ou expirada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: invalid_session
+        '409':
+          description: Conflito de UUID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: conflict
+        '503':
+          description: Serviço indisponível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: unavailable
+  /v1/incomes:
+    post:
+      summary: Criar receita
+      tags: [Implementado]
+      operationId: createIncome
+      security: [{Supabase: []}]
+      description: Cria receita com UUID estável; repetição da mesma intenção retorna 200.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncomeInput'
+            example: {id: '41992281-26da-4400-89cc-52117832c18e', description: Salário, kind: income, amountCents: 300000, occurredOn: '2026-11-12', categoryId: income-salary}
+      responses:
+        '200': {$ref: '#/components/responses/Income'}
+        '201': {$ref: '#/components/responses/Income'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/InvalidSession'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/transactions/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      summary: Ler lançamento ou comprovante de operação
+      tags: [Implementado]
+      operationId: getTransaction
+      security: [{Supabase: []}]
+      description: >-
+        Sem UUID de operação lê o registro autorizado. Com X-Operation-Id, requer
+        comprovante da operação original para este titular e lançamento. A consulta
+        pode retornar comprovante de exclusão mesmo sem a linha; 404 não confirma exclusão.
+      parameters:
+        - in: header
+          name: X-Operation-Id
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Lançamento ou comprovante da operação confirmada
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Expense'
+                  - $ref: '#/components/schemas/Income'
+                  - $ref: '#/components/schemas/OperationReceipt'
+              examples:
+                transaction:
+                  value: {id: '41992281-26da-4400-89cc-52117832c18e', description: Salário, kind: income, amountCents: 300000, occurredOn: '2026-11-12', categoryId: income-salary}
+                deleted:
+                  value: {operationId: '569f0829-97da-4ada-863a-49acc091a8cc', id: '41992281-26da-4400-89cc-52117832c18e', method: DELETE}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/InvalidSession'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    put:
+      summary: Substituir os campos editáveis do lançamento
+      tags: [Implementado]
+      operationId: replaceTransaction
+      security: [{Supabase: []}]
+      description: Substitui todos os campos editáveis. ID, titular e criação são imutáveis.
+      parameters:
+        - $ref: '#/components/parameters/OperationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionFields'
+            example: {description: Extra, kind: income, amountCents: 4900, occurredOn: '2026-10-22', categoryId: income-extra}
+      responses:
+        '200': {$ref: '#/components/responses/Receipt'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/InvalidSession'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    delete:
+      summary: Excluir lançamento e retornar comprovante
+      tags: [Implementado]
+      operationId: deleteTransaction
+      security: [{Supabase: []}]
+      parameters:
+        - $ref: '#/components/parameters/OperationId'
+      responses:
+        '200': {$ref: '#/components/responses/Receipt'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/InvalidSession'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/monthly:
+    get:
+      summary: Consultar lançamentos e totais do recorte mensal
+      tags:
+        - Implementado
+      security:
+        - Supabase: []
+      operationId: getMonth
+      description: >-
+        Implementado e verificado no Supabase local. Lista completa e totais do mesmo usuário,
+        mês civil e categoria opcional.
+        Ordenação occurredOn DESC, id DESC. Saldo = receitas menos despesas. O exemplo mostra a
+        primeira despesa de um mês anteriormente vazio.
+      parameters:
+        - in: query
+          name: month
+          required: true
+          schema:
+            type: string
+            pattern: ^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$
+        - in: query
+          name: categoryId
+          schema:
+            type: string
+            enum:
+              - expense-food
+              - expense-transport
+              - expense-leisure
+              - expense-health
+              - expense-education
+              - expense-other
+              - income-salary
+              - income-extra
+              - income-yield
+              - income-other
+      responses:
+        '200':
+          description: Consulta mensal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Month'
+              example:
+                month: 2026-11
+                items:
+                  - id: 41992281-26da-4400-89cc-52117832c18e
+                    description: Almoço
+                    amountCents: 3590
+                    occurredOn: '2026-11-12'
+                    categoryId: expense-food
+                    kind: expense
+                totals:
+                  incomeCents: 0
+                  expenseCents: 3590
+                  balanceCents: -3590
+        '400':
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: invalid_input
+        '401':
+          description: Sessão inválida ou expirada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: invalid_session
+        '503':
+          description: Serviço indisponível
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: unavailable
+components:
+  parameters:
+    OperationId:
+      in: header
+      name: X-Operation-Id
+      required: true
+      description: UUID único desta operação. Reconcilie via GET, sem reenviar a mutação.
+      schema: {type: string, format: uuid}
+  responses:
+    Income:
+      description: Receita confirmada
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Income'}
+          example: {id: '41992281-26da-4400-89cc-52117832c18e', description: Salário, kind: income, amountCents: 300000, occurredOn: '2026-11-12', categoryId: income-salary}
+    Receipt:
+      description: Comprovante emitido após commit confirmado. Disponível neste processo por 10 minutos.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/OperationReceipt'}
+          example: {operationId: '569f0829-97da-4ada-863a-49acc091a8cc', id: '41992281-26da-4400-89cc-52117832c18e', method: PUT}
+    InvalidInput:
+      description: Entrada inválida
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {code: invalid_input}
+    InvalidSession:
+      description: Sessão inválida
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {code: invalid_session}
+    NotFound:
+      description: Lançamento ou comprovante inexistente ou inacessível
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {code: not_found}
+    Conflict:
+      description: UUID em conflito
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {code: conflict}
+    Unavailable:
+      description: Serviço indisponível (não comprova ausência de commit)
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {code: unavailable}
+  securitySchemes:
+    Supabase:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    IncomeInput:
+      $ref: '#/components/schemas/Income'
+    TransactionFields:
+      type: object
+      additionalProperties: false
+      required: [kind, description, amountCents, occurredOn, categoryId]
+      properties:
+        kind: {type: string, enum: [income, expense]}
+        description: {type: string, minLength: 1}
+        amountCents: {type: integer, minimum: 1, maximum: 99999999}
+        occurredOn: {type: string, format: date, description: 'Dia civil até hoje em America/Sao_Paulo.'}
+        categoryId: {type: string, description: 'Categoria existente e compatível com o tipo.'}
+    OperationReceipt:
+      type: object
+      additionalProperties: false
+      required: [operationId, id, method]
+      properties:
+        operationId: {type: string, format: uuid}
+        id: {type: string, format: uuid}
+        method: {type: string, enum: [PUT, DELETE]}
+    ExpenseInput:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - description
+        - amountCents
+        - occurredOn
+        - categoryId
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID estável gerado para a intenção de criação.
+        description:
+          type: string
+          minLength: 1
+          pattern: \S
+          description: Aparar espaços externos conforme ECMAScript.
+        amountCents:
+          type: integer
+          minimum: 1
+          maximum: 99999999
+        occurredOn:
+          type: string
+          format: date
+          description: Dia civil YYYY-MM-DD, anos 0001–9999, até hoje em America/Sao_Paulo.
+        categoryId:
+          type: string
+          enum:
+            - expense-food
+            - expense-transport
+            - expense-leisure
+            - expense-health
+            - expense-education
+            - expense-other
+    Expense:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - description
+        - amountCents
+        - occurredOn
+        - categoryId
+        - kind
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID estável gerado para a intenção de criação.
+        description:
+          type: string
+          minLength: 1
+          pattern: \S
+          description: Aparar espaços externos conforme ECMAScript.
+        amountCents:
+          type: integer
+          minimum: 1
+          maximum: 99999999
+        occurredOn:
+          type: string
+          format: date
+          description: Dia civil YYYY-MM-DD, anos 0001–9999, até hoje em America/Sao_Paulo.
+        categoryId:
+          type: string
+          enum:
+            - expense-food
+            - expense-transport
+            - expense-leisure
+            - expense-health
+            - expense-education
+            - expense-other
+        kind:
+          type: string
+          enum:
+            - expense
+    Income:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - description
+        - amountCents
+        - occurredOn
+        - categoryId
+        - kind
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID estável gerado para a intenção de criação.
+        description:
+          type: string
+          minLength: 1
+          pattern: \S
+          description: Aparar espaços externos conforme ECMAScript.
+        amountCents:
+          type: integer
+          minimum: 1
+          maximum: 99999999
+        occurredOn:
+          type: string
+          format: date
+          description: Dia civil YYYY-MM-DD, anos 0001–9999, até hoje em America/Sao_Paulo.
+        categoryId:
+          type: string
+          enum:
+            - income-salary
+            - income-extra
+            - income-yield
+            - income-other
+        kind:
+          type: string
+          enum:
+            - income
+    Month:
+      type: object
+      additionalProperties: false
+      required:
+        - month
+        - items
+        - totals
+      properties:
+        month:
+          type: string
+          pattern: ^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$
+        items:
+          type: array
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/Expense'
+              - $ref: '#/components/schemas/Income'
+        totals:
+          type: object
+          additionalProperties: false
+          required:
+            - incomeCents
+            - expenseCents
+            - balanceCents
+          properties:
+            incomeCents:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            expenseCents:
+              type: integer
+              minimum: 0
+              maximum: 9007199254740991
+            balanceCents:
+              type: integer
+              minimum: -9007199254740991
+              maximum: 9007199254740991
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - invalid_input
+            - invalid_session
+            - conflict
+            - unavailable
+            - not_found

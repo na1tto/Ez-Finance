@@ -1,0 +1,77 @@
+package finance
+
+import (
+	"errors"
+	"strings"
+	"time"
+)
+
+const (
+	IncomeKind  = "income"
+	ExpenseKind = "expense"
+)
+
+var (
+	ErrCreateConflict      = errors.New("transaction UUID conflict")
+	ErrTransactionNotFound = errors.New("transaction or operation receipt not found")
+	ErrOperationConflict   = errors.New("operation ID already used")
+)
+
+// TransactionFields are the fields an owner can replace.
+type TransactionFields struct {
+	Kind        string
+	Description string
+	AmountCents int64
+	OccurredOn  string
+	CategoryID  string
+}
+
+type Transaction struct {
+	ID string
+	TransactionFields
+}
+
+// Operation identifies a mutation for one authenticated subject.
+type Operation struct {
+	ID          string
+	OperationID string
+}
+
+type Replacement struct {
+	Operation
+	Fields TransactionFields
+}
+
+type OperationReceipt struct {
+	Operation
+	Method string
+}
+
+// NormalizeID accepts only a hyphenated UUID and returns its canonical spelling.
+func NormalizeID(id string) (string, bool) {
+	if !expenseUUID.MatchString(id) {
+		return "", false
+	}
+	return strings.ToLower(id), true
+}
+
+func NormalizeTransactionFields(input TransactionFields, now time.Time) (TransactionFields, bool) {
+	var categoryOK bool
+	switch input.Kind {
+	case IncomeKind:
+		categoryOK = validIncomeCategory(input.CategoryID)
+	case ExpenseKind:
+		categoryOK = ValidExpenseCategory(input.CategoryID)
+	}
+	if !categoryOK || input.AmountCents < 1 || input.AmountCents > 99_999_999 {
+		return TransactionFields{}, false
+	}
+	input.Description = strings.Trim(input.Description, expenseTrim)
+	if input.Description == "" || strings.ContainsRune(input.Description, 0) {
+		return TransactionFields{}, false
+	}
+	if !validExpenseDate(input.OccurredOn, now) {
+		return TransactionFields{}, false
+	}
+	return input, true
+}

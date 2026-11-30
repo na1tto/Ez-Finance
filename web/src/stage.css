@@ -1,0 +1,24 @@
+@font-face { font-family: Manrope; src: url('./fonts/Manrope_400Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Manrope; src: url('./fonts/Manrope_600SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
+@font-face { font-family: Manrope; src: url('./fonts/Manrope_700Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+
+.stage {
+  --canvas: #f4fbf7;
+  --paper: #fbfefd;
+  --wash: #e6f7ed;
+  --hover: #d6f1e3;
+  --line: #acdec8;
+  --control-line: #638875;
+  --ink: #1d3b31;
+  --muted: #47685b;
+  --action: #145747;
+  --action-hover: #104637;
+  --logo: #44ba5d;
+  --error-text: #a42611;
+  --error-paper: #fff8f7;
+  --error-hover: #87200f;
+}
+
+.stage :focus-visible { outline: 3px solid var(--action); outline-offset: 3px; }
+.stage a { text-decoration: underline; text-underline-offset: .2em; }
+.stage a:hover { text-decoration-thickness: .15em; }
