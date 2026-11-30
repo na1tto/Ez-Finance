@@ -18,9 +18,9 @@ import (
 )
 
 // readinessProbe keeps driver details behind the bootstrap boundary.
-func readinessProbe(ping func(context.Context) error) func(context.Context) string {
+func readinessProbe(check func(context.Context) error) func(context.Context) string {
 	return func(ctx context.Context) string {
-		if err := ping(ctx); err != nil {
+		if err := check(ctx); err != nil {
 			return db.FailureReason(err)
 		}
 		return ""
@@ -50,7 +50,7 @@ func run(logger *slog.Logger) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := store.Ping(ctx); err != nil {
+	if err := store.CheckReadiness(ctx); err != nil {
 		logger.Warn("database probe",
 			"ready", false,
 			"reason", db.FailureReason(err),
@@ -89,7 +89,7 @@ func run(logger *slog.Logger) error {
 func apiRoutes(logger *slog.Logger, verify func(*http.Request) (string, error), store *db.Store) http.Handler {
 	return httpapi.New(httpapi.Dependencies{
 		Logger:              logger,
-		ProbeDatabase:       readinessProbe(store.Ping),
+		ProbeDatabase:       readinessProbe(store.CheckReadiness),
 		VerifySession:       verify,
 		CreateExpense:       store.CreateExpense,
 		GetMonth:            store.GetMonth,

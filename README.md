@@ -70,7 +70,7 @@ pwsh -NoProfile -File testdata/rls.ps1 -Expenses
 
 Use o Bearer do usuário e configure `DATABASE_URL` com um login dedicado `NOINHERIT`, membro apenas de `authenticated`, sem privilégios diretos nas tabelas financeiras e sem `BYPASSRLS`. Não use a credencial administrativa exibida pelo Supabase CLI para o POST. O dono vem da sessão verificada e é aplicado por `WithIdentity` na transação.
 
-Se `/v1/ready` e o GET mensal autenticado retornarem `200`, mas o POST válido retornar `503`, confira o papel efetivo do login em `DATABASE_URL` antes de investigar o formulário. O probe de prontidão só verifica a conexão; a gravação também recusa papéis inseguros, como o `postgres` local com `BYPASSRLS`. Depois de corrigir a configuração e reiniciar a API, use **Tentar salvar novamente** no formulário aberto para manter o UUID original.
+`/v1/ready` verifica o papel e o contexto de RLS exigidos pela gravação. Se retornar `503` com `unsafe_database_role` ou `database_role_permission_denied` no log da API, não use `postgres`: reinicie com o login dedicado ou com o launcher local abaixo. Com `ready` em `200`, use **Tentar salvar novamente** no formulário aberto, sem recarregar a página, para manter o UUID original.
 
 Envie um UUID estável por intenção de criação. O POST retorna `201` na criação e `200` se o UUID e os campos normalizados coincidirem com uma despesa do próprio usuário. UUID alheio ou dados divergentes retornam somente `409 {"code":"conflict"}`.
 
@@ -148,7 +148,7 @@ Fundação local em `C:\Go\ez-finance`. O aplicativo Expo, os scripts de raiz, a
 
 ## Iniciar no PowerShell
 
-Pré-requisitos locais: PowerShell 7.1 ou superior (`pwsh`, para `Read-Host -MaskInput`), Go 1.25.3 ou superior, Node 22.18 ou superior com npm, Docker Desktop com engine Linux, acesso às dependências ou caches completos e a configuração de desenvolvimento do Expo. Use três terminais.
+Pré-requisitos locais: PowerShell 7.2 ou superior (`pwsh`), Go 1.25.3 ou superior, Node 22.18 ou superior com npm, Docker Desktop com engine Linux, acesso às dependências ou caches completos e a configuração de desenvolvimento do Expo. Use três terminais.
 
 **1. Supabase.** Na raiz que contém a configuração existente, inicie a stack caso esteja parada. Portas locais: API/Auth `54321`, PostgreSQL `54322`, Studio `54323`. Consulte a URL do banco e a chave pública no terminal privado e mantenha credenciais fora do histórico e dos arquivos versionados. Para reprodução manual, crie e confirme somente contas fictícias em **Authentication → Users** no Studio local.
 
@@ -158,7 +158,16 @@ npx --yes supabase@2.120.0 start
 npx --yes supabase@2.120.0 status
 ```
 
-**2. API.** Em `api/.env` (ignorado pelo Git), coloque a linha abaixo e substitua `USUARIO` e `SENHA` pelos dados do login dedicado descrito no início deste README. Codifique caracteres reservados das credenciais na URL. Não use a credencial administrativa do Supabase CLI.
+**2. API.** Para desenvolvimento com Docker Desktop, pare a API antiga com Ctrl+C no terminal dela e inicie assim:
+
+```powershell
+cd C:\Go\ez-finance\api
+pwsh -NoProfile -File start-local.ps1
+```
+
+O launcher pede a chave pública do Supabase local se ela não estiver no ambiente e cria um login dedicado só para aquela execução. Não lê nem sobrescreve `api/.env` para escolher a credencial e não altera contas nem lançamentos. Remove apenas o login marcado que criou ao encerrar normalmente; se o processo for morto à força, conserve o nome impresso para identificar o papel residual, sem apagar outros logins.
+
+**Alternativa com um login dedicado já provisionado.** Em `api/.env` (ignorado pelo Git), coloque a linha abaixo e substitua `USUARIO` e `SENHA` pelos dados desse login. Codifique caracteres reservados das credenciais na URL. Não use a credencial administrativa do Supabase CLI.
 
 ```dotenv
 DATABASE_URL=postgres://USUARIO:SENHA@127.0.0.1:54322/postgres?sslmode=disable&connect_timeout=2
@@ -228,7 +237,7 @@ Comece pelo [mapa de rotas Chi](api/internal/httpapi/routes.go). O [desenho da A
 
 Exemplo: `GET /v1/monthly` → `httpapi/monthly.go` → sessão Supabase e filtro de `finance` → `db/monthly.go` sob `WithIdentity` → JSON mensal. Veja `TestGetMonthlyContract` em `api/internal/httpapi/monthly_test.go` e rode `pwsh -NoProfile -File testdata/rls.ps1 -Monthly` a partir de `api/` para testar com Supabase local.
 
-Referência de organização: [Go-Social no commit 86481b9](https://github.com/na1tto/go-social/tree/86481b9d9e86d25186263f4ff013363d793fe107). Preservamos a composição no bootstrap e o caminho handler → store. Diferentemente do feed, o mensal não pagina e usa sessão Supabase e RLS. Uma falha de ping permite iniciar em estado degradado; `/v1/ready` repete a sondagem com prazo de dois segundos.
+Referência de organização: [Go-Social no commit 86481b9](https://github.com/na1tto/go-social/tree/86481b9d9e86d25186263f4ff013363d793fe107). Preservamos a composição no bootstrap e o caminho handler → store. Diferentemente do feed, o mensal não pagina e usa sessão Supabase e RLS. Uma falha na sondagem permite iniciar em estado degradado; `/v1/ready` repete a checagem de papel e RLS com prazo de dois segundos.
 
 O repositório financeiro do Expo normaliza os campos, reconcilia pelo UUID estável e ordena por data civil e UUID decrescentes. A migration de intenção concede INSERT na coluna id ao papel authenticated. A consulta mensal inclui receitas para calcular o saldo; categorias são compatíveis com o tipo do lançamento. O contrato em `contracts/openapi.yaml` é a referência para os exemplos e limites.
 

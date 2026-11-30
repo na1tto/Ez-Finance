@@ -7,6 +7,8 @@ import (
 	"fmt"
 )
 
+var errUnsafeTransactionRole = errors.New("unsafe transaction database role or identity")
+
 // WithIdentity runs work as authenticated inside one transaction. subject must
 // come from a trusted caller, never directly from an HTTP request. work must
 // use only tx for financial queries and must not commit or roll it back.
@@ -54,7 +56,7 @@ func checkTransactionRole(ctx context.Context, tx *sql.Tx, subject string) error
 		return fmt.Errorf("checking transaction database role: %w", err)
 	}
 	if !safe {
-		return errors.New("unsafe transaction database role or identity")
+		return errUnsafeTransactionRole
 	}
 	return nil
 }

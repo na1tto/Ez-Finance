@@ -21,11 +21,13 @@ func New(dsn string, open, idle int, idleTime time.Duration) (*sql.DB, error) {
 	return pool, nil
 }
 
-// Ping probes the store under the readiness deadline.
-func (s *Store) Ping(ctx context.Context) error {
+// CheckReadiness verifies the same role and claims setup required for writes.
+// The synthetic subject needs no Auth account; the probe does not access user data.
+func (s *Store) CheckReadiness(ctx context.Context) error {
+	const probeSubject = "00000000-0000-4000-8000-000000000000"
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	return s.pool.PingContext(ctx)
+	return s.withTransactionIdentity(ctx, probeSubject, func(*sql.Tx) error { return nil })
 }
 
 // FailureReason returns only fixed labels suitable for logs.
@@ -33,6 +35,8 @@ func FailureReason(err error) string {
 	var server *pq.Error
 	var network *net.OpError
 	switch {
+	case errors.Is(err, errUnsafeTransactionRole):
+		return "unsafe_database_role"
 	case errors.Is(err, pq.ErrSSLNotSupported):
 		return "ssl_unsupported"
 	case errors.Is(err, context.DeadlineExceeded):
@@ -43,6 +47,8 @@ func FailureReason(err error) string {
 			return "authentication_failed"
 		case "3D000":
 			return "database_not_found"
+		case "42501":
+			return "database_role_permission_denied"
 		}
 		return "postgres_error"
 	case errors.As(err, &network):

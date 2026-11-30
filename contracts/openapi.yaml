@@ -31,7 +31,7 @@ paths:
                 status: ok
   /v1/ready:
     get:
-      summary: Verificar a conexão com o banco
+      summary: Verificar conexão e papel PostgreSQL exigido pelas gravações
       security: []
       tags:
         - Implementado
@@ -54,7 +54,7 @@ paths:
               example:
                 status: ready
         '503':
-          description: Banco indisponível
+          description: Banco indisponível ou papel incompatível com a gravação sob RLS
           content:
             application/json:
               schema:

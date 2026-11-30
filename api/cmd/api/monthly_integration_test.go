@@ -82,7 +82,7 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 	store := db.NewStore(pool)
 	routes := httpapi.New(httpapi.Dependencies{
 		Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
-		ProbeDatabase: readinessProbe(store.Ping),
+		ProbeDatabase: readinessProbe(store.CheckReadiness),
 		VerifySession: verifier.Verify,
 		CreateExpense: store.CreateExpense,
 		GetMonth:      store.GetMonth,

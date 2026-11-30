@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto'
+import { createHash, createHmac, pbkdf2Sync, randomBytes, randomUUID } from 'node:crypto'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -130,6 +130,31 @@ try {
   const goEnv = { SUPABASE_URL: base, SUPABASE_PUBLIC_KEY: publicKey }
   const viteEnv = { VITE_SUPABASE_URL: base, VITE_SUPABASE_PUBLIC_KEY: publicKey }
   await start(exe, [], { ...goEnv, API_ADDR: `127.0.0.1:${apiPort}`, DATABASE_URL: `postgres://${role}:${password}@127.0.0.1:54322/postgres?sslmode=disable&connect_timeout=2` }, `${origin(apiPort)}/v1/health`, resolve('../api'))
+  if (process.env.EZ_WEB_TEST_STAGE2 === '1') {
+    const response = await fetch(`${base}/auth/v1/token?grant_type=password`, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
+      headers: { apikey: publicKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: users[0].email, password: users[0].password }),
+    })
+    assert.equal(response.status, 200)
+    const headers = { Authorization: `Bearer ${(await response.json()).access_token}`, 'Content-Type': 'application/json' }
+    const api = origin(apiPort)
+    assert.equal((await fetch(`${api}/v1/ready`)).status, 200)
+    sql(`ALTER ROLE ${role} INHERIT;`)
+    try {
+      assert.equal((await fetch(`${api}/v1/health`)).status, 200)
+      assert.equal((await fetch(`${api}/v1/monthly?month=2026-01`, { headers })).status, 200)
+      for (const [path, extra] of [['expenses', { categoryId: 'expense-food' }], ['incomes', { kind: 'income', categoryId: 'income-salary' }]]) {
+        const body = JSON.stringify({ id: randomUUID(), description: 'Fixture do papel inválido', amountCents: 100, occurredOn: '2026-01-01', ...extra })
+        assert.equal((await fetch(`${api}/v1/${path}`, { method: 'POST', headers, body })).status, 503)
+      }
+      assert.equal((await fetch(`${api}/v1/ready`)).status, 503, 'Prontidão deve detectar um login recusado pela escrita.')
+    } finally {
+      sql(`ALTER ROLE ${role} NOINHERIT;`)
+    }
+    assert.equal((await fetch(`${api}/v1/ready`)).status, 200)
+    console.log('OK: papel incompatível retorna 503 nas duas criações e no ready; prontidão recuperada com login dedicado válido.')
+  }
   const vite = resolve('node_modules/vite/bin/vite.js')
   const startVite = (port, target) => start(process.execPath, [vite, '--port', String(port), '--strictPort'], { ...viteEnv, EZ_API_TARGET: origin(target) }, origin(port))
   await startVite(webPort, apiPort)
