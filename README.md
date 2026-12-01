@@ -7,8 +7,6 @@
 
 Aplicação web de finanças pessoais. Registre receitas e despesas, edite ou exclua lançamentos e acompanhe o saldo por mês e categoria.
 
-![Resumo mensal e edição de lançamento com dados fictícios](docs/validacoes/etapa-2-capturas/etapa2-editar-1280.png)
-
 ## Conteúdo
 
 1. [Início rápido](#01--início-rápido)
@@ -64,7 +62,7 @@ Abra `http://127.0.0.1:5173`, entre com a conta fictícia e crie um lançamento 
 | `web/` | React 19, TypeScript, Vite e Tailwind CSS 3.4. |
 | `contracts/` | Especificação OpenAPI. |
 
-Veja a [arquitetura da API](docs/arquitetura-api.md) para os fluxos e as fronteiras entre pacotes.
+Veja o [mapa de rotas](api/internal/httpapi/routes.go) e a [composição da API](api/cmd/api/main.go) para acompanhar o fluxo de uma requisição.
 
 ## 03 · Configuração
 
@@ -128,4 +126,4 @@ npm run build
 node --test tests/finance.test.mjs
 ```
 
-Para integrações com Supabase local e Chromium, veja os [comandos e resultados de validação](docs/validacoes/etapa-2-web.md). Os roteiros detalhados estão na [referência operacional](docs/referencia-operacional.md). As convenções para alterações e commits estão em [AGENTS.md](AGENTS.md).
+Para testar a integração com Supabase local, execute `pwsh -NoProfile -File testdata/rls.ps1 -Transactions` em `api/`, passando `-SupabaseRoot` com o caminho do projeto Supabase configurado. Para a prova no Chromium, instale-o com `npx playwright install chromium` em `web/`, defina `EZ_WEB_TEST_STAGE2=1` no ambiente e execute `pwsh -NoProfile -File tests/stage1-local.ps1` com o mesmo `-SupabaseRoot`. Os runners usam contas fictícias e removem suas próprias fixtures.
