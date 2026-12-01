@@ -17,8 +17,13 @@
   --error-text: #a42611;
   --error-paper: #fff8f7;
   --error-hover: #87200f;
+  --rail: #092d25;
+  --rail-hover: #19473b;
+  --rail-ink: #f2fbf6;
+  --rail-muted: #c3dacd;
+  --rail-accent: #91e3b5;
 }
 
-.stage :focus-visible { outline: 3px solid var(--action); outline-offset: 3px; }
+.stage :focus-visible { outline: 3px solid var(--focus, var(--action)); outline-offset: 3px; }
 .stage a { text-decoration: underline; text-underline-offset: .2em; }
 .stage a:hover { text-decoration-thickness: .15em; }

@@ -45,7 +45,7 @@ function SignIn({ signIn, message }: { signIn: (email: string, password: string)
 export function App() {
   const auth = useSession()
   const { identity } = auth
-  return <main className="stage min-h-screen bg-[--canvas] p-[clamp(1rem,4vw,2.5rem)] text-[--ink]">
+  return <main className={`stage min-h-screen bg-[--canvas] text-[--ink] ${identity ? '' : 'p-[clamp(1rem,4vw,2.5rem)]'}`}>
     {identity ? <FinanceScreen key={identity.epoch} email={identity.session.user.email} token={identity.session.access_token}
       lifetime={identity.lifetime.signal} expire={auth.expire} signOut={() => { void auth.signOut() }} />
       : configurationError || auth.pending || auth.verifyingError ? <section className={entrance} aria-labelledby="session-title">
@@ -56,6 +56,6 @@ export function App() {
         {auth.verifyingError ? <div className={dialogActions}><button className={primary} onClick={auth.retry}>Tentar novamente</button>
           <button className={secondary} onClick={() => { void auth.signOut() }}>Voltar para a entrada</button></div> : null}
       </section> : <SignIn signIn={auth.signIn} message={auth.failure} />}
-    <footer className="mx-auto mt-6 w-fit text-sm"><a className="inline-flex min-h-11 items-center px-2" href="/diagnostico">Diagnóstico local</a></footer>
+    {!identity && <footer className="mx-auto mt-6 w-fit text-sm"><a className="inline-flex min-h-11 items-center px-2" href="/diagnostico">Diagnóstico local</a></footer>}
   </main>
 }

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { ApiError, createTransaction, getTransaction, mutateTransaction, verifyOperation, type Operation } from './api'
 import { categoriesFor, draftFromItem, emptyTransaction, monthLabel, normalizeTransaction, today, type Draft, type Item, type Kind, type TransactionDraft, type TransactionFields } from './finance'
-import { Brand, destructive, destructiveOutline, dialogActions, eyebrow, feedback, field, fields, label, notice, panel, primary, secondary, subtitle } from './finance-style'
+import { destructive, destructiveOutline, dialogActions, eyebrow, feedback, field, fields, label, notice, panel, primary, secondary, subtitle } from './finance-style'
+import { CardsWorkspace } from './FinanceOverview'
+import { FinanceShell, type FinanceView } from './FinanceShell'
 import { MonthlySummary } from './MonthlySummary'
 import { useMonthly } from './use-monthly'
 
@@ -14,6 +16,7 @@ const sessionWarning = 'A operação pode já ter sido gravada. Confira o resumo
 
 export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props) {
   const monthly = useMonthly(token, lifetime, expire)
+  const [view, setView] = useState<FinanceView>('wallet')
   const [editor, setEditor] = useState<Editor>({ mode: 'create' })
   const [initial, setInitial] = useState(emptyTransaction)
   const [draft, setDraft] = useState(initial)
@@ -200,17 +203,18 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
     : editing ? 'Salvar alterações' : draft.kind === 'expense' ? 'Salvar despesa' : 'Salvar receita'
   const { query } = monthly
   const outside = saved?.fields && (!saved.fields.occurredOn.startsWith(`${query.month}-`) || (query.category && query.category !== saved.fields.categoryId))
+  const showEditor = view === 'wallet' || view === 'transactions'
 
   return <>
-    <header className="mx-auto flex max-w-[68rem] flex-wrap items-center justify-between gap-3 border-b border-[--line] pb-4">
-      <Brand />
-      <div className="flex min-w-0 flex-wrap items-center gap-3 text-sm"><span className="min-w-0 [overflow-wrap:anywhere]">{email}</span>
-        <button type="button" className={secondary} disabled={Boolean(busy)} onClick={() => choose({ action: 'exit' })}>Sair</button>
-      </div>
-    </header>
-    <div className="mx-auto grid max-w-[68rem] items-start gap-6 pt-[clamp(1.5rem,5vw,3rem)] [@media(min-width:55rem)]:grid-cols-[minmax(0,1.55fr)_minmax(18rem,1fr)]">
-      <MonthlySummary monthly={monthly} open={id => choose({ action: 'open', id })} locked={Boolean(busy)} formTitle={heading} />
-      <section className={`expense min-w-0 p-[clamp(1rem,3vw,1.5rem)] ${panel}`} aria-labelledby="expense-title">
+    <FinanceShell view={view} email={email} busy={Boolean(busy)} select={setView} signOut={() => choose({ action: 'exit' })} editor={showEditor}>
+      {view === 'cards' ? <CardsWorkspace openAnalytics={() => setView('analytics')} /> : view === 'settings' ? <section className={`min-w-0 p-5 ${panel}`}>
+        <p className={eyebrow}>Preferências</p>
+        <h2 className={subtitle}>Minha conta</h2>
+        <p className="mt-3 text-sm [overflow-wrap:anywhere]">{email}</p>
+        <p className="mt-2 text-sm text-[--muted]">Mais opções de configuração em breve.</p>
+        <a className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-[--action]" href="/diagnostico">Diagnóstico local</a>
+      </section> : <MonthlySummary monthly={monthly} open={id => choose({ action: 'open', id })} locked={Boolean(busy)} view={view} openCards={() => setView('cards')} />}
+      <section hidden={!showEditor} className={`expense min-w-0 p-[clamp(1rem,3vw,1.5rem)] ${panel}`} aria-labelledby="expense-title">
         <p className={eyebrow}>Registro</p>
         <h2 id="expense-title" ref={formTitle} tabIndex={-1} className={`scroll-mt-4 ${subtitle}`}>{heading}</h2>
         {noForm ? <div className="mt-4 grid gap-3">
@@ -222,7 +226,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
             <button type="button" className={secondary} onClick={() => choose({ action: 'reset' })}>Cancelar</button>
           </div>
         </div> : <form className={`mt-4 ${fields}`} onSubmit={save} autoComplete="off" noValidate aria-busy={Boolean(busy)}>
-          <fieldset className={fields} disabled={Boolean(busy || pending)} aria-label={draft.kind === 'expense' ? 'Dados da despesa' : 'Dados da receita'}>
+          <fieldset className={`${fields} md:grid-cols-2`} disabled={Boolean(busy || pending)} aria-label={draft.kind === 'expense' ? 'Dados da despesa' : 'Dados da receita'}>
             <div><label className={label} htmlFor="expense-kind">Tipo</label><select className={field} id="expense-kind" name="kind" value={draft.kind} onChange={event => {
               const kind = event.target.value as Kind
               setDraft(previous => ({ ...previous, kind, category: '' }))
@@ -251,7 +255,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
             : <><p>{saved.message}</p>{outside ? <p>O lançamento não faz parte do recorte selecionado.</p> : null}</>}
         </div> : null}</div>
       </section>
-    </div>
+    </FinanceShell>
     {confirmation ? <ConfirmDialog confirmation={confirmation} title={editor.mode === 'edit' ? editor.item.description : ''} dirty={dirty} uncertain={Boolean(pending)}
       close={() => setConfirmation(null)} confirm={() => { setConfirmation(null); proceed(confirmation) }} /> : null}
   </>
