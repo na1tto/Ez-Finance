@@ -7,6 +7,8 @@
 
 Aplicação web de finanças pessoais. Registre receitas e despesas, edite ou exclua lançamentos e acompanhe o saldo por mês e categoria.
 
+![Resumo mensal do Ez-Finance com navegação lateral, cartões de saldo, receitas e despesas e gráfico de fluxo de caixa](assets/readme/resumo-mensal.png)
+
 ## Conteúdo
 
 1. [Início rápido](#01--início-rápido)
