@@ -1,32 +1,10 @@
 # Loaded by rls.ps1 for HTTP probes after it verifies the local Docker endpoint and DB.
-$gatewayName = 'supabase_kong_ez-finance'
-$gateway = & docker --host $endpoint inspect --type container $gatewayName | ConvertFrom-Json
-if ($LASTEXITCODE -ne 0 -or $gateway.Name -cne "/$gatewayName" -or !$gateway.State.Running) {
-    throw 'Local project Auth gateway is not running.'
-}
-$authBindings = @($gateway.NetworkSettings.Ports.'8000/tcp' | Where-Object {
-    $_.HostPort -eq '54321' -and $_.HostIp -in '0.0.0.0','127.0.0.1'
-})
-if (!$authBindings.Count) { throw 'Expected the local Auth gateway on port 54321.' }
-$authBase = 'http://127.0.0.1:54321'
-$keys = @{}
-Push-Location -LiteralPath $SupabaseRoot
-try {
-    & npx --yes supabase@2.120.0 status -o env 2>$null | ForEach-Object {
-        $entry = [regex]::Match($_, '^(API_URL|PUBLISHABLE_KEY|ANON_KEY|SERVICE_ROLE_KEY)="([^"\r\n]+)"$')
-        if ($entry.Success) {
-            $keys[$entry.Groups[1].Value] = $entry.Groups[2].Value
-        }
-        $entry = $null
-    }
-    if ($LASTEXITCODE -ne 0 -or $keys.API_URL -cnotin $authBase,'http://localhost:54321') {
-        throw 'Could not verify Supabase CLI status for the local Auth gateway.'
-    }
-} finally { Pop-Location }
-$publicKey = if ($keys.PUBLISHABLE_KEY) { $keys.PUBLISHABLE_KEY } else { $keys.ANON_KEY }
-$adminKey = $keys.SERVICE_ROLE_KEY
+$authBase = $script:LocalAuthUrl
+$keys = Get-LocalKeys
+$publicKey = $keys.Public
+$adminKey = $keys.Admin
 $keys.Clear()
-if (!$publicKey -or !$adminKey) { throw 'Missing local Supabase public or fixture admin key.' }
+if (!$adminKey) { throw 'Missing local Supabase fixture admin key.' }
 $expenseEmails = @("ez-expense-a-$run@example.com", "ez-expense-b-$run@example.com")
 # The UUIDs are stable for this run so cleanup can still target them after interruption.
 $fixtureCount = if ($Monthly) { 8 } else { 4 }

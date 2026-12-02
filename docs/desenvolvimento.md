@@ -1,0 +1,60 @@
+# Desenvolvimento local
+
+## Ambiente e limites
+
+Execute os atalhos na raiz do clone. Go segue `api/go.mod`; Node 22.18+ e npm usam `web/package-lock.json`; Supabase CLI está fixado em 2.120.0. No Windows, instale GNU Make/Git Bash e PowerShell 7.2+ no PATH, além de Docker Desktop Linux para os testes de banco. Os runners atuais verificam explicitamente o Docker Desktop local; não há promessa de integração portátil em Linux/WSL. A CI Linux executa somente o gate sem banco.
+
+O projeto Supabase é `ez-finance-go`: Auth/API 55321, PostgreSQL 55322, Studio 55323. Não reutilize implicitamente o diretório externo antigo, contêiner `supabase_db_ez-finance` ou portas 54321–54323. Antes de adotar uma base com dados, leia [adoção](adocao-base-existente.md).
+
+## Comandos
+
+A interface abaixo é o contrato dos helpers; confira `make help` no clone. Resultados reais e limites das provas ficam no [relatório](prova-fundacao-engenharia.md).
+
+| Comando | Responsabilidade / efeito |
+| --- | --- |
+| `make doctor` | Diagnosticar presença/versões das ferramentas; não iniciar serviços. |
+| `make setup` | Instalar CLI/web pelos lockfiles, baixar módulos Go e Chromium; `BROWSER=0` pula o navegador. Não subir banco, aplicar migrations ou sobrescrever `.env`. |
+| `make db-start` | Iniciar somente o Supabase local configurado no clone; requer Docker e baixa imagens. |
+| `make db-status` | Conferir identidade e URLs locais; o helper não imprime chaves. O status bruto do CLI continua sensível. |
+| `make migrate-up` | Aplicar migrations locais pendentes, sem reset e sem usar projeto remoto vinculado. |
+| `make migration name=nome_da_mudanca` | Criar SQL versionado em `supabase/migrations/`; revisar antes de aplicar. |
+| `make api` | Executar launcher da API, provisionando login local dedicado. Processo de longa duração. |
+| `make web` | Executar Vite em 127.0.0.1:5173. Processo de longa duração. |
+| `make check` | Helpers offline; Go: formato, verificação dos módulos, build, vet e unitários; web: testes sem navegador, typecheck e build. `RACE=-race` ativa o detector de corridas e exige compilador C. Não requer banco/segredos. |
+| `make integration` | Provar operações HTTP/RLS contra Supabase local com fixtures descartáveis. Requer stack já iniciada. |
+| `make test-sql` | Validar invariantes SQL/RLS locais; não substituir por testes unitários. Requer stack já iniciada. |
+| `make test-web` | Executar runner Playwright local com contas fictícias e limpeza própria. Requer stack e Chromium instalado. |
+| `make test-web-stage2` | Incluir edição/exclusão, perda de resposta, comprovantes e isolamento cruzado no navegador. |
+| `make smoke` | Login real, despesa e resumo exato por HTTP na API temporária 8084, com limpeza; sem iniciar Chromium. |
+
+Para instalar o navegador uma vez: `cd web && npx playwright install chromium`. Nenhum target deve resetar banco, produzir deploy ou usar credenciais de produção. Integrações criam contas e registros temporários; se interrompidas, use a limpeza pelo run ID do próprio runner, nunca exclusão genérica de usuários/roles.
+
+## Configuração sem segredos versionados
+
+- `.env.example` da raiz apenas orienta; não existe obrigação de um `.env` global nem `include .env` no Makefile.
+- `api/.env.example`: URL local com placeholders; o binário só busca **DATABASE_URL** em `api/.env` como fallback. Auth e limites vêm do ambiente, não de um carregador dotenv genérico. O launcher é o caminho recomendado.
+- `make web` obtém configuração pública automaticamente. Para executar Vite diretamente, copie `web/.env.example` para `web/.env.local` e preencha somente a chave pública do projeto local. `VITE_*` é incorporado ao bundle: nunca coloque `service_role`, secret key, senha de banco ou JWT de sessão.
+- O login da API deve ser `NOINHERIT`, membro somente de `authenticated`, sem superuser/BYPASSRLS e sem grants diretos financeiros. Não copie a URL administrativa exibida pelo Supabase para a API.
+- `make check` não autentica no Supabase e não precisa de chaves reais; não publicar logs de status/fixtures sem revisão.
+
+## CI
+
+[Workflow Check](../.github/workflows/check.yml): `push`, `pull_request` e disparo manual, Ubuntu 24.04, Go de `api/go.mod`, Node 22.18.0, instalação por `npm ci --prefix web`, depois `make check RACE=-race`. Permissão `contents: read`, checkout sem persistir credenciais, sem secrets, Docker, deploy ou alterações automáticas no código. Consulte [CI/CD](ci-cd.md) para reprodução, escopo da integração e pendências de publicação.
+
+Versões consultadas em fontes oficiais em 01/12/2026, fixadas por SHA (confirmadas também por `git ls-remote`):
+
+| Action | Release | SHA |
+| --- | --- | --- |
+| `actions/checkout` | `v7.0.1` (20/07/2026) | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| `actions/setup-go` | `v7.1.0` (17/11/2026) | `d8cbb8045d7f43706b9177cceb36c1f91a6644d5` |
+| `actions/setup-node` | `v7.1.0` (08/10/2026) | `949feb2413d6458794dcd2491c4babbbce0c15c1` |
+
+Fontes: releases oficiais `https://github.com/actions/checkout/releases/tag/v7.0.1`, `https://github.com/actions/setup-go/releases/tag/v7.1.0`, `https://github.com/actions/setup-node/releases/tag/v7.1.0`; tags confirmadas nos respectivos repositórios. Revisar SHA e compatibilidade do runner ao atualizar. O gate básico não implementa ainda cobertura mínima, scanner de vulnerabilidades ou publicação de artefatos.
+
+## Mudanças e diagnóstico
+
+Preserve as fronteiras do [desenho da API](arquitetura-api.md): bootstrap compõe/injeta; handler interpreta/chama/responde; domínio normaliza regras; store concentra SQL, transações e identidade RLS. Para rota nova, identificar equivalentes do Go-Social no commit de referência e justificar desvios. Cobrir contrato HTTP com operações substituíveis e persistência com Supabase local. Siga os commits convencionais descritos nas instruções do projeto.
+
+`/v1/health` prova processo; `/v1/ready` verifica banco e papel. Prontidão com papel inseguro exige login dedicado, não desabilitar RLS. Falha por porta ocupada: verificar que todos os helpers e a web apontam para **55321/55322**, sem reaproveitar ambiente antigo. Preserve o UUID original em criação cujo resultado se perdeu; PUT/DELETE usam comprovante por `X-Operation-Id`, não replay cego.
+
+Para rastreabilidade da decisão e itens adiados (Compose paralelo, Dev Container, releases), consulte [fundação de engenharia](fundacao-engenharia.md).

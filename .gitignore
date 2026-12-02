@@ -1,10 +1,21 @@
+/node_modules/
 web/node_modules/
 web/dist/
 api/*.exe
 .env
 .env.*
+!.env.example
+!api/.env.example
+!web/.env.example
 supabase/.branches/
 supabase/.temp/
 /AGENTS.md
 /IDEA.md
-/docs/
+# Documentos internos permanecem locais; liberar apenas engenharia para o clone.
+/docs/*
+!/docs/arquitetura-api.md
+!/docs/fundacao-engenharia.md
+!/docs/desenvolvimento.md
+!/docs/ci-cd.md
+!/docs/adocao-base-existente.md
+!/docs/prova-fundacao-engenharia.md

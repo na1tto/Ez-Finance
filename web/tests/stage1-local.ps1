@@ -1,28 +1,26 @@
 #requires -Version 7.2
-param([string]$SupabaseRoot = 'C:\expo\ezfinance\ez-finance')
+param([switch]$Smoke)
 $ErrorActionPreference = 'Stop'
-$keys = @{}
-Push-Location -LiteralPath $SupabaseRoot
-try {
-    npx --yes supabase@2.120.0 status -o env | ForEach-Object {
-        if ($_ -match '^(API_URL|PUBLISHABLE_KEY|ANON_KEY|SERVICE_ROLE_KEY)="([^"\r\n]+)"$') {
-            $keys[$Matches[1]] = $Matches[2]
-        }
-    }
-    if ($LASTEXITCODE -ne 0 -or $keys.API_URL -notin 'http://127.0.0.1:54321','http://localhost:54321') {
-        throw 'Esperado Supabase local na porta 54321.'
-    }
-} finally { Pop-Location }
-$public = if ($keys.PUBLISHABLE_KEY) { $keys.PUBLISHABLE_KEY } else { $keys.ANON_KEY }
-if (!$public -or !$keys.SERVICE_ROLE_KEY) { throw 'Chaves locais de fixture ausentes.' }
+. (Join-Path $PSScriptRoot '../../scripts/local.ps1')
+$stack = Get-LocalStack -Gateway
+$keys = Get-LocalKeys
+if (!$keys.Admin) { throw 'Chave administrativa local de fixture ausente.' }
 $node = Get-Command node -CommandType Application | Select-Object -First 1
 $runner = [Diagnostics.ProcessStartInfo]::new($node.Source)
 $runner.UseShellExecute = $false
 $runner.ArgumentList.Add((Join-Path $PSScriptRoot 'stage1-local.mjs'))
 $runner.WorkingDirectory = (Split-Path $PSScriptRoot -Parent)
-$runner.Environment['EZ_WEB_TEST_PUBLIC'] = $public
-$runner.Environment['EZ_WEB_TEST_ADMIN'] = $keys.SERVICE_ROLE_KEY
-$runner.Environment['EZ_WEB_TEST_TMP'] = if ($env:EZ_WEB_TEST_TMP) { $env:EZ_WEB_TEST_TMP } else { (Join-Path $env:LOCALAPPDATA 'EzFinance/stage1-tests') }
+foreach ($name in @($runner.Environment.Keys)) {
+    if ($name -match '^(PG.*|DATABASE_URL|GOFLAGS|SUPABASE_SERVICE_ROLE_KEY|EZ_AUTH_TEST_SERVICE_ROLE_KEY)$') { [void]$runner.Environment.Remove($name) }
+}
+$runner.Environment['EZ_WEB_TEST_PUBLIC'] = $keys.Public
+$runner.Environment['EZ_WEB_TEST_ADMIN'] = $keys.Admin
+$runner.Environment['EZ_LOCAL_DOCKER_ENDPOINT'] = $stack.Endpoint
+$runner.Environment['EZ_LOCAL_DB_CONTAINER'] = $stack.Database
+$runner.Environment['EZ_LOCAL_AUTH_URL'] = $script:LocalAuthUrl
+$runner.Environment['EZ_LOCAL_DB_HOST'] = "127.0.0.1:$script:LocalDbPort"
+$runner.Environment['EZ_WEB_TEST_SMOKE'] = if ($Smoke) { '1' } else { '0' }
+$runner.Environment['EZ_WEB_TEST_TMP'] = if ($env:EZ_WEB_TEST_TMP) { $env:EZ_WEB_TEST_TMP } elseif ($env:TMPDIR) { $env:TMPDIR } else { (Join-Path $env:LOCALAPPDATA 'EzFinance/tests') }
 $keys.Clear()
 $process = [Diagnostics.Process]::Start($runner)
 try {

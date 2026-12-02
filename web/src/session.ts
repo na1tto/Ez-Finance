@@ -6,7 +6,7 @@ const publicKey = import.meta.env.VITE_SUPABASE_PUBLIC_KEY
 const storageKey = 'ez-finance-local-auth-v1'
 
 function configure() {
-  if (!['http://127.0.0.1:54321', 'http://localhost:54321'].includes(url) || !publicKey || publicKey.startsWith('sb_secret_')) {
+  if (!['http://127.0.0.1:55321', 'http://localhost:55321'].includes(url) || !publicKey || publicKey.startsWith('sb_secret_')) {
     return { error: 'Configure a URL e a chave pública do Supabase local. Consulte o README.' }
   }
   // Reject privileged legacy JWT keys as well as modern secret keys.

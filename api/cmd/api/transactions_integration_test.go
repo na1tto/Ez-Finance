@@ -21,6 +21,7 @@ import (
 
 	"ez-finance/api/internal/auth"
 	"ez-finance/api/internal/db"
+	"ez-finance/api/internal/env"
 	"ez-finance/api/internal/finance"
 )
 
@@ -48,7 +49,9 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 	defer cancel()
 	dsn := url.URL{
 		Scheme: "postgres", User: url.UserPassword(expenseProbeLogin, password),
-		Host: "127.0.0.1:54322", Path: "/postgres", RawQuery: "sslmode=disable&connect_timeout=3",
+		Host:     env.GetString("EZ_TEST_DB_HOST", "127.0.0.1:55322"),
+		Path:     "/postgres",
+		RawQuery: "sslmode=disable&connect_timeout=3",
 	}
 	pool, err := db.New(dsn.String(), 4, 4, 0)
 	if err != nil {
@@ -57,7 +60,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 	t.Cleanup(func() { _ = pool.Close() })
 	assertExpenseProbeRole(t, ctx, pool)
 	t.Cleanup(func() { removeExpenseProbeRows(t, pool, [2]expenseProbeAccount{a, b}, ids) })
-	verifier, err := auth.New("http://127.0.0.1:54321", publicKey, 3*time.Second)
+	verifier, err := auth.New(env.GetString("EZ_TEST_AUTH_URL", "http://127.0.0.1:55321"), publicKey, 3*time.Second)
 	if err != nil {
 		t.Fatal("could not configure local Supabase verifier")
 	}

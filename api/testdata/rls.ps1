@@ -4,7 +4,7 @@ From the repo root, with the local Supabase stack running:
   pwsh -NoProfile -File api/testdata/rls.ps1
 If interrupted, stop the original test/runner first, then use its printed run ID:
   pwsh -NoProfile -File api/testdata/rls.ps1 -CleanupRun <run-id>
-For the HTTP expense proof, using the same local Expo Supabase project:
+For the HTTP expense proof, using the clone-local Supabase project:
   pwsh -NoProfile -File api/testdata/rls.ps1 -Expenses
   pwsh -NoProfile -File api/testdata/rls.ps1 -Expenses -CleanupRun <run-id>
 For the monthly or CRUD HTTP proof, use -Monthly or -Transactions instead of -Expenses (also for cleanup).
@@ -20,29 +20,18 @@ param(
     [Guid]$CleanupRun,
     [switch]$Expenses,
     [switch]$Monthly,
-    [switch]$Transactions,
-    [string]$SupabaseRoot = 'C:\expo\ezfinance\ez-finance'
+    [switch]$Transactions
 )
 $ErrorActionPreference = 'Stop'
 if (@($Expenses, $Monthly, $Transactions).Where({ $_ }).Count -gt 1) {
     throw 'Choose only one of -Expenses, -Monthly or -Transactions.'
 }
 $httpProbe = $Expenses -or $Monthly -or $Transactions
-$context = (& docker context show)
-if ($LASTEXITCODE -ne 0 -or !$context -or $env:DOCKER_HOST) { throw 'Cannot verify active local Docker context (unset DOCKER_HOST).' }
-$endpoint = (& docker context inspect --format '{{.Endpoints.docker.Host}}' $context)
-if ($LASTEXITCODE -ne 0 -or $endpoint -notin 'npipe:////./pipe/docker_engine','npipe:////./pipe/dockerDesktopLinuxEngine') { throw 'Expected local Docker Desktop named pipe.' }
-# Pin subsequent operations to the verified endpoint and immutable container ID.
-$name = 'supabase_db_ez-finance'
-$info = & docker --host $endpoint inspect --type container $name | ConvertFrom-Json
-if ($LASTEXITCODE -ne 0 -or $info.Name -cne "/$name" -or !$info.State.Running) { throw 'Local project database is not running.' }
-$bindings = @($info.NetworkSettings.Ports.'5432/tcp' | Where-Object { $_.HostPort -eq '54322' -and $_.HostIp -in '0.0.0.0','127.0.0.1' })
-if (!$bindings.Count) { throw 'Expected container port 5432 published at 127.0.0.1:54322.' }
-$container = $info.Id
-function Invoke-FixtureSql([string]$sql) {
-    $sql | & docker --host $endpoint exec -i $container psql -X -qAt -w -v ON_ERROR_STOP=1 -h /var/run/postgresql -U supabase_admin -d postgres
-    if ($LASTEXITCODE -ne 0) { throw 'Fixture SQL failed; no partial transaction is committed.' }
-}
+. (Join-Path $PSScriptRoot '../../scripts/local.ps1')
+$stack = Get-LocalStack -Gateway:$httpProbe
+$endpoint = $stack.Endpoint
+$container = $stack.Database
+function Invoke-FixtureSql([string]$sql) { Invoke-LocalSql $endpoint $container $sql }
 $manual = $PSBoundParameters.ContainsKey('CleanupRun')
 $run = if ($manual) { $CleanupRun.ToString('D') } else { [Guid]::NewGuid().ToString('D') }
 $marker = if ($Transactions) { "ez-finance-transactions:$run" } elseif ($Monthly) { "ez-finance-monthly:$run" } elseif ($Expenses) { "ez-finance-expenses:$run" } else { "ez-finance-rls:$run" }
@@ -95,12 +84,7 @@ $go = (Get-Command go -CommandType Application).Source
 # Build a SCRAM verifier locally: plaintext never enters SQL, server logs or argv.
 $rng = [Security.Cryptography.RandomNumberGenerator]
 $password = [Convert]::ToHexString($rng::GetBytes(32))
-$salt = $rng::GetBytes(16)
-$key = [Security.Cryptography.Rfc2898DeriveBytes]::Pbkdf2($password,$salt,4096,'SHA256',32)
-function Get-ScramKey([string]$label) { [Security.Cryptography.HMACSHA256]::HashData($key,[Text.Encoding]::ASCII.GetBytes($label)) }
-$stored = [Convert]::ToBase64String([Security.Cryptography.SHA256]::HashData([byte[]](Get-ScramKey 'Client Key')))
-$server = [Convert]::ToBase64String([byte[]](Get-ScramKey 'Server Key'))
-$verifier = 'SCRAM-SHA-256$4096:{0}${1}:{2}' -f [Convert]::ToBase64String($salt),$stored,$server
+$verifier = New-LocalScram $password
 $created = $false
 try {
     $seed = if (!$httpProbe) {
@@ -127,6 +111,8 @@ COMMIT;
             [void]$start.Environment.Remove($name)
         }
     }
+    $start.Environment['EZ_TEST_DB_HOST'] = '127.0.0.1:55322'
+    $start.Environment['EZ_TEST_AUTH_URL'] = $script:LocalAuthUrl
     if ($httpProbe) {
         $start.ArgumentList.Add('-run')
         $test = if ($Transactions) { '^TestLocalSupabaseTransactions$' } elseif ($Monthly) { '^TestLocalSupabaseMonthly$' } else { '^TestLocalSupabaseExpenses$' }

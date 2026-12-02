@@ -1,0 +1,9 @@
+{
+  "name": "ez-finance-local",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Pinned local development tools for the Windows clone",
+  "devDependencies": {
+    "supabase": "2.120.0"
+  }
+}

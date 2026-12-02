@@ -1,0 +1,86 @@
+#requires -Version 7.2
+# Shared local-only primitives. Dot-source; never reads .env files.
+$script:RepoRoot = Split-Path $PSScriptRoot -Parent
+$script:LocalProject = 'ez-finance-go'
+$script:LocalAuthUrl = 'http://127.0.0.1:55321'
+$script:LocalDbPort = '55322'
+
+function Invoke-Checked([string]$Command, [string[]]$Arguments) {
+    & $Command @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Command failed (exit $LASTEXITCODE)." }
+}
+
+function Assert-LocalConfig([string]$Config) {
+    if ($Config -cnotmatch '(?m)^project_id\s*=\s*"ez-finance-go"\s*(?:#.*)?$') { throw 'Expected clone-local project_id ez-finance-go.' }
+    foreach ($entry in @{ api = 55321; db = 55322; studio = 55323 }.GetEnumerator()) {
+        $pattern = '(?ms)^\[' + $entry.Key + '\]\s*\r?\n(?:(?!^\[).)*?^port\s*=\s*' + $entry.Value + '\s*(?:#[^\r\n]*)?$'
+        if ($Config -cnotmatch $pattern) { throw "Unexpected local port for $($entry.Key)." }
+    }
+}
+
+function Invoke-LocalSupabase([string[]]$Arguments) {
+    $cli = Join-Path $script:RepoRoot 'node_modules/supabase/dist/supabase.js'
+    if (!(Test-Path -LiteralPath $cli)) { throw 'Local CLI missing. Run make setup first.' }
+    $package = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'node_modules/supabase/package.json') | ConvertFrom-Json
+    if ($package.version -cne '2.120.0') { throw 'Expected the pinned Supabase CLI 2.120.0. Run make setup.' }
+    $previousHost = $env:DOCKER_HOST
+    if ($Arguments[0] -ne '--version') {
+        Assert-LocalConfig (Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'supabase/config.toml'))
+        $env:DOCKER_HOST = Get-LocalDockerEndpoint
+    }
+    Push-Location -LiteralPath $script:RepoRoot
+    try { Invoke-Checked node (@($cli, '--workdir', $script:RepoRoot) + $Arguments) } finally { $env:DOCKER_HOST = $previousHost; Pop-Location }
+}
+
+function Get-LocalDockerEndpoint {
+    if ($env:DOCKER_HOST -or $env:DOCKER_TLS_VERIFY -or $env:DOCKER_CERT_PATH) { throw 'Unset Docker endpoint overrides; use local Docker Desktop.' }
+    $context = Invoke-Checked docker @('context', 'show')
+    if (!$context) { throw 'Cannot verify local Docker context.' }
+    $endpoint = Invoke-Checked docker @('context', 'inspect', '--format', '{{.Endpoints.docker.Host}}', $context)
+    if ($endpoint -cnotin 'npipe:////./pipe/docker_engine','npipe:////./pipe/dockerDesktopLinuxEngine') { throw 'Expected local Docker Desktop named pipe.' }
+    return $endpoint
+}
+
+function Get-LocalContainer([string]$Endpoint, [string]$Service, [string]$ContainerPort, [string]$HostPort) {
+    $name = "supabase_${Service}_$script:LocalProject"
+    $items = @(Invoke-Checked docker @('--host', $Endpoint, 'inspect', '--type', 'container', $name) | ConvertFrom-Json)
+    if ($items.Count -ne 1) { throw "Expected exactly one container: $name." }
+    $info = $items[0]
+    if ($info.Name -cne "/$name" -or !$info.State.Running -or $info.Id -cnotmatch '^[0-9a-f]{64}$') { throw "Local container unavailable: $name." }
+    $bindings = @($info.NetworkSettings.Ports.$ContainerPort | Where-Object { $_.HostPort -ceq $HostPort -and $_.HostIp -cin '0.0.0.0','127.0.0.1' })
+    if (!$bindings.Count) { throw "Expected $name on local port $HostPort." }
+    return $info.Id
+}
+
+function Get-LocalStack([switch]$Gateway) {
+    $endpoint = Get-LocalDockerEndpoint
+    $db = Get-LocalContainer $endpoint db '5432/tcp' $script:LocalDbPort
+    if ($Gateway) { $null = Get-LocalContainer $endpoint kong '8000/tcp' '55321' }
+    return @{ Endpoint = $endpoint; Database = $db }
+}
+
+function Get-LocalKeys {
+    $keys = @{}
+    Invoke-LocalSupabase @('status', '-o', 'env') | ForEach-Object {
+        $entry = [regex]::Match($_, '^(API_URL|PUBLISHABLE_KEY|ANON_KEY|SERVICE_ROLE_KEY)="([^"\r\n]+)"$')
+        if ($entry.Success) { $keys[$entry.Groups[1].Value] = $entry.Groups[2].Value }
+    }
+    if ($keys.API_URL -cnotin $script:LocalAuthUrl,'http://localhost:55321') { throw 'Expected clone-local Supabase Auth on port 55321.' }
+    $public = if ($keys.PUBLISHABLE_KEY) { $keys.PUBLISHABLE_KEY } else { $keys.ANON_KEY }
+    if (!$public) { throw 'Missing local Supabase public key.' }
+    return @{ Public = $public; Admin = $keys.SERVICE_ROLE_KEY }
+}
+
+function Invoke-LocalSql([string]$Endpoint, [string]$Container, [string]$Sql) {
+    $Sql | & docker --host $Endpoint exec -i $Container psql -X -qAt -w -v ON_ERROR_STOP=1 -h /var/run/postgresql -U supabase_admin -d postgres
+    if ($LASTEXITCODE -ne 0) { throw 'Local SQL failed; inspect the fixture marker before manual cleanup.' }
+}
+
+function New-LocalScram([string]$Password) {
+    $salt = [Security.Cryptography.RandomNumberGenerator]::GetBytes(16)
+    $key = [Security.Cryptography.Rfc2898DeriveBytes]::Pbkdf2($Password, $salt, 4096, [Security.Cryptography.HashAlgorithmName]::SHA256, 32)
+    $client = [Security.Cryptography.HMACSHA256]::HashData($key, [Text.Encoding]::ASCII.GetBytes('Client Key'))
+    $stored = [Security.Cryptography.SHA256]::HashData($client)
+    $server = [Security.Cryptography.HMACSHA256]::HashData($key, [Text.Encoding]::ASCII.GetBytes('Server Key'))
+    return 'SCRAM-SHA-256$4096:{0}${1}:{2}' -f [Convert]::ToBase64String($salt), [Convert]::ToBase64String($stored), [Convert]::ToBase64String($server)
+}

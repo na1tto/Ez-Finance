@@ -1,0 +1,125 @@
+#requires -Version 7.2
+[CmdletBinding()]
+param([Parameter(Position=0)][ValidateSet('help','setup','format','install-browser','doctor','db-start','db-stop','db-status','migration','test-sql','tools','check','test','test-helpers','api','web','build','supabase-start','supabase-stop','supabase-status','migrate-up','integration','test-rls','test-expenses','test-monthly','test-transactions','test-web','test-web-stage2','smoke')][string]$Task = 'help', [string]$Name)
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'local.ps1')
+function In-Directory([string]$Directory, [scriptblock]$Action) {
+    Push-Location -LiteralPath (Join-Path $script:RepoRoot $Directory)
+    try { & $Action } finally { Pop-Location }
+}
+function Test-Probe([string]$Mode) {
+    $args = @('-NoLogo', '-NoProfile', '-File', (Join-Path $script:RepoRoot 'api/testdata/rls.ps1'))
+    if ($Mode) { $args += "-$Mode" }
+    Invoke-Checked pwsh $args
+}
+Push-Location -LiteralPath $script:RepoRoot
+try {
+    switch ($Task) {
+        help {
+            Write-Host @'
+make setup                 Install pinned CLI, Go modules, web deps, Chromium (BROWSER=0 skips it)
+make doctor / tools        Print prerequisite versions
+make supabase-start        Start only this clone's local stack
+make supabase-stop         Stop only this clone; keep its data
+make supabase-status        Check local container identity and print URLs (no keys)
+make migrate-up            Apply pending migrations to this running clone only (no reset)
+make db-start/status/stop   Aliases for the clone-local Supabase lifecycle
+make migration name=...    Create a versioned SQL migration (no application)
+make test-sql              Run local SQL/RLS pgTAP tests
+make api / web             Run API / web in foreground (separate terminals)
+make check                 Offline format/helpers/Go/web tests and builds (RACE=-race optional)
+make test / build          Unit tests+vet / production builds
+make integration           RLS and HTTP expense/monthly/CRUD fixtures; stack must be running
+make test-web[-stage2]     Browser fixtures; stack must be running
+make smoke                 HTTP login + expense + monthly summary; cleans fixtures
+PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
+'@
+        }
+        setup { Invoke-Checked make @('setup') }
+        install-browser {
+            In-Directory web { Invoke-Checked node @('node_modules/playwright/cli.js', 'install', 'chromium') }
+        }
+        format {
+            In-Directory api {
+                $unformatted = @(Invoke-Checked gofmt @('-l', '.'))
+                if ($unformatted.Count) { throw ('Run gofmt on: ' + ($unformatted -join ', ')) }
+            }
+        }
+        doctor { & (Join-Path $PSScriptRoot 'dev.ps1') tools }
+        db-start { & (Join-Path $PSScriptRoot 'dev.ps1') supabase-start }
+        db-stop { & (Join-Path $PSScriptRoot 'dev.ps1') supabase-stop }
+        db-status { & (Join-Path $PSScriptRoot 'dev.ps1') supabase-status }
+        tools {
+            $missing = @('go','gofmt','node','npm','pwsh','docker','make' | Where-Object { !(Get-Command $_ -CommandType Application -ErrorAction SilentlyContinue) })
+            if ($missing.Count) { throw ('Missing prerequisites: ' + ($missing -join ', ')) }
+            Invoke-Checked pwsh @('-NoProfile', '-Command', '$PSVersionTable.PSVersion.ToString()')
+            Invoke-Checked go @('version')
+            Invoke-Checked node @('--version')
+            Invoke-Checked npm @('--version')
+            Invoke-Checked docker @('--version')
+            Invoke-Checked make @('--version')
+            if (Test-Path -LiteralPath (Join-Path $script:RepoRoot 'node_modules/supabase/dist/supabase.js')) {
+                Invoke-LocalSupabase @('--version')
+            } else { Write-Host 'Supabase CLI local ausente; instale com make setup.' }
+        }
+        check { Invoke-Checked make @('check') }
+        test { Invoke-Checked make @('test') }
+        test-helpers { & (Join-Path $PSScriptRoot 'test-helpers.ps1') }
+        build { Invoke-Checked make @('build') }
+        api { & (Join-Path $script:RepoRoot 'api/start-local.ps1') }
+        web {
+            $null = Get-LocalStack -Gateway
+            $keys = Get-LocalKeys
+            $previous = @{ VITE_SUPABASE_URL = $env:VITE_SUPABASE_URL; VITE_SUPABASE_PUBLIC_KEY = $env:VITE_SUPABASE_PUBLIC_KEY; EZ_API_TARGET = $env:EZ_API_TARGET }
+            try {
+                $env:VITE_SUPABASE_URL = $script:LocalAuthUrl
+                $env:VITE_SUPABASE_PUBLIC_KEY = $keys.Public
+                $keys.Clear()
+                $env:EZ_API_TARGET = 'http://127.0.0.1:8080'
+                In-Directory web { Invoke-Checked npm @('run', 'dev', '--', '--host', '127.0.0.1', '--strictPort') }
+            } finally { foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') } }
+        }
+        supabase-start {
+            $null = Get-LocalDockerEndpoint
+            # Capture stdout: the CLI prints keys and credential-bearing URLs there.
+            # Keep stderr attached for image downloads and startup progress.
+            $output = @(Invoke-LocalSupabase @('start'))
+            $output = $null
+            $null = Get-LocalStack -Gateway
+            Write-Host "Supabase $script:LocalProject iniciado. API local: $script:LocalAuthUrl"
+        }
+        supabase-stop {
+            $null = Get-LocalStack
+            Invoke-LocalSupabase @('stop', '--project-id', $script:LocalProject)
+        }
+        supabase-status {
+            $null = Get-LocalStack -Gateway
+            $keys = Get-LocalKeys
+            $keys.Clear()
+            Write-Host "Project: $script:LocalProject; Auth: $script:LocalAuthUrl; DB: 127.0.0.1:$script:LocalDbPort; Studio: http://127.0.0.1:55323"
+        }
+        migrate-up {
+            $null = Get-LocalStack
+            Invoke-LocalSupabase @('migration', 'up', '--local')
+        }
+        migration {
+            if ($Name -cnotmatch '^[a-z][a-z0-9_]{0,79}$') { throw 'Usage: make migration name=describe_change (lowercase snake_case).' }
+            Invoke-LocalSupabase @('migration', 'new', $Name)
+        }
+        test-sql {
+            $null = Get-LocalStack
+            Invoke-LocalSupabase @('test', 'db', '--local')
+        }
+        integration { foreach ($mode in '', 'Expenses', 'Monthly', 'Transactions') { Test-Probe $mode } }
+        test-rls { Test-Probe '' }
+        test-expenses { Test-Probe Expenses }
+        test-monthly { Test-Probe Monthly }
+        test-transactions { Test-Probe Transactions }
+        test-web { & (Join-Path $script:RepoRoot 'web/tests/stage1-local.ps1') }
+        test-web-stage2 {
+            $previous = $env:EZ_WEB_TEST_STAGE2
+            try { $env:EZ_WEB_TEST_STAGE2 = '1'; & (Join-Path $script:RepoRoot 'web/tests/stage1-local.ps1') } finally { $env:EZ_WEB_TEST_STAGE2 = $previous }
+        }
+        smoke { & (Join-Path $script:RepoRoot 'web/tests/stage1-local.ps1') -Smoke }
+    }
+} finally { Pop-Location }

@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/lib/pq"
+
+	"ez-finance/api/internal/env"
 )
 
 func TestIdentityIsolation(t *testing.T) {
@@ -23,7 +25,13 @@ func TestIdentityIsolation(t *testing.T) {
 	if password == "" {
 		t.Fatal("prepare local fixtures with testdata/rls.ps1")
 	}
-	dsn := url.URL{Scheme: "postgres", User: url.UserPassword(login, password), Host: "127.0.0.1:54322", Path: "/postgres", RawQuery: "sslmode=disable&connect_timeout=3"}
+	dsn := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(login, password),
+		Host:     env.GetString("EZ_TEST_DB_HOST", "127.0.0.1:55322"),
+		Path:     "/postgres",
+		RawQuery: "sslmode=disable&connect_timeout=3",
+	}
 	pool, err := New(dsn.String(), 1, 1, 0)
 	if err != nil {
 		t.Fatal(err)

@@ -1,0 +1,4 @@
+# Preserve adopted SQL bytes on Windows even with core.autocrlf=true.
+/migrations/*.sql -text
+/tests/*.sql -text
+/SHA256SUMS text eol=lf

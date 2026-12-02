@@ -15,10 +15,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"ez-finance/api/internal/env"
 )
 
 func TestLocalSupabaseSession(t *testing.T) {
-	const base = "http://127.0.0.1:54321"
+	base := env.GetString("EZ_TEST_AUTH_URL", "http://127.0.0.1:55321")
 	pub, admin := os.Getenv("SUPABASE_PUBLIC_KEY"), os.Getenv("EZ_AUTH_TEST_SERVICE_ROLE_KEY")
 	if pub == "" || admin == "" {
 		t.Fatal("configure the public and fixture admin keys from local Supabase")

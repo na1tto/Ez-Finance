@@ -21,37 +21,45 @@ Aplicação web de finanças pessoais. Registre receitas e despesas, edite ou ex
 
 ## 01 · Início rápido
 
-**Pré-requisitos:** Go 1.25.3+, Node.js 22.18+ com npm, PowerShell 7.2+, Docker Desktop com contêineres Linux e um projeto Supabase local com o esquema financeiro e as políticas RLS requeridas pela API. A configuração e as migrations do banco não estão neste repositório; uma instância vazia não basta.
+**Pré-requisitos:** Git, GNU Make, Go conforme [api/go.mod](api/go.mod) (1.25.3+), Node.js 22.18+ com npm, PowerShell 7.2+ e Docker Desktop com contêineres Linux. No Windows, use Make em Git Bash e `pwsh` disponível no PATH. Não é necessário projeto Supabase remoto, login no CLI ou credencial de produção. O CLI local está fixado em **2.120.0** pelos helpers.
 
-**1. Supabase.** Na raiz do projeto Supabase configurado, inicie e verifique os serviços:
+**1. Preparar o clone**, na raiz:
 
-```powershell
-npx --yes supabase@2.120.0 start
-npx --yes supabase@2.120.0 status
+```sh
+make doctor
+make setup
+make check
 ```
 
-As portas locais são `54321` (API/Auth), `54322` (PostgreSQL) e `54323` (Studio). No Studio, crie e confirme uma conta fictícia em **Authentication → Users**. Use somente a chave pública (`publishable` ou `anon`) na aplicação.
+`setup` instala dependências, sem iniciar serviços. `check` valida Go e web sem banco. Os exemplos [API](api/.env.example) e [web](web/.env.example) contêm somente placeholders; não copie configurações privadas de outro projeto.
 
-**2. API.** Em outro terminal, a partir da raiz deste repositório:
+**2. Criar o banco local novo** (Docker já iniciado):
 
-```powershell
-cd api
-pwsh -NoProfile -File start-local.ps1
+```sh
+make db-start
+make db-status
+make migrate-up
 ```
 
-O launcher pressupõe o contêiner local `supabase_db_ez-finance`, pede a chave pública se necessário e cria um login PostgreSQL dedicado à execução. A API escuta em `127.0.0.1:8080` por padrão. Para usar um login já provisionado, veja [Configuração](#03--configuração).
+A configuração e o histórico SQL ficam em `supabase/`. O projeto é **`ez-finance-go`**, independente do projeto antigo `ez-finance`: API/Auth `55321`, PostgreSQL `55322`, Studio `55323`. No Studio (`http://127.0.0.1:55323`), crie e confirme uma conta **fictícia** em **Authentication → Users**. Os launchers obtêm a chave pública local automaticamente; não é necessário copiar chaves ou criar `.env`. Não publique a saída completa do CLI: ela pode conter credenciais administrativas locais.
 
-**3. Web.** Em outro terminal, a partir da raiz deste repositório:
+> **Já tem uma base com dados?** Não use este fluxo como atualização automática. Leia [adoção de base existente](docs/adocao-base-existente.md) antes de iniciar ou aplicar migrations. Não há reset implícito.
 
-```powershell
-cd web
-$env:VITE_SUPABASE_URL = 'http://127.0.0.1:54321'
-$env:VITE_SUPABASE_PUBLIC_KEY = Read-Host 'Chave pública do Supabase local' -MaskInput
-npm ci
-npm run dev
+**3. Iniciar a API**, em outro terminal na raiz:
+
+```sh
+make api
 ```
 
-Abra `http://127.0.0.1:5173`, entre com a conta fictícia e crie um lançamento no mês selecionado. O Vite encaminha `/v1` à API Go.
+O launcher usa o banco local `supabase_db_ez-finance-go`, cria um login dedicado à execução e obtém a chave pública local. A API escuta em `127.0.0.1:8080`. Não use o login administrativo na API. Ctrl+C encerra a execução e remove o login temporário.
+
+**4. Iniciar a web**, em outro terminal na raiz:
+
+```sh
+make web
+```
+
+Abra `http://127.0.0.1:5173`, entre com a conta fictícia e crie um lançamento no mês selecionado. O Vite encaminha `/v1` à API Go. Para executar Vite sem o launcher, use `web/.env.example` como modelo de `web/.env.local` e informe somente a chave pública local. Para provas automáticas com fixtures e Chromium, consulte [Desenvolvimento](docs/desenvolvimento.md).
 
 ## 02 · Tecnologias e arquitetura
 
@@ -112,20 +120,21 @@ curl.exe -i http://127.0.0.1:5173/v1/ready
 
 ## 07 · Desenvolvimento
 
-Em `api/`:
+A entrada única é o Makefile da raiz:
 
-```powershell
-go test ./...
-go vet ./...
-go build ./...
+```sh
+make doctor
+make setup
+make check
 ```
 
-Em `web/`, após `npm ci`:
+O gate verifica formato e módulos Go, roda testes dos helpers sem Docker, `go test`, `go vet`, build Go, testes web sem navegador, typecheck e build web. A [CI](.github/workflows/check.yml) executa `make check RACE=-race`, sem banco nem credenciais de produção. Para reproduzi-la, instale as dependências com `npm ci --prefix web` e execute `make check RACE=-race` com Go, Node, Make, PowerShell e um compilador C no PATH.
 
-```powershell
-npm run typecheck
-npm run build
-node --test tests/finance.test.mjs
-```
+Com a stack local já iniciada, as provas explícitas são `make test-sql`, `make integration` e `make test-web` (Chromium precisa ser instalado uma vez). Os runners usam contas fictícias e removem suas próprias fixtures. Não execute contra uma base com dados sem revisão.
 
-Para testar a integração com Supabase local, execute `pwsh -NoProfile -File testdata/rls.ps1 -Transactions` em `api/`, passando `-SupabaseRoot` com o caminho do projeto Supabase configurado. Para a prova no Chromium, instale-o com `npx playwright install chromium` em `web/`, defina `EZ_WEB_TEST_STAGE2=1` no ambiente e execute `pwsh -NoProfile -File tests/stage1-local.ps1` com o mesmo `-SupabaseRoot`. Os runners usam contas fictícias e removem suas próprias fixtures.
+- [Guia de desenvolvimento e comandos](docs/desenvolvimento.md)
+- [Gate de CI, integração e contrato de deploy](docs/ci-cd.md)
+- [Arquitetura e fronteiras da API](docs/arquitetura-api.md)
+- [Proposta e comparação com Go-Social](docs/fundacao-engenharia.md)
+- [Adoção segura de bases existentes](docs/adocao-base-existente.md)
+- [Relatório de prova — resultados reais e pendências](docs/prova-fundacao-engenharia.md)
