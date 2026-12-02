@@ -22,9 +22,9 @@ CGO_ENABLED=1 make check RACE=-race
 
 O alvo verifica formatação Go sem reescrever arquivos, integridade dos módulos, sintaxe e comportamento dos helpers, sintaxe do runner web, testes Go sem a tag `integration`, vet/build Go, testes da lógica financeira web, typecheck e bundle Vite. Não prova migrations, RLS real, login real, navegador, proxy publicado ou prontidão em produção.
 
-### O que estará no checkout
+### Insumos versionados no checkout
 
-Em `HEAD` já estão `README.md`, `api/go.mod`, `api/go.sum`, `web/package.json`, `web/package-lock.json`, fontes Go e web e os runners em `api/` e `web/tests/`. O GitHub só receberá a configuração candidata e os arquivos novos que forem incluídos no futuro commit. Para o gate, são necessários `.github/workflows/check.yml`, `Makefile`, `scripts/dev.ps1`, `scripts/local.ps1`, `scripts/test-helpers.ps1`, `scripts/smoke-http.test.mjs` e `scripts/smoke-http.mjs`, além dos arquivos já rastreados e de suas alterações relevantes. Para as provas locais, também entram `package.json`, `package-lock.json` e os arquivos de configuração, migrations e testes de `supabase/`. `AGENTS.md` é ignorado por decisão do projeto e não é dependência do job. Nunca inclua `.env` privados.
+O commit de fundação `4c52a4d` versiona os insumos do fluxo local e do gate: `Makefile`, helpers em `scripts/`, manifests/lockfile da raiz, exemplos sem segredos, configuração/migrations/testes de `supabase/` e documentação, além das alterações Go e web. O workflow já estava em `08f1488`. O job usa somente esse conteúdo do checkout e as ferramentas/dependências documentadas. `AGENTS.md` continua ignorado por decisão do projeto e não é dependência do job. Nunca inclua `.env` privados.
 
 ```sh
 git ls-files -- .github Makefile README.md api/go.mod api/go.sum web/package.json web/package-lock.json scripts supabase package.json package-lock.json docs
@@ -44,7 +44,11 @@ git ls-files --others --exclude-standard -- .github Makefile scripts supabase pa
 
 O gate passou, mas `npm --prefix web audit` online reportou três alertas nas dependências atuais: `postcss-selector-parser` (moderado), `source-map-js` e `vite` (altos). A reinstalação offline não valida advisories. Revisar os alertas separadamente antes de publicar; esta revisão não alterou lockfiles.
 
-**GitHub Actions não executado.** A prova local não demonstra checkout do commit final nem restauração/gravação no serviço de cache do GitHub. Após versionar todos os insumos do gate em uma mudança autorizada, conferir os logs do primeiro run e de um run subsequente no Actions, sem promover a integração a gate antes da prova abaixo.
+### GitHub Actions executado
+
+Em **2 de dezembro de 2026**, o push autorizado do commit `4c52a4ddfea98902deb0e6f0a2f012113ab8445c` para `main` disparou o workflow Check. A [execução 46801755069](https://github.com/na1tto/Ez-Finance/actions/runs/46801755069) terminou com **success**, assim como o job **Go e web sem banco** e todos os seus passos. O resultado foi lido pela API do GitHub para o SHA exato, e os logs do job também foram conferidos.
+
+Os logs confirmam Go **1.25.3 linux/amd64**, Node **22.18.0**, 26 assertions PowerShell, três testes do contrato smoke, integridade dos módulos Go, testes com `-race`, vet/build, três testes financeiros web, typecheck e bundle Vite. Os passos finais salvaram os caches Go e npm. O audit npm repetiu os três alertas preexistentes; não houve alteração automática de dependências. A prova remota cobre o gate sem banco, não SQL/RLS real, navegador ou deploy. Não promover a integração a gate antes da prova abaixo.
 
 ## Integração: job não habilitado
 
