@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { categories, dayLabel, expenseCategories, incomeCategories, money, monthLabel, moveMonth, today, type Category, type Item } from './finance'
 import { FinanceIcon } from './FinanceShell'
-import { CardPreview, MonthlyChart } from './FinanceOverview'
+import { MonthlyChart } from './FinanceOverview'
 import { feedback, field, label, notice, panel, panelEdge, secondary, subtitle, textAction } from './finance-style'
 import type { useMonthly } from './use-monthly'
 
@@ -16,17 +16,23 @@ export function MonthlySummary({ monthly, open, locked, view, openCards }: {
 }) {
   const { query, display } = monthly
   const data = display?.data
+  const wallet = view === 'wallet'
   const category = useRef<HTMLSelectElement>(null)
   return <section aria-labelledby="monthly-title" className="min-w-0">
-    <div className={`mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-4 p-4 ${panel}`}>
+    <div className={wallet
+      ? `mb-4 grid items-end gap-x-6 gap-y-2 px-3 pb-3 sm:grid-cols-[minmax(0,19rem)_minmax(0,15rem)] sm:px-4 ${panel}`
+      : `mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-4 p-4 ${panel}`}>
       <div role="group" aria-labelledby="summary-month-label">
-        <p id="summary-month-label" className={label}>Mês da consulta</p>
-        <div className="mt-1.5 grid max-w-xs grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+        <div className={wallet ? 'flex items-center justify-between gap-2' : 'contents'}>
+          <p id="summary-month-label" className={label}>Mês da consulta</p>
+          {wallet ? <button type="button" className={summaryAction} onClick={() => monthly.selectMonth(today().slice(0, 7))}>Mês atual</button> : null}
+        </div>
+        <div className={`grid max-w-xs grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 ${wallet ? '' : 'mt-1.5'}`}>
           <button type="button" className={monthButton} aria-label="Mês anterior" disabled={query.month === '0001-01'} onClick={() => monthly.selectMonth(moveMonth(query.month, -1))}>‹</button>
           <span className="text-center text-sm font-bold [overflow-wrap:anywhere]" aria-live="polite">{monthLabel(query.month)}</span>
           <button type="button" className={monthButton} aria-label="Próximo mês" disabled={query.month === '9999-12'} onClick={() => monthly.selectMonth(moveMonth(query.month, 1))}>›</button>
         </div>
-        <button type="button" className={summaryAction} onClick={() => monthly.selectMonth(today().slice(0, 7))}>Mês atual</button>
+        {!wallet ? <button type="button" className={summaryAction} onClick={() => monthly.selectMonth(today().slice(0, 7))}>Mês atual</button> : null}
       </div>
       <div>
         <label className={label} htmlFor="summary-category">Categoria do resumo</label>
@@ -47,26 +53,27 @@ export function MonthlySummary({ monthly, open, locked, view, openCards }: {
       <button type="button" className={`mt-2 ${secondary}`} onClick={monthly.reload}>Tentar novamente</button>
     </div> : null}
     {data && display ? <div className="report">
-      <p className={monthly.failed ? `state-box mb-3 ${notice}` : 'mb-3 text-sm text-[--muted]'}>
+      {!wallet || monthly.failed ? <p className={monthly.failed ? `state-box mb-3 ${notice}` : 'mb-3 text-sm text-[--muted]'}>
         {monthly.failed ? 'Exibindo dados anteriores:' : 'Recorte exibido:'}{' '}
         <strong>{monthLabel(data.month)} · {display.query.category ? categories[display.query.category] : 'Todas as categorias'}</strong>.
-      </p>
-      {view !== 'transactions' ? <dl className="totals grid gap-3 tabular-nums sm:grid-cols-2 lg:grid-cols-[minmax(0,1.35fr)_repeat(2,minmax(0,1fr))]">
-        <Metric name="Saldo do período" cents={data.totals.balanceCents} featured />
-        <Metric name="Receitas" cents={data.totals.incomeCents} />
-        <Metric name="Despesas" cents={data.totals.expenseCents} />
-      </dl> : null}
-      {view !== 'transactions' ? <div className={`mt-5 grid gap-4 ${view === 'wallet' ? 'xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]' : ''}`}>
-        <MonthlyChart data={data} />
-        {view === 'wallet' ? <CardPreview onOpen={openCards} /> : null}
+      </p> : null}
+      {view !== 'transactions' ? <div className={wallet ? 'grid min-w-0 gap-4 md:grid-cols-[minmax(0,4fr)_minmax(0,5fr)]' : 'contents'}>
+        <dl className={wallet
+          ? `totals grid min-w-0 grid-cols-2 content-start gap-x-3 gap-y-1 p-3 tabular-nums sm:gap-x-4 sm:p-4 ${panel}`
+          : 'totals grid gap-3 tabular-nums sm:grid-cols-2 lg:grid-cols-[minmax(0,1.35fr)_repeat(2,minmax(0,1fr))]'}>
+          <Metric name="Saldo do período" cents={data.totals.balanceCents} featured wallet={wallet} />
+          <Metric name="Receitas" cents={data.totals.incomeCents} wallet={wallet} />
+          <Metric name="Despesas" cents={data.totals.expenseCents} wallet={wallet} />
+        </dl>
+        <div className={wallet ? 'contents' : 'mt-5 grid gap-4'}><MonthlyChart data={data} wallet={wallet} /></div>
       </div> : null}
       {view !== 'analytics' ? <div className={`ledger mt-5 p-4 sm:p-6 ${panel}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div><h2 className={subtitle}>{view === 'transactions' ? 'Histórico do período' : 'Lançamentos recentes'}</h2><p className="mt-1 text-sm text-[--muted]">Selecione um lançamento para ver ou editar.</p></div>
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-[--line] px-3 py-2 text-xs font-bold text-[--muted]"><FinanceIcon name="export" className="size-4" /> Exportação em breve</span>
+          <div><h2 className={subtitle}>{wallet ? 'Lançamentos do período' : 'Histórico do período'}</h2><p className="mt-1 text-sm text-[--muted]">Selecione um lançamento para ver ou editar.</p></div>
+          {!wallet ? <span className="inline-flex items-center gap-1.5 rounded-lg border border-[--line] px-3 py-2 text-xs font-bold text-[--muted]"><FinanceIcon name="export" className="size-4" /> Exportação em breve</span> : null}
         </div>
         {data.items.length ? <>
-          <div aria-hidden="true" className="mt-4 hidden grid-cols-[minmax(0,1fr)_7rem_9rem] gap-4 rounded-lg bg-[--canvas] px-2 py-3 text-xs font-bold uppercase tracking-wide text-[--muted] lg:grid">
+          <div aria-hidden="true" className={`mt-4 hidden grid-cols-[minmax(0,1fr)_7rem_9rem] gap-4 px-2 py-3 text-[--muted] lg:grid ${wallet ? 'border-b border-[--line] text-sm font-medium' : 'rounded-lg bg-[--canvas] text-xs font-bold uppercase tracking-wide'}`}>
             <span>Descrição</span><span>Data</span><span className="text-right">Valor</span>
           </div>
           <ul className="mt-3 divide-y divide-[--line] border-t border-[--line] lg:mt-0 lg:border-t-0" role="list">
@@ -84,13 +91,27 @@ export function MonthlySummary({ monthly, open, locked, view, openCards }: {
             : <a className={formLink} href="#expense-title">Ir para o formulário</a>)}
         </div>}
       </div> : null}
+      {wallet ? <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 text-sm">
+        <p className="text-[--muted]">Cartões · Em breve</p>
+        <button type="button" className={summaryAction} onClick={openCards}>Ver cartões</button>
+      </div> : null}
     </div> : null}
   </section>
 }
 
-function Metric({ name, cents, featured = false }: { name: string; cents: number; featured?: boolean }) {
+function Metric({ name, cents, featured = false, wallet }: { name: string; cents: number; featured?: boolean; wallet: boolean }) {
   const amount = money(cents)
   const decimal = amount.lastIndexOf(',')
+  if (wallet) return <div className={featured
+    ? 'col-span-2 min-w-0 rounded-xl bg-[--rail] p-5 text-[--rail-ink] [overflow-wrap:anywhere]'
+    : 'min-w-0 px-1 py-2 [overflow-wrap:anywhere]'}>
+    <dt className={`flex items-center gap-1 text-sm font-medium ${featured ? 'text-[--rail-muted]' : 'text-[--muted]'}`}>
+      {!featured ? <FinanceIcon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" /> : null}{name}
+    </dt>
+    <dd className={`mt-2 font-semibold leading-tight ${featured ? 'text-[clamp(1.875rem,1.4rem+1.6vw,3rem)] tracking-tight' : 'text-base lg:text-lg'}`}>
+      {amount.slice(0, decimal - 1)}<span className="whitespace-nowrap">{amount.slice(decimal - 1)}</span>
+    </dd>
+  </div>
   return <div className={`${metric} ${featured ? 'border-transparent bg-[--rail] text-[--rail-ink] sm:col-span-full lg:col-span-1' : 'bg-[--paper]'}`}>
     <dt className={`flex items-center gap-2.5 text-sm font-bold ${featured ? 'text-[--rail-muted]' : 'text-[--muted]'}`}>
       <span className={`grid size-9 shrink-0 place-items-center rounded-full ${featured ? 'bg-[--rail-hover] text-[--rail-accent]' : 'bg-[--wash] text-[--action]'}`}>
