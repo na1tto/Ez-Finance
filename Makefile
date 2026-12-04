@@ -7,6 +7,7 @@ RACE ?=
 BROWSER ?= 1
 
 .PHONY: format verify-go-modules test-api test-web-unit build-api build-web install-browser doctor db-start db-stop db-status migration test-sql help setup tools check test test-helpers api web build supabase-start supabase-stop supabase-status migrate-up integration test-rls test-expenses test-monthly test-transactions test-web test-web-stage2 smoke
+.PHONY: test-web-stage2-pilot
 help:
 	@$(LOCAL) help
 doctor: tools
@@ -73,5 +74,7 @@ test-web:
 	@$(LOCAL) test-web
 test-web-stage2:
 	@$(LOCAL) test-web-stage2
+test-web-stage2-pilot:
+	@$(LOCAL) test-web-stage2-pilot
 smoke:
 	@$(LOCAL) smoke

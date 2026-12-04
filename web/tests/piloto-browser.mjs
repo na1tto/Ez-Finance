@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -33,44 +34,97 @@ export async function browseWalletPilot(page, screenshots, item, origin) {
   const balance = value => page.locator('.totals dd').first().filter({ hasText: value }).waitFor()
   const chart = role('list', 'Movimentação por faixa de dias')
   const results = []
-  const scale = async (view, suffix) => {
-    await chart.getByText(/despesas R\$\s0,01/).waitFor()
-    await chart.getByText(/receitas R\$\s120,50/).waitFor()
-    const heights = await chart.locator('li > div').evaluateAll(groups => {
-      const bars = groups.map(group => Array.from(group.children, bar => bar.getBoundingClientRect().height))
-      const [income, expense] = [0, 1].map(index => Math.max(...bars.map(pair => pair[index])))
-      return { income, expense, empty: bars.at(-1) }
-    })
-    assert(heights.income > 90, `${view}: barra de referência ausente`)
-    assert(Math.abs(heights.expense - heights.income / 12050) < 0.02, `${view}: 1 centavo fora de escala (${heights.expense}px)`)
-    assert.deepEqual(heights.empty, [0, 0])
-    results.push({ view, viewport: suffix, ...heights })
+  const keyboard = []
+  const longDescription = 'W'.repeat(140)
+  const extraRows = 30
+  const intermediateCents = 6025
+  const intermediateDescription = 'Despesa visual intermediária'
+  const scale = async (view, suffix, factor) => {
+    const group = label => chart.getByRole('listitem').filter({ hasText: label }).locator('div[aria-hidden]')
+    const reference = group(/^Dias 8–14: receitas R\$\s120,50;/).locator(':scope > span').nth(0)
+    const cent = group(/^Dias 1–7: receitas R\$\s0,00; despesas R\$\s0,01\./).locator(':scope > span').nth(1)
+    const intermediate = group(/^Dias 15–21: receitas R\$\s0,00; despesas R\$\s60,25\./).locator(':scope > span').nth(1)
+    const empty = group(/^Dias 22–28: receitas R\$\s0,00; despesas R\$\s0,00\./).locator(':scope > span')
+    const measure = bar => bar.evaluate(node => ({ css: node.style.height, px: node.getBoundingClientRect().height }))
+    const value = ({ css }) => css.endsWith('%') ? Number.parseFloat(css) : NaN
+    const context = `${view} ${suffix}`
+    const income = await measure(reference)
+    const expense = await measure(cent)
+    const zero = await Promise.all((await empty.all()).map(measure))
+    assert.equal(value(income), 100, `${context}: referência deve ocupar 100%`)
+    assert(income.px > 90, `${context}: barra de referência ausente`)
+    assert.deepEqual(zero, [{ css: '0%', px: 0 }, { css: '0%', px: 0 }], `${context}: zero real`)
+    const assertCentRatio = bar => assert(Math.abs(value(bar) - 100 / 12050) < 0.000001,
+      `${context}: proporção CSS de 1 centavo inválida (${bar.css})`)
+    assertCentRatio(expense)
+    // Chromium can round a nonzero percentage below one layout unit down to 0 px.
+    const expectedPx = income.px / 12050
+    const layoutUnit = 1 / (64 * factor)
+    assert(Math.abs(expense.px - expectedPx) <= layoutUnit, `${context}: altura de 1 centavo fora de escala (${expense.px}px)`)
+    if (expectedPx >= layoutUnit) assert(expense.px > 0, `${context}: altura de 1 centavo deveria ser mensurável`)
+    assert.equal(await intermediate.count(), 1, `${context}: despesa de R$ 60,25 ausente da faixa 15–21`)
+    const midExpense = await measure(intermediate)
+    assert.equal(value(midExpense), 50, `${context}: despesa intermediária deve ocupar 50%`)
+    const assertIntermediateHeight = bar => assert(bar.px >= 1 && Math.abs(bar.px - income.px / 2) <= layoutUnit,
+      `${context}: altura de despesa intermediária fora de escala (${bar.px}px)`)
+    assertIntermediateHeight(midExpense)
+    results.push({ view, viewport: suffix, income: income.px, expense: expense.px, intermediateExpense: midExpense.px,
+      empty: zero.map(bar => bar.px), cssPercent: { income: value(income), expense: value(expense),
+        intermediateExpense: value(midExpense), empty: zero.map(value) } })
+
+    if (suffix === '320') {
+      for (const [locator, original, validate, expected] of [
+        [cent, expense, assertCentRatio, /proporção CSS de 1 centavo inválida \(0%\)/],
+        [intermediate, midExpense, assertIntermediateHeight, /altura de despesa intermediária fora de escala \(0px\)/],
+      ]) {
+        await locator.evaluate(node => { node.style.height = '0%' })
+        try {
+          const mutated = await measure(locator)
+          assert.throws(() => validate(mutated), expected)
+        } finally { await locator.evaluate((node, css) => { node.style.height = css }, original.css) }
+      }
+      console.log(`OK mutação: ${context} rejeitou 0% no CSS de R$ 0,01 e na geometria de R$ 60,25.`)
+    }
   }
 
   if (screenshots) await mkdir(screenshots, { recursive: true })
   await category.selectOption('expense-food')
   await balance('-R$ 35,90')
-  // Change one monthly GET to exercise the scale; the persisted expense stays intact.
+  // Change one monthly GET: split the income into a long list without changing its
+  // weekly total, and use a different week for each expense. No synthetic rows go to the API.
   await page.route('**/v1/monthly?*', async route => {
+    assert.equal(route.request().method(), 'GET')
     const response = await route.fetch()
     const data = await response.json()
     assert.equal(data.totals.incomeCents, 12050)
-    assert(data.items.some(entry => entry.id === item.id))
+    const income = data.items.find(entry => entry.kind === 'income' && entry.amountCents === 12050)
+    const expense = data.items.find(entry => entry.id === item.id && entry.kind === 'expense')
+    assert(income && expense && data.items.length === 2)
+    const expenseCents = 1 + intermediateCents
     await route.fulfill({ response, json: {
-      ...data, totals: { incomeCents: 12050, expenseCents: 1, balanceCents: 12049 },
-      items: data.items.map(entry => entry.id === item.id ? { ...entry, amountCents: 1 } : entry),
+      ...data, totals: { incomeCents: income.amountCents, expenseCents, balanceCents: income.amountCents - expenseCents },
+      items: [
+        ...data.items.map(entry => entry.id === item.id ? { ...entry, amountCents: 1 }
+          : entry.id === income.id ? { ...entry, amountCents: 12050 - extraRows, description: longDescription } : entry),
+        { ...expense, id: randomUUID(), amountCents: intermediateCents,
+          occurredOn: `${data.month}-15`, description: intermediateDescription },
+        ...Array.from({ length: extraRows }, (_, index) => ({
+          ...income, id: randomUUID(), amountCents: 1, description: `Receita visual ${index + 1}`,
+        })),
+      ],
     } })
   }, { times: 1 })
   await category.selectOption('')
-  await balance('R$ 120,49')
+  await balance('R$ 60,24')
   try {
     for (const [width, height, factor] of [[320, 720, 1], [1280, 900, 1], [1280, 900, 2]]) {
       const suffix = factor === 2 ? 'zoom-200' : String(width)
       await page.setViewportSize({ width, height })
       assert.equal(await zoom(factor), factor)
       await page.waitForFunction(expected => innerWidth === expected, width / factor)
-      await scale('Carteira', suffix)
+      await scale('Carteira', suffix, factor)
       assert.match(await button(item.description).textContent(), /-R\$\s0,01/)
+      assert.match(await button(intermediateDescription).textContent(), /-R\$\s60,25/)
       for (const control of [...await role('group', 'Mês da consulta').getByRole('button').all(), category]) {
         assert((await control.boundingBox())?.height >= 44, 'Alvo de filtro menor que 44 px CSS')
       }
@@ -79,10 +133,37 @@ export async function browseWalletPilot(page, screenshots, item, origin) {
         const first = await page.locator('.ledger li').first().boundingBox()
         assert(first && first.y + first.height <= height, 'Primeira linha abaixo da dobra')
       }
-      await button('Ver cartões').press('Enter')
+      const rows = await page.locator('.ledger li').count()
+      assert.equal(rows, extraRows + 3, 'O atalho deve ser testado com toda a lista longa')
+      const { lines, contained } = await page.getByText(longDescription, { exact: true }).evaluate(node => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const rects = [...range.getClientRects()]
+        const row = node.closest('button').getBoundingClientRect()
+        return { lines: rects.length, contained: rects.every(rect => rect.left >= row.left && rect.right <= row.right) }
+      })
+      assert(contained && lines > 0 && (width !== 320 || lines > 1), `Descrição longa recortada ou sem quebra em ${suffix}`)
+      await button('Próximo mês').focus()
+      await page.keyboard.press('Tab')
+      const cards = button('Ver cartões')
+      assert(await focus(cards.first()), `Carteira ${suffix}: Tab do seletor de mês deve chegar a Ver cartões antes da lista`)
+      assert.equal(await cards.count(), 2, 'O atalho não deve substituir a ação no rodapé')
+      const outline = await cards.first().evaluate(node => {
+        const { outlineStyle, outlineWidth, outlineColor, outlineOffset } = getComputedStyle(node)
+        const { top, bottom, left, right } = node.getBoundingClientRect()
+        const inset = parseFloat(outlineWidth) + parseFloat(outlineOffset)
+        return { style: outlineStyle, width: parseFloat(outlineWidth), color: outlineColor,
+          visible: node.matches(':focus-visible') && top >= inset && left >= inset &&
+            bottom + inset <= innerHeight && right + inset <= innerWidth }
+      })
+      assert(outline.visible && outline.style === 'solid' && outline.width >= 2 && outline.color !== 'rgba(0, 0, 0, 0)',
+        `Carteira ${suffix}: contorno de foco ausente ou recortado`)
+      keyboard.push({ viewport: suffix, rows, lines, tabsFromMonth: 1, outline })
+      await snap(`carteira-foco-cartoes-${suffix}`, false)
+      await page.keyboard.press('Enter')
       assert(await focus(role('heading', 'Cartões')))
       await nav('Análises', 'Análises financeiras')
-      await scale('Análises', suffix)
+      await scale('Análises', suffix, factor)
       await snap(`analises-${suffix}`)
       await nav('Lançamentos', 'Lançamentos')
       const row = button(item.description)
@@ -108,6 +189,8 @@ export async function browseWalletPilot(page, screenshots, item, origin) {
   await balance('-R$ 35,90')
   await category.selectOption('')
   await balance('R$ 84,60')
+  assert.equal(await button(intermediateDescription).count(), 0, 'A despesa visual não deve aparecer na releitura real')
   if (screenshots) await writeFile(join(screenshots, 'escala.json'), JSON.stringify(results, null, 2) + '\n')
   console.log('OK piloto: escala Carteira/Análises, teclado, filtro, 320/1280 e zoom 200%.', JSON.stringify(results))
+  console.log('OK piloto: atalho de cartões, foco e descrição longa.', JSON.stringify(keyboard))
 }

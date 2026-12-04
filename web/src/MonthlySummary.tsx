@@ -35,7 +35,10 @@ export function MonthlySummary({ monthly, open, locked, view, openCards }: {
         {!wallet ? <button type="button" className={summaryAction} onClick={() => monthly.selectMonth(today().slice(0, 7))}>Mês atual</button> : null}
       </div>
       <div>
-        <label className={label} htmlFor="summary-category">Categoria do resumo</label>
+        <div className={wallet ? 'flex flex-wrap items-center justify-between gap-x-2' : 'contents'}>
+          <label className={label} htmlFor="summary-category">Categoria do resumo</label>
+          {wallet ? <button type="button" className={summaryAction} onClick={openCards}>Ver cartões</button> : null}
+        </div>
         <select ref={category} className={field} id="summary-category" value={query.category} onChange={event => monthly.selectCategory(event.target.value as Category | '')}>
           <option value="">Todas as categorias</option>
           <optgroup label="Despesas">{Object.entries(expenseCategories).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</optgroup>

@@ -6,6 +6,14 @@ import { join } from 'node:path'
 const exact = { exact: true }
 const clean = value => value.trim().replace(/\s/g, ' ')
 
+export async function runWalletPilot(page, screenshots, expense, origin) {
+  if (process.env.EZ_WEB_TEST_PILOT !== '1') return
+  const { browseWalletPilot } = await import('./piloto-browser.mjs')
+  console.log('E2 PILOT: START')
+  await browseWalletPilot(page, screenshots, expense, origin)
+  console.log('OK E2 PILOT: PASS')
+}
+
 export async function browseStage2(browser, [a, b], screenshots, origin) {
   const page = browser.pages()[0]
   page.setDefaultTimeout(8000)
@@ -108,10 +116,7 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   await totals('R$ 84,60', 'R$ 120,50', 'R$ 35,90')
   console.log('OK E2: despesa 201 e receita 201 com perda após commit, replay 200 com UUID/corpo idênticos, uma linha e totais.')
 
-  if (process.env.EZ_WEB_TEST_PILOT === '1') {
-    const { browseWalletPilot } = await import('./piloto-browser.mjs')
-    await browseWalletPilot(page, screenshots, expense, origin)
-  }
+  await runWalletPilot(page, screenshots, expense, origin)
   await waitMonthly(() => field('Categoria do resumo').selectOption('expense-food'))
   await row(expenseName).waitFor()
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
