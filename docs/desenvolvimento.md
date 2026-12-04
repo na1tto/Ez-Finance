@@ -25,7 +25,10 @@ A interface abaixo é o contrato dos helpers; confira `make help` no clone. Resu
 | `make test-sql` | Validar invariantes SQL/RLS locais; não substituir por testes unitários. Requer stack já iniciada. |
 | `make test-web` | Executar runner Playwright local com contas fictícias e limpeza própria. Requer stack e Chromium instalado. |
 | `make test-web-stage2` | Incluir edição/exclusão, perda de resposta, comprovantes e isolamento cruzado no navegador. |
+| `make test-web-stage2-pilot` | Rodar a Etapa 2 e exigir a conclusão das provas do piloto da Carteira. Requer a mesma stack e Chromium. |
 | `make smoke` | Login real, despesa e resumo exato por HTTP na API temporária 8084, com limpeza; sem iniciar Chromium. |
+
+O alvo do piloto também pode ser invocado com `pwsh -NoProfile -File scripts/dev.ps1 test-web-stage2-pilot`. Ele ativa `EZ_WEB_TEST_PILOT=1` para a execução e falha se o runner retornar erro ou não emitir `OK E2 PILOT: PASS` após concluir o piloto. Confira o marcador e o status final: o restante da Etapa 2 ainda pode falhar depois dele. O alvo habitual `test-web-stage2` não ativa o piloto por padrão.
 
 Para instalar o navegador uma vez: `cd web && npx playwright install chromium`. Nenhum target deve resetar banco, produzir deploy ou usar credenciais de produção. Integrações criam contas e registros temporários; se interrompidas, use a limpeza pelo run ID do próprio runner, nunca exclusão genérica de usuários/roles.
 

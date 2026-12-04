@@ -1,6 +1,6 @@
 #requires -Version 7.2
 [CmdletBinding()]
-param([Parameter(Position=0)][ValidateSet('help','setup','format','install-browser','doctor','db-start','db-stop','db-status','migration','test-sql','tools','check','test','test-helpers','api','web','build','supabase-start','supabase-stop','supabase-status','migrate-up','integration','test-rls','test-expenses','test-monthly','test-transactions','test-web','test-web-stage2','smoke')][string]$Task = 'help', [string]$Name)
+param([Parameter(Position=0)][ValidateSet('help','setup','format','install-browser','doctor','db-start','db-stop','db-status','migration','test-sql','tools','check','test','test-helpers','api','web','build','supabase-start','supabase-stop','supabase-status','migrate-up','integration','test-rls','test-expenses','test-monthly','test-transactions','test-web','test-web-stage2','test-web-stage2-pilot','smoke')][string]$Task = 'help', [string]$Name)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'local.ps1')
 function In-Directory([string]$Directory, [scriptblock]$Action) {
@@ -31,6 +31,7 @@ make check                 Offline format/helpers/Go/web tests and builds (RACE=
 make test / build          Unit tests+vet / production builds
 make integration           RLS and HTTP expense/monthly/CRUD fixtures; stack must be running
 make test-web[-stage2]     Browser fixtures; stack must be running
+make test-web-stage2-pilot Stage 2 browser fixtures; require the Wallet pilot to pass
 make smoke                 HTTP login + expense + monthly summary; cleans fixtures
 PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
 '@
@@ -119,6 +120,19 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
         test-web-stage2 {
             $previous = $env:EZ_WEB_TEST_STAGE2
             try { $env:EZ_WEB_TEST_STAGE2 = '1'; & (Join-Path $script:RepoRoot 'web/tests/stage1-local.ps1') } finally { $env:EZ_WEB_TEST_STAGE2 = $previous }
+        }
+        test-web-stage2-pilot {
+            $previous = $env:EZ_WEB_TEST_PILOT
+            try {
+                $env:EZ_WEB_TEST_PILOT = '1'
+                $pilotCompleted = $false
+                # The Node runner inherits stdout from the child PowerShell process.
+                Invoke-Checked pwsh @('-NoLogo', '-NoProfile', '-File', $PSCommandPath, 'test-web-stage2') | ForEach-Object {
+                    if ($_ -ceq 'OK E2 PILOT: PASS') { $pilotCompleted = $true }
+                    Write-Output $_
+                }
+                if (!$pilotCompleted) { throw 'Required Wallet pilot did not complete: missing OK E2 PILOT: PASS.' }
+            } finally { $env:EZ_WEB_TEST_PILOT = $previous }
         }
         smoke { & (Join-Path $script:RepoRoot 'web/tests/stage1-local.ps1') -Smoke }
     }
