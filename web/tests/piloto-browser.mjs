@@ -133,6 +133,14 @@ export async function browseWalletPilot(page, screenshots, item, origin) {
         const first = await page.locator('.ledger li').first().boundingBox()
         assert(first && first.y + first.height <= height, 'Primeira linha abaixo da dobra')
       }
+      const register = role('link', 'Registrar')
+      const transactionTitle = role('heading', 'Nova transação')
+      const editor = role('region', 'Nova transação')
+      await register.press('Enter')
+      assert(await focus(transactionTitle))
+      assert.match(await editor.evaluate(node => getComputedStyle(node).boxShadow), / 0px 0px 0px 2px\b/,
+        `Carteira ${suffix}: registro sem destaque`)
+      await snap(`registro-${suffix}`, false)
       const rows = await page.locator('.ledger li').count()
       assert.equal(rows, extraRows + 3, 'O atalho deve ser testado com toda a lista longa')
       const { lines, contained } = await page.getByText(longDescription, { exact: true }).evaluate(node => {

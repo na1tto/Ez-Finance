@@ -31,17 +31,21 @@ export const categoriesFor = (kind: Kind) => kind === 'expense' ? expenseCategor
 export const emptyTransaction = (): TransactionDraft => ({ ...emptyDraft(), kind: 'expense' })
 
 export function draftFromItem(item: Item): TransactionDraft {
-  const fraction = item.amountCents % 100
   return { kind: item.kind, description: item.description, date: item.occurredOn, category: item.categoryId,
-    amount: `${(item.amountCents - fraction) / 100},${String(fraction).padStart(2, '0')}` }
+    amount: amountText(item.amountCents) }
+}
+
+export function parseAmount(value: string) {
+  const grouped = /^(\d{1,3}(?:\.\d{3})+),(\d{1,2})$/.exec(value.trim())
+  const parts = grouped ?? /^(\d+)(?:[,.](\d{1,2}))?$/.exec(value.trim())
+  return parts ? Number(parts[1].replaceAll('.', '')) * 100 + Number((parts[2] ?? '').padEnd(2, '0')) : null
 }
 
 export function normalizeTransaction(draft: TransactionDraft, maximumDate: string): TransactionFields | { field: keyof Draft; message: string } {
   const description = draft.description.trim()
   if (!description) return { field: 'description', message: 'Informe uma descrição.' }
-  const amount = /^(\d+)(?:[,.](\d{1,2}))?$/.exec(draft.amount.trim())
-  const amountCents = amount ? Number(amount[1]) * 100 + Number((amount[2] ?? '').padEnd(2, '0')) : 0
-  if (amountCents < 1 || amountCents > 99999999) return { field: 'amount', message: 'Informe de R$ 0,01 a R$ 999.999,99, sem separador de milhar e com até duas casas.' }
+  const amountCents = parseAmount(draft.amount)
+  if (amountCents === null || amountCents < 1 || amountCents > 99999999) return { field: 'amount', message: 'Informe um valor de R$ 0,01 a R$ 999.999,99.' }
   const date = draft.date
   if (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(date) || date > maximumDate ||
       new Date(`${date}T00:00:00Z`).toJSON()?.slice(0, 10) !== date) {
@@ -54,10 +58,13 @@ export function normalizeTransaction(draft: TransactionDraft, maximumDate: strin
 }
 
 const integer = new Intl.NumberFormat('pt-BR')
+export function amountText(cents: number) {
+  const fraction = cents % 100
+  return `${integer.format((cents - fraction) / 100)},${String(fraction).padStart(2, '0')}`
+}
+
 export function money(cents: number) {
-  const absolute = Math.abs(cents)
-  const fraction = absolute % 100
-  return `${cents < 0 ? '-' : ''}R$\u00a0${integer.format((absolute - fraction) / 100)},${String(fraction).padStart(2, '0')}`
+  return `${cents < 0 ? '-' : ''}R$\u00a0${amountText(Math.abs(cents))}`
 }
 
 const monthFormatter = new Intl.DateTimeFormat('pt-BR', {

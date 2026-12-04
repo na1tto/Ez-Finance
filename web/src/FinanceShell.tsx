@@ -55,8 +55,8 @@ function Navigation({ view, email, select, close }: { view: FinanceView; email?:
   </nav>
 }
 
-export function FinanceShell({ view, email, busy, select, signOut, editor, children }: {
-  view: FinanceView; email?: string; busy: boolean; select: (view: FinanceView) => void; signOut: () => void; editor: boolean; children: ReactNode
+export function FinanceShell({ view, email, busy, select, signOut, editor, onRegister, children }: {
+  view: FinanceView; email?: string; busy: boolean; select: (view: FinanceView) => void; signOut: () => void; editor: boolean; onRegister?: () => void; children: ReactNode
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -96,7 +96,9 @@ export function FinanceShell({ view, email, busy, select, signOut, editor, child
             <h1 ref={title} id="monthly-title" tabIndex={-1} className="mt-1 text-[clamp(1.5rem,1.1rem+1.3vw,2rem)] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]">{destinations[view].title}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {editor && <a href="#expense-title" className="flex min-h-11 items-center gap-1.5 rounded-lg bg-[--action] px-3 text-sm font-bold text-[--paper] !no-underline hover:bg-[--action-hover]">
+            {editor && <a href="#expense-title" onClick={event => {
+              if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) onRegister?.()
+            }} className="flex min-h-11 items-center gap-1.5 rounded-lg bg-[--action] px-3 text-sm font-bold text-[--paper] !no-underline hover:bg-[--action-hover]">
               <FinanceIcon name="plus" className="size-4" /> Registrar
             </a>}
             <button type="button" className={`${secondary} text-sm`} disabled={busy} onClick={signOut}>Sair</button>
