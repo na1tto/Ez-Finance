@@ -130,8 +130,27 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   assert.equal((await read).status(), 200)
   await field('Tipo').selectOption('income')
   await fill(expenseName, '46,05', `${movedMonth}-09`, 'income-extra')
+  const reopen = async target => {
+    const requests = []
+    const watch = request => { if (request.url().endsWith(expensePath)) requests.push(request.method()) }
+    page.on('request', watch)
+    try {
+      await row(expenseName).getByRole('button').press('Enter')
+      assert(await target.evaluate(el => el === document.activeElement), 'Reabrir a mesma linha deve mover o foco para o editor ativo.')
+      assert.equal(await field('Valor (R$)').inputValue(), '46,05')
+      assert.deepEqual(requests, [], 'Reabrir a mesma linha não deve repetir leitura ou escrita.')
+    } finally { page.off('request', watch) }
+  }
+  await reopen(field('Descrição'))
+  await button('Análises').press('Enter')
+  assert.equal(await field('Descrição').isVisible(), false)
+  await button('Lançamentos').press('Enter')
+  await reopen(field('Descrição'))
+  await button('Carteira').press('Enter')
+  await reopen(field('Descrição'))
   const edited = await loseResponse(`**${expensePath}`, 'PUT', () => button('Salvar alterações').click(), async writes => {
     await button('Verificar operação').waitFor()
+    await reopen(button('Verificar operação'))
     assert.equal(await field('Descrição').inputValue(), expenseName)
     assert.equal(await field('Valor (R$)').inputValue(), '46,05')
     assert.equal(writes[0].status, 200)
@@ -141,6 +160,7 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
     await text('Nenhum lançamento para este filtro.').waitFor()
     assert.equal(writes.length, 1)
   })
+  console.log('OK E2: navegar entre áreas preserva rascunho; reabrir a mesma linha foca descrição ou verificação sem nova requisição.')
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
   assert.equal(await field('Categoria do resumo').inputValue(), 'expense-food')
   await waitMonthly(() => field('Categoria do resumo').selectOption(''))

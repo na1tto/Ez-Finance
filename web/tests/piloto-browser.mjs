@@ -162,13 +162,25 @@ export async function browseWalletPilot(page, screenshots, item, origin) {
       await snap(`carteira-foco-cartoes-${suffix}`, false)
       await page.keyboard.press('Enter')
       assert(await focus(role('heading', 'Cartões')))
+      await role('heading', 'Meus cartões').waitFor()
+      await role('heading', 'Ajuda com cartões').waitFor()
+      await page.getByText('Orientação', { exact: true }).waitFor()
+      await snap(`cartoes-${suffix}`)
       await nav('Análises', 'Análises financeiras')
+      await page.getByText('Estatísticas', { exact: true }).waitFor()
+      await page.getByText('Maior total semanal: R$ 120,50', { exact: true }).waitFor()
+      assert.equal(await page.locator('.ledger').count(), 0)
       await scale('Análises', suffix, factor)
       await snap(`analises-${suffix}`)
       await nav('Lançamentos', 'Lançamentos')
+      await role('heading', 'Histórico do período').waitFor()
+      await page.getByText('Exportação em breve', { exact: true }).waitFor()
+      assert.equal(await page.locator('.totals').count(), 0)
+      await snap(`lancamentos-${suffix}`)
       const row = button(item.description)
       await row.press('Enter')
       await page.waitForFunction(() => document.activeElement.name === 'description')
+      await snap(`edicao-${suffix}`, false)
       const remove = button('Excluir lançamento')
       await remove.press('Enter')
       const dialog = role('dialog', 'Excluir lançamento?')
@@ -190,7 +202,61 @@ export async function browseWalletPilot(page, screenshots, item, origin) {
   await category.selectOption('')
   await balance('R$ 84,60')
   assert.equal(await button(intermediateDescription).count(), 0, 'A despesa visual não deve aparecer na releitura real')
+  await largeAmounts()
   if (screenshots) await writeFile(join(screenshots, 'escala.json'), JSON.stringify(results, null, 2) + '\n')
   console.log('OK piloto: escala Carteira/Análises, teclado, filtro, 320/1280 e zoom 200%.', JSON.stringify(results))
   console.log('OK piloto: atalho de cartões, foco e descrição longa.', JSON.stringify(keyboard))
+
+  async function largeAmounts() {
+    // Keep entries and totals coherent; this changes only one browser GET.
+    const largeValue = 99_999_999
+    const entryCount = 12
+    await page.route('**/v1/monthly?*', async route => {
+      assert.equal(route.request().method(), 'GET')
+      const response = await route.fetch()
+      const data = await response.json()
+      const expense = data.items.find(entry => entry.id === item.id)
+      assert(expense && data.items.length === 1)
+      const expenseCents = largeValue * entryCount
+      await route.fulfill({ response, json: {
+        ...data, totals: { incomeCents: 0, expenseCents, balanceCents: -expenseCents },
+        items: Array.from({ length: entryCount }, (_, index) => ({ ...expense,
+          amountCents: largeValue, id: index === 0 ? expense.id : randomUUID(),
+          description: index === 0 ? longDescription : `Despesa visual ${index}`,
+        })),
+      } })
+    }, { times: 1 })
+    await category.selectOption('expense-food')
+    await balance('-R$ 11.999.999,88')
+    try {
+      for (const [width, height, factor] of [[320, 720, 1], [1280, 900, 1], [1280, 900, 2]]) {
+        const suffix = factor === 2 ? 'zoom-200' : String(width)
+        await page.setViewportSize({ width, height })
+        assert.equal(await zoom(factor), factor)
+        await page.waitForFunction(expected => innerWidth === expected, width / factor)
+        await snap(`carteira-valor-longo-${suffix}`)
+        const row = button(longDescription)
+        await row.scrollIntoViewIfNeeded()
+        const amount = row.locator('[id^="entry-amount-"]')
+        assert.match(await amount.textContent(), /-R\$\s999\.999,99/)
+        assert(await amount.evaluate(node => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          const rect = range.getBoundingClientRect()
+          const row = node.closest('button').getBoundingClientRect()
+          return range.getClientRects().length === 1 && rect.left >= row.left && rect.right <= row.right
+        }), `Valor individual não cabe inteiro na linha em ${suffix}`)
+        assert(await page.locator('.totals dd').first().evaluate(el => el.scrollWidth <= el.clientWidth),
+          `Saldo agregado não cabe em ${suffix}`)
+        await snap(`carteira-linha-valor-longo-${suffix}`, false)
+      }
+    } finally {
+      assert.equal(await zoom(1), 1)
+      await page.setViewportSize({ width: 1280, height: 900 })
+    }
+    await category.selectOption('')
+    await balance('R$ 84,60')
+    assert.equal(await button(longDescription).count(), 0, 'Descrição visual não deve aparecer na releitura real')
+    console.log('OK piloto: saldo de -R$ 11.999.999,88 e valor individual inteiro a 320/1280 e zoom 200%.')
+  }
 }
