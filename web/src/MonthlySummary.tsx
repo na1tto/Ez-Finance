@@ -80,7 +80,7 @@ export function MonthlySummary({ monthly, open, locked, view, openCards }: {
             <span>Descrição</span><span>Data</span><span className="text-right">Valor</span>
           </div>
           <ul className="mt-3 divide-y divide-[--line] border-t border-[--line] lg:mt-0 lg:border-t-0" role="list">
-            {data.items.map(item => <EntryRow key={item.id} item={item} open={open} locked={locked} />)}
+            {data.items.map(item => <EntryRow key={item.id} item={item} open={open} locked={locked} wallet={wallet} />)}
           </ul>
         </> : <div className="mt-3 rounded-xl bg-[--wash] px-4 pt-3">
           <p className={`text-sm text-[--muted] ${monthly.failed ? 'pb-3' : ''}`}>
@@ -105,14 +105,15 @@ export function MonthlySummary({ monthly, open, locked, view, openCards }: {
 function Metric({ name, cents, featured = false, wallet }: { name: string; cents: number; featured?: boolean; wallet: boolean }) {
   const amount = money(cents)
   const decimal = amount.lastIndexOf(',')
+  const currencyEnd = amount.indexOf('\u00a0')
   if (wallet) return <div className={featured
-    ? 'col-span-2 min-w-0 rounded-xl bg-[--rail] p-5 text-[--rail-ink] [overflow-wrap:anywhere]'
+    ? 'col-span-2 min-w-0 rounded-xl bg-[--balance] p-5 text-[--balance-ink] [overflow-wrap:anywhere]'
     : 'min-w-0 px-1 py-2 [overflow-wrap:anywhere]'}>
-    <dt className={`flex items-center gap-1 text-sm font-medium ${featured ? 'text-[--rail-muted]' : 'text-[--muted]'}`}>
+    <dt className={`flex items-center gap-1 text-sm font-medium ${featured ? 'text-[--balance-accent]' : 'text-[--muted]'}`}>
       {!featured ? <FinanceIcon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" /> : null}{name}
     </dt>
     <dd className={`mt-2 font-semibold leading-tight ${featured ? 'text-[clamp(1.875rem,1.4rem+1.6vw,3rem)] tracking-tight' : 'text-base lg:text-lg'}`}>
-      {amount.slice(0, decimal - 1)}<span className="whitespace-nowrap">{amount.slice(decimal - 1)}</span>
+      <span className="whitespace-nowrap">{amount.slice(0, currencyEnd)}</span>{amount[currencyEnd]}<wbr />{amount.slice(currencyEnd + 1, decimal - 1)}<span className="whitespace-nowrap">{amount.slice(decimal - 1)}</span>
     </dd>
   </div>
   return <div className={`${metric} ${featured ? 'border-transparent bg-[--rail] text-[--rail-ink] sm:col-span-full lg:col-span-1' : 'bg-[--paper]'}`}>
@@ -127,20 +128,20 @@ function Metric({ name, cents, featured = false, wallet }: { name: string; cents
   </div>
 }
 
-function EntryRow({ item, open, locked }: { item: Item; open: (id: string) => void; locked: boolean }) {
+function EntryRow({ item, open, locked, wallet }: { item: Item; open: (id: string) => void; locked: boolean; wallet: boolean }) {
   const expense = item.kind === 'expense'
   return <li className="[&:nth-child(n+25)]:[content-visibility:auto] [&:nth-child(n+25)]:[contain-intrinsic-block-size:auto_4.75rem]">
     <button type="button" aria-labelledby={`entry-${item.id}`} aria-describedby={`entry-details-${item.id} entry-amount-${item.id}`}
       disabled={locked} onClick={() => open(item.id)}
       className="flex min-h-11 w-full flex-wrap items-baseline gap-x-4 gap-y-1 rounded-lg px-2 py-3 text-left enabled:hover:bg-[--wash] enabled:active:bg-[--hover] disabled:cursor-not-allowed disabled:opacity-[.68] lg:grid lg:grid-cols-[minmax(0,1fr)_7rem_9rem]">
       <span className="min-w-0 flex-1 basis-36 [overflow-wrap:anywhere]">
-        <strong id={`entry-${item.id}`} className="underline decoration-[--control-line] underline-offset-4">{item.description}</strong>
+        <strong id={`entry-${item.id}`} className={`underline decoration-[--control-line] underline-offset-4 ${wallet ? 'font-semibold' : ''}`}>{item.description}</strong>
         <span id={`entry-details-${item.id}`} className="mt-1 block text-sm text-[--muted]">
           {expense ? 'Despesa' : 'Receita'} · {categories[item.categoryId]} <span className="lg:sr-only">· <time dateTime={item.occurredOn}>{dayLabel(item.occurredOn)}</time></span>
         </span>
       </span>
       <time aria-hidden="true" dateTime={item.occurredOn} className="hidden text-sm text-[--muted] lg:block">{dayLabel(item.occurredOn)}</time>
-      <span id={`entry-amount-${item.id}`} className="ms-auto whitespace-nowrap text-right font-bold tabular-nums">{money(expense ? -item.amountCents : item.amountCents)}</span>
+      <span id={`entry-amount-${item.id}`} className={`ms-auto whitespace-nowrap text-right tabular-nums ${wallet ? 'font-semibold' : 'font-bold'}`}>{money(expense ? -item.amountCents : item.amountCents)}</span>
     </button>
   </li>
 }

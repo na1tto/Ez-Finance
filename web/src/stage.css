@@ -13,7 +13,10 @@
   --muted: #47685b;
   --action: #145747;
   --action-hover: #104637;
+  --focus: var(--action);
   --logo: #44ba5d;
+  --balance: var(--rail);
+  --balance-ink: var(--rail-ink);
   --error-text: #a42611;
   --error-paper: #fff8f7;
   --error-hover: #87200f;
@@ -22,8 +25,11 @@
   --rail-ink: #f2fbf6;
   --rail-muted: #c3dacd;
   --rail-accent: #91e3b5;
+  --balance-accent: var(--rail-muted);
+  --flow-income: var(--action);
+  --flow-expense: var(--control-line);
 }
 
-.stage :focus-visible { outline: 3px solid var(--focus, var(--action)); outline-offset: 3px; }
+.stage :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .stage a { text-decoration: underline; text-underline-offset: .2em; }
 .stage a:hover { text-decoration-thickness: .15em; }

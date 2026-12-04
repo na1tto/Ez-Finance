@@ -17,8 +17,8 @@ export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean 
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div>{!wallet ? <p className={eyebrow}>Estatísticas</p> : null}<h2 id="cashflow-title" className={subtitle}>Fluxo de caixa</h2></div>
       <div className={`flex flex-wrap gap-x-4 gap-y-1 text-xs text-[--muted] ${wallet ? 'font-medium' : 'font-bold'}`}>
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full bg-[--action]" />Receitas</span>
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={`size-2.5 ${wallet ? 'border-2 border-dashed border-[--control-line]' : 'rounded-full bg-[--control-line]'}`} />Despesas</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-full bg-[--flow-income]" />Receitas</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={`size-2.5 ${wallet ? 'border-2 border-dashed border-[--flow-expense]' : 'rounded-full bg-[--flow-expense]'}`} />Despesas</span>
       </div>
     </div>
     {data.items.length ? <div className={wallet ? 'mt-3' : 'mt-4'}>
@@ -31,10 +31,10 @@ export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean 
           return <li key={range} className={`min-w-0 flex-1 text-center text-xs text-[--muted] ${wallet ? 'font-medium' : 'font-bold'}`}>
             <span className="sr-only">Dias {range}: receitas {money(income)}; despesas {money(expense)}.</span>
             <div aria-hidden="true" className={`flex h-24 items-end justify-center gap-1 border-b border-[--line] sm:gap-2 ${wallet ? 'border-t border-dashed' : 'rounded-t-lg bg-[--canvas] sm:h-32'}`}>
-              <span style={{ height: `${income / max * 100}%` }} className="w-1/4 max-w-7 rounded-t bg-[--action]" />
+              <span style={{ height: `${income / max * 100}%` }} className="w-1/4 max-w-7 rounded-t bg-[--flow-income]" />
               {/* Clip the decorative stroke to the proportional height, even below 1 px. */}
-              <span style={{ height: `${expense / max * 100}%` }} className={`w-1/4 max-w-7 ${wallet ? 'relative overflow-hidden' : 'rounded-t bg-[--control-line]'}`}>
-                {wallet && expense > 0 ? <span className="absolute inset-0 border-2 border-dashed border-[--control-line]" /> : null}
+              <span style={{ height: `${expense / max * 100}%` }} className={`w-1/4 max-w-7 ${wallet ? 'relative overflow-hidden' : 'rounded-t bg-[--flow-expense]'}`}>
+                {wallet && expense > 0 ? <span className="absolute inset-0 border-2 border-dashed border-[--flow-expense]" /> : null}
               </span>
             </div>
             <span aria-hidden="true" className="mt-2 block">{range}</span>
