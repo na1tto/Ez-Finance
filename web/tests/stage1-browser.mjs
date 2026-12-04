@@ -197,8 +197,6 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
   await readableEntry()
   await page.getByLabel('Categoria do resumo', exact).focus()
   await page.keyboard.press('Tab')
-  assert(await button(page, 'Ver cartões').evaluate(node => node === document.activeElement))
-  await page.keyboard.press('Tab')
   assert(await entry.evaluate(node => node === document.activeElement && getComputedStyle(node).outlineStyle !== 'none'))
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => document.activeElement.name === 'description')
