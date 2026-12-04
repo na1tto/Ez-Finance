@@ -138,7 +138,7 @@ export async function browseWalletPilot(page, screenshots, item, origin) {
       const editor = role('region', 'Nova transação')
       await register.press('Enter')
       assert(await focus(transactionTitle))
-      assert.match(await editor.evaluate(node => getComputedStyle(node).boxShadow), / 0px 0px 0px 2px\b/,
+      assert.equal(await editor.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(214, 241, 227)',
         `Carteira ${suffix}: registro sem destaque`)
       await snap(`registro-${suffix}`, false)
       const rows = await page.locator('.ledger li').count()

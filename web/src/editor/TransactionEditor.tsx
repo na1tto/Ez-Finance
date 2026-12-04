@@ -78,7 +78,8 @@ export function TransactionEditor({ controller, visible, highlighted, query }: P
     : editing ? 'Salvar alterações' : draft.kind === 'expense' ? 'Salvar despesa' : 'Salvar receita'
   const outside = saved?.fields && (!saved.fields.occurredOn.startsWith(`${query.month}-`) || (query.category && query.category !== saved.fields.categoryId))
   return <>
-    <section hidden={!visible} className={`expense min-w-0 p-[clamp(1rem,3vw,1.5rem)] ${panel} ${highlighted ? 'ring-2 ring-[--focus]' : ''}`} aria-labelledby="expense-title">
+    <section hidden={!visible} data-highlighted={highlighted || undefined} aria-labelledby="expense-title"
+      className={`expense min-w-0 p-[clamp(1rem,3vw,1.5rem)] ${panel} data-[highlighted=true]:bg-[--hover] motion-safe:transition-[background-color] motion-safe:duration-500 motion-safe:ease-out motion-safe:data-[highlighted=true]:duration-0`}>
       <p className={eyebrow}>Registro</p>
       <h2 id="expense-title" ref={formTitle} tabIndex={-1} className={`scroll-mt-4 ${subtitle}`}>{heading}</h2>
       {noForm ? <div className="mt-4 grid gap-3">

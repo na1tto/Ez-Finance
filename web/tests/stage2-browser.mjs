@@ -92,17 +92,36 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   const expenseName = 'Despesa fictícia da etapa 2'
   const incomeName = 'Receita fictícia da etapa 2'
   const register = page.getByRole('link', { name: 'Registrar', exact: true })
-  const editorPanel = page.locator('section.expense')
-  const highlight = () => editorPanel.evaluate(el => getComputedStyle(el).boxShadow)
-  const restingShadow = await highlight()
-  await register.press('Enter')
-  assert.notEqual(await highlight(), restingShadow, 'Registrar deve destacar o painel.')
   const newTransaction = page.getByRole('heading', { name: 'Nova transação', exact: true })
+  const editorPanel = page.getByRole('region', { name: 'Nova transação', exact: true })
+  const background = () => editorPanel.evaluate(el => getComputedStyle(el).backgroundColor)
+  const resting = await background()
+  const jade = 'rgb(214, 241, 227)'
+  const start = Date.now()
+  await register.press('Enter')
+  assert.equal(await background(), jade, 'Registrar deve preencher o painel imediatamente.')
   assert(await newTransaction.evaluate(el => el === document.activeElement))
-  await page.waitForFunction(shadow => getComputedStyle(document.querySelector('section.expense')).boxShadow === shadow,
-    restingShadow, { timeout: 3000 })
-  await register.click()
-  assert.notEqual(await highlight(), restingShadow, 'Registrar deve destacar novamente por clique.')
+  const fading = await page.waitForFunction(({ resting, jade }) => {
+    const background = getComputedStyle(document.querySelector('section.expense')).backgroundColor
+    return background !== resting && background !== jade
+  }, { resting, jade }, { timeout: 1900 })
+  await fading.dispose()
+  assert(Date.now() - start >= 1000, 'O fundo deve permanecer Jade por um segundo antes de desvanecer.')
+  const transition = await editorPanel.evaluate(el => {
+    const { transitionProperty, transitionDuration } = getComputedStyle(el)
+    return { transitionProperty, transitionDuration }
+  })
+  assert.deepEqual(transition, { transitionProperty: 'background-color', transitionDuration: '0.5s' })
+  await editorPanel.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)))
+  assert.equal(await background(), resting)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  try {
+    await register.click()
+    assert.equal(await background(), jade, 'Preferência por movimento reduzido não remove o destaque.')
+    assert.equal(await editorPanel.evaluate(el => getComputedStyle(el).transitionDuration), '0s')
+    await page.waitForFunction(resting => getComputedStyle(document.querySelector('section.expense')).backgroundColor === resting,
+      resting, { timeout: 3500 })
+  } finally { await page.emulateMedia({ reducedMotion: null }) }
 
   const amountField = field('Valor (R$)')
   await amountField.pressSequentially('123456')

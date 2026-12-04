@@ -18,7 +18,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
 
   useEffect(() => {
     if (!registrationHighlight) return
-    const timer = window.setTimeout(() => setRegistrationHighlight(null), 2000)
+    const timer = window.setTimeout(() => setRegistrationHighlight(null), 1000)
     return () => window.clearTimeout(timer)
   }, [registrationHighlight])
 
