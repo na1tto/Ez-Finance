@@ -9,14 +9,18 @@ try {
   await page.setContent('<main class="stage"></main>')
   await page.addStyleTag({ content: await readFile(new URL('../src/stage.css', import.meta.url), 'utf8') })
   const groups = [
-    ['ink muted action', 'paper canvas wash hover', 4.5],
+    ['ink body-ink muted action-hover link', 'paper canvas wash hover', 4.5],
     ['paper', 'action action-hover', 4.5],
     // The retry button inherits the alert ink, including hover and press.
     ['error-text', 'paper error-paper wash hover', 4.5],
-    ['balance-ink balance-accent', 'balance', 4.5],
+    ['balance-ink balance-accent', 'balance action-hover', 4.5],
+    ['logo', 'balance', 4.5],
+    ['link', 'info-paper', 4.5],
+    ['action-hover body-ink ink', 'success-paper', 4.5],
     ['rail-ink rail-muted rail-accent', 'rail rail-hover', 4.5],
     ['control-line focus', 'paper canvas wash hover error-paper', 3],
-    ['flow-income flow-expense', 'canvas paper', 3],
+    ['flow-income flow-expense-stroke', 'canvas paper', 3],
+    ['flow-expense-stroke', 'flow-expense', 3],
   ]
   const rows = await page.evaluate(groups => {
     const sample = document.querySelector('.stage').appendChild(document.createElement('span'))

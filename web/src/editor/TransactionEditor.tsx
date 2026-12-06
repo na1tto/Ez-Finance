@@ -82,6 +82,7 @@ export function TransactionEditor({ controller, visible, highlighted, query }: P
       className={`expense min-w-0 p-[clamp(1rem,3vw,1.5rem)] ${panel} data-[highlighted=true]:bg-(--hover) motion-safe:transition-[background-color] motion-safe:duration-500 motion-safe:ease-out motion-safe:data-[highlighted=true]:duration-0`}>
       <p className={eyebrow}>Registro</p>
       <h2 id="expense-title" ref={formTitle} tabIndex={-1} className={`scroll-mt-4 ${subtitle}`}>{heading}</h2>
+      {editor.mode === 'edit' && <p className="mt-2 text-sm text-(--muted) [overflow-wrap:anywhere]">{`Editando: ${editor.item.description}`}</p>}
       {noForm ? <div className="mt-4 grid gap-3">
         {editor.mode === 'loading' ? <p className={notice} role="status">Carregando lançamento…</p> : <p className={feedback} role="alert">
           {editor.unavailable ? 'Lançamento não encontrado ou indisponível.' : 'Não foi possível carregar o lançamento.'}
@@ -107,15 +108,15 @@ export function TransactionEditor({ controller, visible, highlighted, query }: P
           </select>{fieldError('category')}</div>
         </fieldset>
         {error && !error.field ? <p className={feedback} role="alert">{error.message}</p> : null}
-        {pendingAction && pendingAction !== 'create' ? <button type="button" ref={verifyButton} className={primary} disabled={Boolean(busy)} onClick={controller.verify}> {busy || 'Verificar operação'}</button>
+        {pendingAction && pendingAction !== 'create' ? <button type="button" ref={verifyButton} className={`${primary} justify-self-start`} disabled={Boolean(busy)} onClick={controller.verify}> {busy || 'Verificar operação'}</button>
           : busy && busy !== 'Salvando…' ? <p className={notice} role="status">{busy}</p>
-          : <button className={primary} type="submit" ref={submitButton} disabled={Boolean(busy)}>{busy || savingLabel}</button>}
+          : <button className={`${primary} justify-self-start`} type="submit" ref={submitButton} disabled={Boolean(busy)}>{busy || savingLabel}</button>}
         {editing || dirty || pendingAction ? <div className="flex flex-wrap gap-2">
           <button type="button" className={secondary} disabled={Boolean(busy)} onClick={() => choose({ action: 'reset' })}>Cancelar</button>
           {editing && !pendingAction ? <button type="button" className={destructiveOutline} disabled={Boolean(busy)} onClick={() => choose({ action: 'delete' })}>Excluir lançamento</button> : null}
         </div> : null}
       </form>}
-      <div role="status">{saved ? <div className={`mt-3 ${notice}`}>
+      <div role="status">{saved ? <div className={`mt-3 rounded-lg border-s-3 p-3 text-sm ${outside ? 'border-(--link) bg-(--info-paper) text-(--link)' : 'border-(--action-hover) bg-(--success-paper) text-(--action-hover)'}`}>
         {saved.message === 'Despesa salva.' && outside && saved.fields
           ? <p>{`Despesa salva em ${monthLabel(saved.fields.occurredOn.slice(0, 7))}. Ela não faz parte do recorte selecionado.`}</p>
           : <><p>{saved.message}</p>{outside ? <p>O lançamento não faz parte do recorte selecionado.</p> : null}</>}

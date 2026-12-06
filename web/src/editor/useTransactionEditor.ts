@@ -4,10 +4,11 @@ import { draftFromItem, emptyTransaction, normalizeTransaction, today, type Draf
 
 type Editor = { mode: 'create' } | { mode: 'loading'; id: string } | { mode: 'error'; id: string; unavailable: boolean } | { mode: 'edit'; item: Item }
 type Mutation = { action: 'create'; item: Item } | { action: 'update'; operation: Operation; body: TransactionFields } | { action: 'delete'; operation: Operation }
-type Saved = { message: string; fields?: TransactionFields }
-export type Confirmation = { action: 'exit' | 'reset' | 'delete' } | { action: 'open'; id: string }
+type Saved = { message: string; fields?: TransactionFields; highlightId?: string; returnId?: string }
+type FocusTarget = 'form' | 'result' | 'row' | 'trigger'
+export type Confirmation = { action: 'exit' | 'reset' | 'delete' } | { action: 'open'; id: string } | { action: 'leave'; navigate: () => void }
 
-type Options = { token: string; lifetime: AbortSignal; expire: (token: string) => void; signOut: () => void; onSaved: () => void }
+type Options = { token: string; lifetime: AbortSignal; expire: (token: string) => void; signOut: () => void; onSaved: (result: Saved) => void }
 
 export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved }: Options) {
   const [editor, setEditor] = useState<Editor>({ mode: 'create' })
@@ -24,7 +25,8 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
   const formTitle = useRef<HTMLHeadingElement>(null)
   const submitButton = useRef<HTMLButtonElement>(null)
   const verifyButton = useRef<HTMLButtonElement>(null)
-  const nextFocus = useRef<'form' | 'result' | 'row' | null>(null)
+  const nextFocus = useRef<FocusTarget | null>(null)
+  const createTrigger = useRef<HTMLAnchorElement>(null)
   const originId = useRef<string | null>(null)
   const dirty = (Object.keys(draft) as (keyof TransactionDraft)[]).some(key => draft[key] !== initial[key])
   const protectedDraft = dirty || Boolean(pending) || Boolean(busy)
@@ -43,14 +45,15 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     if (target === 'row') {
       const row = originId.current && document.getElementById(`entry-${originId.current}`)?.closest('button')
       if (row && !row.disabled) row.focus()
-      else formTitle.current?.focus()
+      else (document.getElementById('ledger-title') ?? formTitle.current)?.focus()
     } else if (pending?.action === 'create') submitButton.current?.focus()
     else if (pending) verifyButton.current?.focus()
-    else if (target === 'form' && descriptionInput.current) descriptionInput.current.focus()
+    else if (target === 'trigger' && createTrigger.current?.isConnected) createTrigger.current.focus()
+    else if ((target === 'form' || target === 'trigger') && descriptionInput.current) descriptionInput.current.focus()
     else formTitle.current?.focus()
   }, [busy, editor, pending])
 
-  function resetEditor(focus: 'form' | 'row' | 'result') {
+  function resetEditor(focus: FocusTarget) {
     reading.current?.abort()
     reading.current = null
     const next = emptyTransaction()
@@ -92,6 +95,7 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
 
   function choose(action: Confirmation) {
     if (flight.current || lifetime.aborted) return
+    if (action.action === 'leave' && pending) return
     if (action.action === 'open' && editor.mode === 'edit' && editor.item.id === action.id) {
       if (pending) verifyButton.current?.focus()
       else descriptionInput.current?.focus()
@@ -105,8 +109,9 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     if (flight.current || lifetime.aborted) return
     switch (action.action) {
       case 'exit': signOut(); break
+      case 'leave': resetEditor('form'); nextFocus.current = null; action.navigate(); break
       case 'open': void open(action.id); break
-      case 'reset': resetEditor(editor.mode === 'create' ? 'form' : 'row'); break
+      case 'reset': resetEditor(editor.mode === 'create' ? 'trigger' : 'row'); break
       case 'delete':
         if (editor.mode === 'edit' && !pending) void run({ action: 'delete', operation: newOperation(editor.item.id, 'DELETE') })
     }
@@ -152,16 +157,19 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
       let result: Saved
       if (mutation.action === 'create') {
         const item = await createTransaction(access, mutation.item)
-        result = { message: item.kind === 'expense' ? 'Despesa salva.' : 'Receita salva.', fields: item }
+        result = { message: item.kind === 'expense' ? 'Despesa salva.' : 'Receita salva.', fields: item, highlightId: item.id }
       } else {
         if (verify) await verifyOperation(access, mutation.operation)
         else await mutateTransaction(access, mutation.operation, mutation.action === 'update' ? mutation.body : undefined)
-        result = mutation.action === 'update' ? { message: 'Lançamento atualizado.', fields: mutation.body } : { message: 'Lançamento excluído.' }
+        const id = originId.current ?? undefined
+        result = mutation.action === 'update' ? { message: 'Lançamento atualizado.', fields: mutation.body, highlightId: id, returnId: id }
+          : { message: 'Lançamento excluído.', returnId: id }
       }
       if (lifetime.aborted) return
-      resetEditor('form')
+      resetEditor(mutation.action === 'create' ? 'trigger' : 'form')
+      if (result.returnId) nextFocus.current = null
       setSaved(result)
-      onSaved()
+      onSaved(result)
     } catch (reason) {
       if (lifetime.aborted) return
       const status = reason instanceof ApiError ? reason.status : 0
@@ -188,6 +196,7 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
   return {
     editor, draft, dirty, saved, error, busy, pendingAction: pending?.action,
     change, changeKind, save, choose,
+    rememberCreateTrigger: (target: HTMLAnchorElement) => { if (editor.mode === 'create') createTrigger.current = target },
     retryRead: () => { if (editor.mode === 'error' && !editor.unavailable) void open(editor.id) },
     verify: () => { if (pending && pending.action !== 'create') void run(pending, true) },
     focus: { descriptionInput, formTitle, submitButton, verifyButton },

@@ -1,35 +1,68 @@
 @font-face { font-family: Manrope; src: url('./fonts/Manrope_400Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
 @font-face { font-family: Manrope; src: url('./fonts/Manrope_600SemiBold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
 @font-face { font-family: Manrope; src: url('./fonts/Manrope_700Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+@font-face { font-family: Montserrat; src: url('./fonts/Montserrat-wght.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
 
 .stage {
-  --canvas: #f4fbf7;
-  --paper: #fbfefd;
-  --wash: #e6f7ed;
-  --hover: #d6f1e3;
-  --line: #acdec8;
-  --control-line: #638875;
-  --ink: #1d3b31;
-  --muted: #47685b;
-  --action: #145747;
-  --action-hover: #104637;
-  --focus: var(--action);
-  --logo: #44ba5d;
-  --balance: var(--rail);
-  --balance-ink: var(--rail-ink);
+  --canvas: #f7f7f7;
+  --paper: #fff;
+  --wash: #effcf8;
+  --hover: #e3faf2;
+  --line: #ebebec;
+  --frame: #d8d9da;
+  --control-line: #767b7b;
+  --ink: #000;
+  --body-ink: #3d4045;
+  --muted: #64666a;
+  --action: #008254;
+  --action-hover: #006642;
+  --link: #005fb9;
+  --info-paper: #eaf4ff;
+  --focus: var(--link);
+  --logo: #9ae600;
+  --balance: #00482f;
+  --balance-surface: linear-gradient(112deg, var(--balance), var(--action-hover));
+  --balance-ink: var(--paper);
+  --backdrop: color-mix(in srgb, var(--balance) 53%, transparent);
   --error-text: #a42611;
   --error-paper: #fff8f7;
   --error-hover: #87200f;
-  --rail: #092d25;
-  --rail-hover: #19473b;
-  --rail-ink: #f2fbf6;
-  --rail-muted: #c3dacd;
-  --rail-accent: #91e3b5;
-  --balance-accent: var(--rail-muted);
+  --rail: var(--paper);
+  --rail-hover: var(--hover);
+  --rail-ink: var(--ink);
+  --rail-muted: var(--muted);
+  --rail-accent: var(--action-hover);
+  --balance-accent: #e8fdac;
+  --success-paper: var(--balance-accent);
   --flow-income: var(--action);
-  --flow-expense: var(--control-line);
+  --flow-expense: #b7ecda;
+  --flow-expense-stroke: var(--action-hover);
+  --display: Montserrat, Manrope, system-ui, sans-serif;
 }
 
 .stage :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .stage a { text-decoration: underline; text-underline-offset: .2em; }
 .stage a:hover { text-decoration-thickness: .15em; }
+.stage .balance-surface { background: var(--balance-surface); }
+.stage :is(.balance-help[open] .balance-chevron, .chart-values[open] .chart-chevron) { transform: rotate(180deg); }
+.stage :is(.control-motion, .ledger button):not(:disabled):active { box-shadow: inset 0 0 0 2px currentColor; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage { --ease-editorial: cubic-bezier(.2,.65,.3,1); }
+  .stage :is(.control-motion, .ledger button, details > summary) { transition: background-color 140ms ease-out, box-shadow 140ms ease-out; }
+  .stage .destructive-motion { transition: box-shadow 140ms ease-out; }
+  .stage dialog[open] { animation: editor-dialog-in 180ms var(--ease-editorial); }
+  .stage #finance-menu[open] { animation: editor-menu-in 180ms var(--ease-editorial); }
+  .stage dialog[open]::backdrop { animation: editorial-backdrop 180ms ease-out; }
+  .stage :is(.balance-chevron, .chart-chevron) { transition: transform 180ms var(--ease-editorial); }
+  .stage :is(.balance-help.user-open[open] > p, .chart-values.user-open[open] > table) { animation: editorial-explanation 180ms var(--ease-editorial); }
+  .stage .confirmed-report { animation: editorial-reveal 150ms ease-out; }
+  .stage .saved-row { animation: editorial-saved 800ms ease-out; }
+}
+
+@keyframes editor-dialog-in { from { opacity: .9; transform: translateY(4px); } }
+@keyframes editor-menu-in { from { opacity: .9; transform: translateX(10px); } }
+@keyframes editorial-backdrop { from { opacity: 0; } }
+@keyframes editorial-explanation { from { opacity: .9; transform: translateY(-3px); } }
+@keyframes editorial-reveal { from { opacity: .92; } }
+@keyframes editorial-saved { from { background-color: var(--hover); } }

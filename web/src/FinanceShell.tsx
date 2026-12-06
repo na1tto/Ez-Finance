@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { secondary } from './finance-style'
+import { Brand, primary, secondary, title as titleStyle } from './finance-style'
 
 const iconPaths = {
   wallet: 'M3 6h16a2 2 0 0 1 2 2v11H5a2 2 0 0 1-2-2V6Zm0 0 13-3v3m5 5h-6v4h6m-3-2h.01',
@@ -11,6 +11,7 @@ const iconPaths = {
   close: 'm6 6 12 12M6 18 18 6',
   plus: 'M12 5v14M5 12h14',
   chevron: 'm9 6 6 6-6 6',
+  chevronDown: 'm6 9 6 6 6-6',
   arrowUp: 'M7 17 17 7M7 7h10v10',
   arrowDown: 'M7 7l10 10M7 17h10V7',
   export: 'M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4',
@@ -29,18 +30,18 @@ const destinations = {
 } as const
 export type FinanceView = keyof typeof destinations
 const mainViews = ['wallet', 'cards', 'analytics', 'transactions'] as const
-const rail = 'bg-(--rail) text-(--rail-ink) [--focus:var(--rail-accent)]'
+const rail = 'border-e border-(--frame) bg-(--rail) text-(--rail-ink)'
 
 function Navigation({ view, email, select, close }: { view: FinanceView; email?: string; select: (view: FinanceView) => void; close?: () => void }) {
   function item(id: FinanceView) {
     return <button key={id} type="button" aria-current={view === id ? 'page' : undefined} onClick={() => select(id)}
-      className="flex min-h-[3.5rem] w-full items-center gap-3 rounded-lg border-s-2 border-transparent px-3 text-left text-sm font-bold text-(--rail-muted) hover:bg-(--rail-hover) hover:text-(--rail-ink) aria-[current=page]:border-(--rail-accent) aria-[current=page]:bg-(--rail-hover) aria-[current=page]:text-(--rail-ink)">
-      <FinanceIcon name={id} />{destinations[id].label}
+      className="control-motion group flex min-h-11 w-full items-center gap-3 rounded-xs border-s-3 border-transparent px-3 text-left text-sm font-bold hover:bg-(--rail-hover) aria-[current=page]:border-(--action) aria-[current=page]:bg-(--rail-hover) aria-[current=page]:text-(--rail-accent)">
+      <FinanceIcon name={id} className="size-7 rounded-full bg-(--wash) p-1 text-(--action-hover) group-aria-[current=page]:bg-(--action) group-aria-[current=page]:text-(--paper)" />{destinations[id].label}
     </button>
   }
   return <nav aria-label="Navegação financeira" className="flex min-h-full flex-col p-5">
     <div className="mb-8 flex items-center justify-between gap-2 px-2 pt-3">
-      <span className="flex items-center gap-2.5 whitespace-nowrap font-bold"><b className="text-2xl tracking-tighter text-(--rail-accent)">EZ$</b><span>Ez Finance</span></span>
+      <Brand />
       {close && <button type="button" autoFocus aria-label="Fechar navegação" onClick={close} className="grid size-11 place-items-center rounded-full bg-(--rail-hover)"><FinanceIcon name="close" /></button>}
     </div>
     <p className="mb-2 px-3 text-xs font-bold uppercase tracking-widest text-(--rail-muted)">Finanças</p>
@@ -56,7 +57,7 @@ function Navigation({ view, email, select, close }: { view: FinanceView; email?:
 }
 
 export function FinanceShell({ view, email, busy, select, signOut, editor, onRegister, children }: {
-  view: FinanceView; email?: string; busy: boolean; select: (view: FinanceView) => void; signOut: () => void; editor: boolean; onRegister?: () => void; children: ReactNode
+  view: FinanceView; email?: string; busy: boolean; select: (view: FinanceView) => void; signOut: () => void; editor: boolean; onRegister: (trigger: HTMLAnchorElement) => void; children: ReactNode
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -80,25 +81,26 @@ export function FinanceShell({ view, email, busy, select, signOut, editor, onReg
     select(next)
   }
 
-  return <div className="min-h-screen lg:grid lg:grid-cols-[clamp(14rem,20.833vw,18.75rem)_minmax(0,1fr)]">
+  return <div className="min-h-screen lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]">
+    <a href="#monthly-title" className="sr-only bg-(--paper) p-3 font-bold text-(--link) focus:not-sr-only focus:absolute focus:z-10">Pular para o conteúdo</a>
     <aside className={`hidden self-start lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto ${rail}`}>
       <Navigation view={view} email={email} select={navigate} />
     </aside>
     <dialog ref={dialog} id="finance-menu" aria-label="Menu financeiro" onClose={() => setMenuOpen(false)}
-      className={`m-0 ms-auto h-dvh max-h-none w-[min(18.75rem,calc(100%-1rem))] max-w-none overflow-y-auto overscroll-contain backdrop:bg-black/45 ${rail}`}>
+      className={`m-0 ms-auto h-dvh max-h-none w-[min(18.75rem,calc(100%-1rem))] max-w-none overflow-y-auto overscroll-contain backdrop:bg-(--backdrop) ${rail}`}>
       <Navigation view={view} email={email} select={navigate} close={() => dialog.current?.close()} />
     </dialog>
     <div className="min-w-0">
       <header className="border-b border-(--line) bg-(--paper)">
-        <div className="mx-auto flex min-h-[6.5rem] max-w-[90rem] flex-wrap items-center justify-between gap-x-5 gap-y-2 px-[clamp(1rem,3.3vw,3rem)] py-3">
+        <div className="mx-auto flex min-h-[5.5rem] max-w-[75rem] flex-wrap items-center justify-between gap-x-5 gap-y-2 px-[clamp(1rem,3.3vw,2rem)] py-3">
           <div className="min-w-0 flex-1 basis-[10rem]">
             <p className="text-xs font-bold uppercase tracking-[.14em] text-(--muted)">Finanças pessoais</p>
-            <h1 ref={title} id="monthly-title" tabIndex={-1} className="mt-1 text-[clamp(1.5rem,1.1rem+1.3vw,2rem)] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]">{destinations[view].title}</h1>
+            <h1 ref={title} id="monthly-title" tabIndex={-1} className={`mt-1 w-fit max-w-full [overflow-wrap:anywhere] ${titleStyle}`}>{destinations[view].title}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {editor && <a href="#expense-title" onClick={event => {
-              if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) onRegister?.()
-            }} className="flex min-h-11 items-center gap-1.5 rounded-lg bg-(--action) px-3 text-sm font-bold text-(--paper) no-underline! hover:bg-(--action-hover)">
+              if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) onRegister(event.currentTarget)
+            }} className={`inline-flex items-center gap-1.5 no-underline! ${primary}`}>
               <FinanceIcon name="plus" className="size-4" /> Registrar
             </a>}
             <button type="button" className={`${secondary} text-sm`} disabled={busy} onClick={signOut}>Sair</button>
@@ -109,7 +111,7 @@ export function FinanceShell({ view, email, busy, select, signOut, editor, onReg
           </div>
         </div>
       </header>
-      <div className="mx-auto grid max-w-[90rem] gap-6 px-[clamp(1rem,3.3vw,3rem)] py-6 lg:py-8">{children}</div>
+      <div className="mx-auto grid max-w-[75rem] gap-5 px-[clamp(1rem,3.3vw,2rem)] py-5 lg:py-6">{children}</div>
     </div>
   </div>
 }

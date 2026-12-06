@@ -17,7 +17,7 @@ export function ConfirmDialog({ confirmation, title, dirty, uncertain, close, co
     cancel.current?.focus()
     return () => { dialog?.close() }
   }, [])
-  return <dialog ref={ref} className={`m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md overscroll-contain p-5 text-(--ink) backdrop:bg-[rgb(29_59_49_/_0.45)] ${panel}`}
+  return <dialog ref={ref} className={`m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md overscroll-contain p-5 text-(--ink) shadow-lg backdrop:bg-(--backdrop) ${panel}`}
     onCancel={event => { event.preventDefault(); ref.current?.close(); close() }} aria-labelledby="confirmation-title" aria-describedby="confirmation-help">
     <h2 className={subtitle} id="confirmation-title">{deleting ? 'Excluir lançamento?' : exiting ? 'Sair da conta?' : 'Descartar alterações?'}</h2>
     <p className="mt-3 [overflow-wrap:anywhere]" id="confirmation-help">{deleting
