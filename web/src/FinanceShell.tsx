@@ -29,27 +29,27 @@ const destinations = {
 } as const
 export type FinanceView = keyof typeof destinations
 const mainViews = ['wallet', 'cards', 'analytics', 'transactions'] as const
-const rail = 'bg-[--rail] text-[--rail-ink] [--focus:var(--rail-accent)]'
+const rail = 'bg-(--rail) text-(--rail-ink) [--focus:var(--rail-accent)]'
 
 function Navigation({ view, email, select, close }: { view: FinanceView; email?: string; select: (view: FinanceView) => void; close?: () => void }) {
   function item(id: FinanceView) {
     return <button key={id} type="button" aria-current={view === id ? 'page' : undefined} onClick={() => select(id)}
-      className="flex min-h-[3.5rem] w-full items-center gap-3 rounded-lg border-s-2 border-transparent px-3 text-left text-sm font-bold text-[--rail-muted] hover:bg-[--rail-hover] hover:text-[--rail-ink] aria-[current=page]:border-[--rail-accent] aria-[current=page]:bg-[--rail-hover] aria-[current=page]:text-[--rail-ink]">
+      className="flex min-h-[3.5rem] w-full items-center gap-3 rounded-lg border-s-2 border-transparent px-3 text-left text-sm font-bold text-(--rail-muted) hover:bg-(--rail-hover) hover:text-(--rail-ink) aria-[current=page]:border-(--rail-accent) aria-[current=page]:bg-(--rail-hover) aria-[current=page]:text-(--rail-ink)">
       <FinanceIcon name={id} />{destinations[id].label}
     </button>
   }
   return <nav aria-label="Navegação financeira" className="flex min-h-full flex-col p-5">
     <div className="mb-8 flex items-center justify-between gap-2 px-2 pt-3">
-      <span className="flex items-center gap-2.5 whitespace-nowrap font-bold"><b className="text-2xl tracking-tighter text-[--rail-accent]">EZ$</b><span>Ez Finance</span></span>
-      {close && <button type="button" autoFocus aria-label="Fechar navegação" onClick={close} className="grid size-11 place-items-center rounded-full bg-[--rail-hover]"><FinanceIcon name="close" /></button>}
+      <span className="flex items-center gap-2.5 whitespace-nowrap font-bold"><b className="text-2xl tracking-tighter text-(--rail-accent)">EZ$</b><span>Ez Finance</span></span>
+      {close && <button type="button" autoFocus aria-label="Fechar navegação" onClick={close} className="grid size-11 place-items-center rounded-full bg-(--rail-hover)"><FinanceIcon name="close" /></button>}
     </div>
-    <p className="mb-2 px-3 text-xs font-bold uppercase tracking-widest text-[--rail-muted]">Finanças</p>
+    <p className="mb-2 px-3 text-xs font-bold uppercase tracking-widest text-(--rail-muted)">Finanças</p>
     <div className="grid gap-1">{mainViews.map(item)}</div>
     <div className="mt-auto pt-10">
       {item('settings')}
-      <div className="mt-3 flex items-center gap-3 border-t border-[--rail-hover] px-3 pt-4">
-        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[--rail-hover] text-sm font-bold text-[--rail-accent]">{email?.[0]?.toUpperCase() ?? 'EZ'}</span>
-        <div className="min-w-0"><p className="text-xs font-bold">Conta pessoal</p><p className="mt-0.5 text-xs text-[--rail-muted] [overflow-wrap:anywhere]">{email}</p></div>
+      <div className="mt-3 flex items-center gap-3 border-t border-(--rail-hover) px-3 pt-4">
+        <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-(--rail-hover) text-sm font-bold text-(--rail-accent)">{email?.[0]?.toUpperCase() ?? 'EZ'}</span>
+        <div className="min-w-0"><p className="text-xs font-bold">Conta pessoal</p><p className="mt-0.5 text-xs text-(--rail-muted) [overflow-wrap:anywhere]">{email}</p></div>
       </div>
     </div>
   </nav>
@@ -89,21 +89,21 @@ export function FinanceShell({ view, email, busy, select, signOut, editor, onReg
       <Navigation view={view} email={email} select={navigate} close={() => dialog.current?.close()} />
     </dialog>
     <div className="min-w-0">
-      <header className="border-b border-[--line] bg-[--paper]">
+      <header className="border-b border-(--line) bg-(--paper)">
         <div className="mx-auto flex min-h-[6.5rem] max-w-[90rem] flex-wrap items-center justify-between gap-x-5 gap-y-2 px-[clamp(1rem,3.3vw,3rem)] py-3">
           <div className="min-w-0 flex-1 basis-[10rem]">
-            <p className="text-xs font-bold uppercase tracking-[.14em] text-[--muted]">Finanças pessoais</p>
+            <p className="text-xs font-bold uppercase tracking-[.14em] text-(--muted)">Finanças pessoais</p>
             <h1 ref={title} id="monthly-title" tabIndex={-1} className="mt-1 text-[clamp(1.5rem,1.1rem+1.3vw,2rem)] font-bold leading-tight tracking-tight [overflow-wrap:anywhere]">{destinations[view].title}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {editor && <a href="#expense-title" onClick={event => {
               if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) onRegister?.()
-            }} className="flex min-h-11 items-center gap-1.5 rounded-lg bg-[--action] px-3 text-sm font-bold text-[--paper] !no-underline hover:bg-[--action-hover]">
+            }} className="flex min-h-11 items-center gap-1.5 rounded-lg bg-(--action) px-3 text-sm font-bold text-(--paper) no-underline! hover:bg-(--action-hover)">
               <FinanceIcon name="plus" className="size-4" /> Registrar
             </a>}
             <button type="button" className={`${secondary} text-sm`} disabled={busy} onClick={signOut}>Sair</button>
             <button type="button" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="finance-menu" aria-label="Abrir navegação"
-              onClick={() => { dialog.current?.showModal(); setMenuOpen(true) }} className={`${secondary} grid w-11 place-items-center !px-0 lg:hidden`}>
+              onClick={() => { dialog.current?.showModal(); setMenuOpen(true) }} className={`${secondary} grid w-11 place-items-center px-0! lg:hidden`}>
               <FinanceIcon name="menu" />
             </button>
           </div>

@@ -79,7 +79,7 @@ export function TransactionEditor({ controller, visible, highlighted, query }: P
   const outside = saved?.fields && (!saved.fields.occurredOn.startsWith(`${query.month}-`) || (query.category && query.category !== saved.fields.categoryId))
   return <>
     <section hidden={!visible} data-highlighted={highlighted || undefined} aria-labelledby="expense-title"
-      className={`expense min-w-0 p-[clamp(1rem,3vw,1.5rem)] ${panel} data-[highlighted=true]:bg-[--hover] motion-safe:transition-[background-color] motion-safe:duration-500 motion-safe:ease-out motion-safe:data-[highlighted=true]:duration-0`}>
+      className={`expense min-w-0 p-[clamp(1rem,3vw,1.5rem)] ${panel} data-[highlighted=true]:bg-(--hover) motion-safe:transition-[background-color] motion-safe:duration-500 motion-safe:ease-out motion-safe:data-[highlighted=true]:duration-0`}>
       <p className={eyebrow}>Registro</p>
       <h2 id="expense-title" ref={formTitle} tabIndex={-1} className={`scroll-mt-4 ${subtitle}`}>{heading}</h2>
       {noForm ? <div className="mt-4 grid gap-3">
@@ -98,7 +98,7 @@ export function TransactionEditor({ controller, visible, highlighted, query }: P
             <label className={label} htmlFor="expense-amount">Valor (R$)</label>
             <input id="expense-amount" {...fieldProps('amount')} onChange={changeAmount} inputMode="numeric" placeholder="0,00"
               aria-describedby={error?.field === 'amount' ? 'expense-error expense-amount-help' : 'expense-amount-help'} />
-            <p id="expense-amount-help" className="mt-1.5 text-xs text-[--muted]">Só números: 1234 vira 12,34.</p>
+            <p id="expense-amount-help" className="mt-1.5 text-xs text-(--muted)">Só números: 1234 vira 12,34.</p>
             {fieldError('amount')}
           </div>
           <div><label className={label} htmlFor="expense-date">Data</label><input id="expense-date" {...fieldProps('date')} type="date" min="0001-01-01" max={today()} />{fieldError('date')}</div>
