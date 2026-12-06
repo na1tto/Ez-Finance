@@ -1,27 +1,61 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import { categories, dayLabel, expenseCategories, incomeCategories, money, monthLabel, moveMonth, today, type Category, type Item } from './finance'
 import { FinanceIcon } from './FinanceShell'
 import { MonthlyChart } from './FinanceOverview'
-import { feedback, field, label, notice, panel, panelEdge, secondary, subtitle, textAction } from './finance-style'
+import { feedback, field, label, notice, panel, panelEdge, ReceiptArt, secondary, subtitle, textAction } from './finance-style'
 import type { useMonthly } from './use-monthly'
 
 const metric = `min-w-0 rounded-xl p-4 [overflow-wrap:anywhere] sm:p-5 ${panelEdge}`
 const monthButton = `${secondary} min-w-11 text-xl leading-none`
-const formLink = 'inline-flex min-h-11 items-center rounded-lg text-sm font-bold text-(--action)'
-const summaryAction = `${textAction} text-sm text-(--action)`
+const formLink = 'inline-flex min-h-11 items-center rounded-xs text-sm font-bold text-(--action-hover)'
+const summaryAction = `${textAction} text-sm text-(--action-hover)`
 
-export function MonthlySummary({ monthly, open, locked, view, openCards }: {
+export function MonthlySummary({ monthly, open, locked, view, openCards, openCategory, register, report }: {
   monthly: ReturnType<typeof useMonthly>; open: (id: string) => void; locked: boolean
   view: 'wallet' | 'analytics' | 'transactions'; openCards: () => void
+  openCategory: (category: Category) => void
+  register: (trigger: HTMLAnchorElement) => void
+  report: Ref<HTMLDivElement>
 }) {
   const { query, display } = monthly
   const data = display?.data
   const wallet = view === 'wallet'
   const category = useRef<HTMLSelectElement>(null)
+  const scope = useRef<HTMLDivElement>(null)
+  const [balanceHelpOpen, setBalanceHelpOpen] = useState(false)
+  const retryButton = useRef<HTMLButtonElement>(null)
+  const retryFocus = useRef<{ query: typeof query; listener: AbortController } | null>(null)
+
+  useEffect(() => () => {
+    retryFocus.current?.listener.abort()
+    retryFocus.current = null
+  }, [view])
+
+  useEffect(() => {
+    const attempt = retryFocus.current
+    if (!attempt) return
+    const matches = query.month === attempt.query.month && query.category === attempt.query.category && query.revision === attempt.query.revision
+    if (matches && monthly.loading && !attempt.listener.signal.aborted) return
+    retryFocus.current = null
+    const restore = matches && !attempt.listener.signal.aborted
+    attempt.listener.abort()
+    if (restore) (monthly.failed ? retryButton.current : scope.current)?.focus()
+  }, [query, monthly.loading, monthly.failed])
+
+  function retry(trigger: HTMLButtonElement) {
+    retryFocus.current?.listener.abort()
+    const listener = new AbortController()
+    retryFocus.current = { query: { ...query, revision: query.revision + 1 }, listener }
+    // A removed button leaves focus on body; moving to another control cancels the handoff.
+    document.addEventListener('focusin', event => {
+      if (event.target !== trigger && event.target !== document.body) listener.abort()
+    }, { signal: listener.signal })
+    monthly.reload()
+  }
   return <section aria-labelledby="monthly-title" className="min-w-0">
-    <div className={wallet
+    <div className={`bg-(--wash)! ${wallet
       ? `mb-4 grid items-end gap-x-6 gap-y-2 px-3 pb-3 sm:grid-cols-[minmax(0,19rem)_minmax(0,15rem)] sm:px-4 ${panel}`
-      : `mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-4 p-4 ${panel}`}>
+      : `mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-4 p-4 ${panel}`}`}>
       <div role="group" aria-labelledby="summary-month-label">
         <div className={wallet ? 'flex items-center justify-between gap-2' : 'contents'}>
           <p id="summary-month-label" className={label}>Mês da consulta</p>
@@ -52,27 +86,48 @@ export function MonthlySummary({ monthly, open, locked, view, openCards }: {
       <span className="h-8 w-32 rounded-lg bg-(--wash)" />
     </div> : null}
     {monthly.failed ? <div className={`state-box mb-3 ${feedback}`}>
-      <p role="alert">Não foi possível carregar o resumo.</p>
-      <button type="button" className={`mt-2 ${secondary}`} onClick={monthly.reload}>Tentar novamente</button>
+      <p role="alert">{query.afterWrite ? `${query.afterWrite.message} Não foi possível atualizar o resumo.` : 'Não foi possível carregar o resumo.'}</p>
+      {query.afterWrite && <p id="refresh-help" className="mt-1">Tentar novamente só atualiza o resumo; não é preciso salvar de novo.</p>}
+      <button ref={retryButton} type="button" aria-describedby={query.afterWrite ? 'refresh-help' : undefined} className={`mt-2 text-inherit! ${secondary}`} onClick={event => retry(event.currentTarget)}>Tentar novamente</button>
     </div> : null}
-    {data && display ? <div className="report">
-      {!wallet || monthly.failed ? <p className={monthly.failed ? `state-box mb-3 ${notice}` : 'mb-3 text-sm text-(--muted)'}>
-        {monthly.failed ? 'Exibindo dados anteriores:' : 'Recorte exibido:'}{' '}
-        <strong>{monthLabel(data.month)} · {display.query.category ? categories[display.query.category] : 'Todas as categorias'}</strong>.
-      </p> : null}
+    {data && display ? <div ref={report} className="report">
+      <div ref={scope} id="confirmed-scope" tabIndex={-1} className={`state-box mb-3 flex w-fit max-w-full flex-wrap items-center gap-x-3 border-s-3 px-3 py-1.5 text-sm [overflow-wrap:anywhere] ${monthly.failed
+        ? 'border-(--error-text) bg-(--error-paper) text-(--error-text)' : 'border-(--action) bg-(--hover)'}`}>
+        <p>{monthly.failed ? 'Exibindo dados anteriores:' : 'Recorte exibido:'}{' '}
+          <strong>{monthLabel(data.month)} · {display.query.category ? categories[display.query.category] : 'Todas as categorias'}</strong>.</p>
+        {!monthly.failed && display.query.category && <button type="button" className={summaryAction} onClick={() => {
+          category.current?.focus()
+          monthly.selectCategory('')
+        }}>Limpar categoria</button>}
+      </div>
       {view !== 'transactions' ? <div className={wallet ? 'grid min-w-0 gap-4 md:grid-cols-[minmax(0,4fr)_minmax(0,5fr)]' : 'contents'}>
+        <div className={wallet ? `min-w-0 p-3 sm:p-4 ${panel}` : 'min-w-0'}>
         <dl className={wallet
-          ? `totals grid min-w-0 grid-cols-2 content-start gap-x-3 gap-y-1 p-3 tabular-nums sm:gap-x-4 sm:p-4 ${panel}`
+          ? 'totals grid min-w-0 grid-cols-2 content-start gap-x-3 gap-y-1 tabular-nums sm:gap-x-4'
           : 'totals grid gap-3 tabular-nums sm:grid-cols-2 lg:grid-cols-[minmax(0,1.35fr)_repeat(2,minmax(0,1fr))]'}>
           <Metric name="Saldo do período" cents={data.totals.balanceCents} featured wallet={wallet} />
           <Metric name="Receitas" cents={data.totals.incomeCents} wallet={wallet} />
           <Metric name="Despesas" cents={data.totals.expenseCents} wallet={wallet} />
         </dl>
-        <div className={wallet ? 'contents' : 'mt-5 grid gap-4'}><MonthlyChart data={data} wallet={wallet} /></div>
+            <details open={balanceHelpOpen} onToggle={event => setBalanceHelpOpen(event.currentTarget.open)} className="balance-help mt-2 border-t border-(--line) text-sm">
+              <summary className="control-motion flex min-h-11 cursor-pointer items-center justify-between gap-2 py-3 font-bold text-(--action-hover) [&::-webkit-details-marker]:hidden"
+                onClick={event => {
+                  const details = event.currentTarget.closest('details')
+                  if (details) details.classList.toggle('user-open', !details.open && matchMedia('(prefers-reduced-motion: no-preference)').matches)
+                }}>Como o saldo é calculado?<FinanceIcon name="chevronDown" className="balance-chevron size-4" /></summary>
+              <p className="pb-3 text-(--body-ink)" onAnimationEnd={event => {
+                if (event.animationName === 'editorial-explanation') event.currentTarget.parentElement?.classList.remove('user-open')
+              }}>O saldo é o total de receitas menos o total de despesas do mês e da categoria exibidos. Ao filtrar, só entram os lançamentos desse recorte.</p>
+            </details>
+        </div>
+        <div className={wallet ? 'contents' : 'mt-5 grid items-start gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'}>
+          <MonthlyChart data={data} wallet={wallet} />
+          {!wallet && <CategoryReading items={data.items} category={display.query.category} openCategory={monthly.failed ? undefined : openCategory} />}
+        </div>
       </div> : null}
       {view !== 'analytics' ? <div className={`ledger mt-5 p-4 sm:p-6 ${panel}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div><h2 className={subtitle}>{wallet ? 'Lançamentos do período' : 'Histórico do período'}</h2><p className="mt-1 text-sm text-(--muted)">Selecione um lançamento para ver ou editar.</p></div>
+          <div><h2 id="ledger-title" tabIndex={-1} className={subtitle}>{wallet ? 'Lançamentos do período' : 'Histórico do período'}</h2><p className="mt-1 text-sm text-(--muted)">Selecione um lançamento para ver ou editar.</p></div>
           {!wallet ? <span className="inline-flex items-center gap-1.5 rounded-lg border border-(--line) px-3 py-2 text-xs font-bold text-(--muted)"><FinanceIcon name="export" className="size-4" /> Exportação em breve</span> : null}
         </div>
         {data.items.length ? <>
@@ -82,16 +137,15 @@ export function MonthlySummary({ monthly, open, locked, view, openCards }: {
           <ul className="mt-3 divide-y divide-(--line) border-t border-(--line) lg:mt-0 lg:border-t-0" role="list">
             {data.items.map(item => <EntryRow key={item.id} item={item} open={open} locked={locked} wallet={wallet} />)}
           </ul>
-        </> : <div className="mt-3 rounded-xl bg-(--wash) px-4 pt-3">
-          <p className={`text-sm text-(--muted) ${monthly.failed ? 'pb-3' : ''}`}>
-            {display.query.category ? 'Nenhum lançamento para este filtro.' : 'Nenhum lançamento neste mês.'}
-          </p>
-          {!monthly.failed && (display.query.category
-            ? <button type="button" className={summaryAction} onClick={() => {
-              category.current?.focus()
-              monthly.selectCategory('')
-            }}>Limpar categoria</button>
-            : <a className={formLink} href="#expense-title">Ir para o formulário</a>)}
+        </> : <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-(--wash) p-4">
+          {!display.query.category && <ReceiptArt className="h-20 w-26 text-(--action-hover)" />}
+          <div>
+            <p className="text-sm font-bold">{display.query.category ? 'Nenhum lançamento para este filtro.' : 'Nenhum lançamento neste mês.'}</p>
+            {!monthly.failed && !display.query.category && <>
+              <p className="mt-1 text-sm text-(--body-ink)">Registre uma receita ou despesa para começar o extrato.</p>
+              <a className={formLink} href="#expense-title" onClick={event => register(event.currentTarget)}>Ir para o formulário</a>
+            </>}
+          </div>
         </div>}
       </div> : null}
       {wallet ? <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 text-sm">
@@ -102,17 +156,34 @@ export function MonthlySummary({ monthly, open, locked, view, openCards }: {
   </section>
 }
 
+function CategoryReading({ items, category, openCategory }: { items: Item[]; category: Category | ''; openCategory?: (category: Category) => void }) {
+  const totals = new Map<Category, number>()
+  for (const item of items) if (category ? item.categoryId === category : item.kind === 'expense') totals.set(item.categoryId, (totals.get(item.categoryId) ?? 0) + item.amountCents)
+  const ranked = [...totals].sort(([a, amountA], [b, amountB]) => amountB - amountA || categories[a].localeCompare(categories[b], 'pt-BR'))
+  const featured = ranked.filter(([, total]) => total === ranked[0][1])
+  const description = category ? 'Total da categoria neste recorte.' : featured.length > 1 ? 'Há um empate no maior total de despesas.' : 'Maior total de despesas deste recorte.'
+  return <section className="min-w-0 rounded-lg border-s-3 border-(--action-hover) bg-(--success-paper) p-4 sm:p-5" aria-labelledby="period-reading-title">
+    <h2 id="period-reading-title" tabIndex={-1} className={subtitle}>Leitura do período</h2>
+    <p className="mt-1 text-sm text-(--body-ink)">{featured.length ? description : category ? 'Nenhum lançamento para este filtro.' : 'Nenhuma despesa neste recorte.'}</p>
+    {featured.length ? <ul className="mt-3 grid gap-2" role="list">{featured.map(([category, total]) => <li key={category} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-(--paper) px-3 py-2">
+      <div className="min-w-0"><strong className="block">{categories[category]}</strong><span className="font-bold tabular-nums text-(--action-hover) [overflow-wrap:anywhere]">{money(total)}</span></div>
+      {openCategory ? <button id={`category-${category}`} type="button" onClick={() => openCategory(category)} className={summaryAction}>Ver lançamentos de {categories[category]}</button> : null}
+    </li>)}</ul> : null}
+  </section>
+}
+
 function Metric({ name, cents, featured = false, wallet }: { name: string; cents: number; featured?: boolean; wallet: boolean }) {
   const amount = money(cents)
   const decimal = amount.lastIndexOf(',')
   const currencyEnd = amount.indexOf('\u00a0')
-  if (wallet) return <div className={featured
-    ? 'col-span-2 min-w-0 rounded-xl bg-(--balance) p-5 text-(--balance-ink) [overflow-wrap:anywhere]'
+  if (wallet || featured) return <div className={featured
+    ? `balance-surface relative isolate min-w-0 overflow-hidden rounded-lg p-4 text-(--balance-ink) [overflow-wrap:anywhere] ${wallet ? 'col-span-2' : 'sm:col-span-full lg:col-span-1'}`
     : 'min-w-0 px-1 py-2 [overflow-wrap:anywhere]'}>
     <dt className={`flex items-center gap-1 text-sm font-medium ${featured ? 'text-(--balance-accent)' : 'text-(--muted)'}`}>
       {!featured ? <FinanceIcon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" /> : null}{name}
     </dt>
-    <dd className={`mt-2 font-semibold leading-tight ${featured ? 'text-[clamp(1.875rem,1.4rem+1.6vw,3rem)] tracking-tight' : 'text-base lg:text-lg/7'}`}>
+    {featured ? <FinanceIcon name="arrowUp" className="pointer-events-none absolute end-2 bottom-0 -z-10 size-24 rotate-12 opacity-10" /> : null}
+    <dd className={`mt-2 ${featured ? 'font-(family-name:--display) text-[clamp(1.8rem,1.375rem+2.4vw,3.25rem)] leading-[1.2] font-bold tracking-[-.048em]' : 'text-base font-bold lg:text-lg/7'}`}>
       <span className="whitespace-nowrap">{amount.slice(0, currencyEnd)}</span>{amount[currencyEnd]}<wbr />{amount.slice(currencyEnd + 1, decimal - 1)}<span className="whitespace-nowrap">{amount.slice(decimal - 1)}</span>
     </dd>
   </div>
@@ -133,7 +204,7 @@ function EntryRow({ item, open, locked, wallet }: { item: Item; open: (id: strin
   return <li className="[&:nth-child(n+25)]:[content-visibility:auto] [&:nth-child(n+25)]:[contain-intrinsic-block-size:auto_4.75rem]">
     <button type="button" aria-labelledby={`entry-${item.id}`} aria-describedby={`entry-details-${item.id} entry-amount-${item.id}`}
       disabled={locked} onClick={() => open(item.id)}
-      className="flex min-h-11 w-full flex-wrap items-baseline gap-x-4 gap-y-1 rounded-lg px-2 py-3 text-left enabled:hover:bg-(--wash) enabled:active:bg-(--hover) disabled:cursor-not-allowed disabled:opacity-[.68] lg:grid lg:grid-cols-[minmax(0,1fr)_7rem_9rem]">
+      className="flex min-h-11 w-full flex-wrap items-baseline gap-x-4 gap-y-1 rounded-xs px-2 py-3 text-left enabled:hover:bg-(--wash) enabled:active:bg-(--hover) disabled:cursor-not-allowed disabled:opacity-[.68] lg:grid lg:grid-cols-[minmax(0,1fr)_7rem_9rem]">
       <span className="min-w-0 flex-1 basis-36 [overflow-wrap:anywhere]">
         <strong id={`entry-${item.id}`} className={`underline decoration-(--control-line) underline-offset-4 ${wallet ? 'font-semibold' : ''}`}>{item.description}</strong>
         <span id={`entry-details-${item.id}`} className="mt-1 block text-sm text-(--muted)">

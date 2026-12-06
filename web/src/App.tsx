@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { FinanceScreen } from './FinanceScreen'
 import { configurationError, useSession } from './session'
-import { Brand, dialogActions, eyebrow, feedback, field, fields, label, panel, primary, secondary, title } from './finance-style'
+import { Brand, dialogActions, eyebrow, feedback, field, fields, label, panel, primary, ReceiptArt, secondary, title } from './finance-style'
 import './stage.css'
 
 const entrance = `mx-auto mt-[clamp(1rem,7vh,5rem)] w-full max-w-md p-[clamp(1.125rem,4vw,2rem)] ${panel}`
@@ -26,7 +26,8 @@ function SignIn({ signIn, message }: { signIn: (email: string, password: string)
     finally { password.value = ''; flight.current = false; setBusy(false) }
   }
 
-  return <div className={entrance}>
+  return <div className={`mx-auto mt-[clamp(1rem,7vh,5rem)] grid w-full max-w-[58rem] overflow-hidden md:grid-cols-[minmax(0,1fr)_minmax(0,.95fr)] ${panel}`}>
+    <div className="p-[clamp(1.125rem,4vw,2.5rem)]">
     <div className="mb-8"><Brand /></div>
     <p className={eyebrow}>Ambiente local de testes</p>
     <h1 className={title}>Entre na sua conta</h1>
@@ -39,6 +40,10 @@ function SignIn({ signIn, message }: { signIn: (email: string, password: string)
       {error || message ? <p className={feedback} role="alert">{error || message}</p> : null}
       <button className={primary} type="submit" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
     </form>
+    </div>
+    <div aria-hidden="true" className="balance-surface grid min-h-32 place-items-center p-4 text-(--action-hover)">
+      <ReceiptArt className="w-36 max-w-full md:w-64" />
+    </div>
   </div>
 }
 

@@ -133,12 +133,46 @@ export async function browseWalletPilot(page, screenshots, item, origin) {
         const first = await page.locator('.ledger li').first().boundingBox()
         assert(first && first.y + first.height <= height, 'Primeira linha abaixo da dobra')
       }
+      const details = page.locator('summary').filter({ hasText: 'Ver valores do gráfico' })
+      await details.evaluate(node => {
+        window.chartTableMotion = []
+        node.parentElement.addEventListener('animationstart', event => {
+          if (event.target instanceof HTMLTableElement) window.chartTableMotion.push(getComputedStyle(event.target).animationDuration)
+        })
+      })
+      await details.press('Enter')
+      const table = role('table', 'Valores por faixa de dias')
+      assert(await table.isVisible())
+      assert.match(await table.getByRole('row').filter({ hasText: '15–21' }).textContent(), /-R\$\s60,25/)
+      assert(await focus(details))
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      assert.deepEqual(await page.evaluate(() => window.chartTableMotion), ['0.18s'], 'A tabela do gráfico deve animar uma vez ao abrir.')
+      const chevron = details.locator('svg')
+      assert.equal(await chevron.evaluate(async node => {
+        await Promise.all(node.getAnimations().map(animation => animation.finished))
+        return getComputedStyle(node).transform
+      }), 'matrix(-1, 0, 0, -1, 0, 0)')
+      await snap(`carteira-valores-grafico-${suffix}`, false)
+      await details.press('Space')
+      assert.equal(await table.isVisible(), false)
+      if (suffix === '320') {
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        try {
+          await details.press('Space')
+          assert(await table.isVisible())
+          assert(await focus(details))
+          assert.equal(await table.evaluate(node => getComputedStyle(node).animationName), 'none')
+          assert.equal(await chevron.evaluate(node => getComputedStyle(node).transitionDuration), '0s')
+          await details.press('Enter')
+          assert.equal(await table.isVisible(), false)
+        } finally { await page.emulateMedia({ reducedMotion: null }) }
+      }
       const register = role('link', 'Registrar')
       const transactionTitle = role('heading', 'Nova transação')
       const editor = role('region', 'Nova transação')
       await register.press('Enter')
       assert(await focus(transactionTitle))
-      assert.equal(await editor.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(214, 241, 227)',
+      assert.equal(await editor.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(227, 250, 242)',
         `Carteira ${suffix}: registro sem destaque`)
       await snap(`registro-${suffix}`, false)
       const rows = await page.locator('.ledger li').count()
@@ -171,8 +205,8 @@ export async function browseWalletPilot(page, screenshots, item, origin) {
       await page.keyboard.press('Enter')
       assert(await focus(role('heading', 'Cartões')))
       await role('heading', 'Meus cartões').waitFor()
-      await role('heading', 'Ajuda com cartões').waitFor()
-      await page.getByText('Orientação', { exact: true }).waitFor()
+      await role('heading', 'Situação').waitFor()
+      await page.getByText('Prévia visual', { exact: true }).waitFor()
       await snap(`cartoes-${suffix}`)
       await nav('Análises', 'Análises financeiras')
       await page.getByText('Estatísticas', { exact: true }).waitFor()
@@ -189,16 +223,26 @@ export async function browseWalletPilot(page, screenshots, item, origin) {
       await row.press('Enter')
       await page.waitForFunction(() => document.activeElement.name === 'description')
       await snap(`edicao-${suffix}`, false)
+      assert(await page.getByText(`Editando: ${item.description}`, { exact: true }).isVisible())
       const remove = button('Excluir lançamento')
       await remove.press('Enter')
       const dialog = role('dialog', 'Excluir lançamento?')
       await dialog.waitFor()
       assert(await focus(dialog.getByRole('button', { name: 'Cancelar', exact: true })))
+      assert.deepEqual(await dialog.evaluate(node => {
+        const style = getComputedStyle(node)
+        const backdrop = getComputedStyle(node, '::backdrop')
+        return [style.animationDuration, style.animationTimingFunction, backdrop.animationDuration, backdrop.animationTimingFunction]
+      }), ['0.18s', 'cubic-bezier(0.2, 0.65, 0.3, 1)', '0.18s', 'ease-out'])
       await snap(`exclusao-${suffix}`, false)
       await page.keyboard.press('Escape')
       assert(await focus(remove))
       await button('Cancelar').press('Enter')
       assert(await focus(row))
+      await nav('Configurações', 'Configurações')
+      await role('heading', 'Minha conta').waitFor()
+      assert.equal(await role('link', 'Diagnóstico local').getAttribute('href'), '/diagnostico')
+      await snap(`configuracoes-${suffix}`)
       await nav('Carteira', 'Resumo mensal')
     }
   } finally {
