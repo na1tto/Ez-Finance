@@ -33,8 +33,8 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
       <p className={eyebrow}>Preferências</p>
       <h2 className={subtitle}>Minha conta</h2>
       <p className="mt-3 text-sm [overflow-wrap:anywhere]">{email}</p>
-      <p className="mt-2 text-sm text-[--muted]">Mais opções de configuração em breve.</p>
-      <a className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-[--action]" href="/diagnostico">Diagnóstico local</a>
+      <p className="mt-2 text-sm text-(--muted)">Mais opções de configuração em breve.</p>
+      <a className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-(--action)" href="/diagnostico">Diagnóstico local</a>
     </section> : <MonthlySummary monthly={monthly} open={id => controller.choose({ action: 'open', id })} locked={Boolean(controller.busy)} view={view} openCards={() => setView('cards')} />}
     <TransactionEditor visible={showEditor} highlighted={Boolean(registrationHighlight)} query={monthly.query} controller={controller} />
   </FinanceShell>

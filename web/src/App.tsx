@@ -5,7 +5,7 @@ import { Brand, dialogActions, eyebrow, feedback, field, fields, label, panel, p
 import './stage.css'
 
 const entrance = `mx-auto mt-[clamp(1rem,7vh,5rem)] w-full max-w-md p-[clamp(1.125rem,4vw,2rem)] ${panel}`
-const intro = 'mb-6 mt-3 text-[--muted]'
+const intro = 'mb-6 mt-3 text-(--muted)'
 
 function SignIn({ signIn, message }: { signIn: (email: string, password: string) => Promise<string>; message: string }) {
   const [busy, setBusy] = useState(false)
@@ -45,7 +45,7 @@ function SignIn({ signIn, message }: { signIn: (email: string, password: string)
 export function App() {
   const auth = useSession()
   const { identity } = auth
-  return <main className={`stage min-h-screen bg-[--canvas] text-[--ink] ${identity ? '' : 'p-[clamp(1rem,4vw,2.5rem)]'}`}>
+  return <main className={`stage min-h-screen bg-(--canvas) text-(--ink) ${identity ? '' : 'p-[clamp(1rem,4vw,2.5rem)]'}`}>
     {identity ? <FinanceScreen key={identity.epoch} email={identity.session.user.email} token={identity.session.access_token}
       lifetime={identity.lifetime.signal} expire={auth.expire} signOut={() => { void auth.signOut() }} />
       : configurationError || auth.pending || auth.verifyingError ? <section className={entrance} aria-labelledby="session-title">
