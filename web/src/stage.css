@@ -58,6 +58,7 @@
   .stage :is(.balance-help.user-open[open] > p, .chart-values.user-open[open] > table) { animation: editorial-explanation 180ms var(--ease-editorial); }
   .stage .confirmed-report { animation: editorial-reveal 150ms ease-out; }
   .stage .saved-row { animation: editorial-saved 800ms ease-out; }
+  .stage .toast-countdown { animation-name: toast-countdown; animation-timing-function: linear; animation-fill-mode: forwards; }
 }
 
 @keyframes editor-dialog-in { from { opacity: .9; transform: translateY(4px); } }
@@ -66,3 +67,4 @@
 @keyframes editorial-explanation { from { opacity: .9; transform: translateY(-3px); } }
 @keyframes editorial-reveal { from { opacity: .92; } }
 @keyframes editorial-saved { from { background-color: var(--hover); } }
+@keyframes toast-countdown { to { transform: scaleX(0); } }

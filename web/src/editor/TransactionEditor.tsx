@@ -1,5 +1,5 @@
 import type { ChangeEvent, FormEvent } from 'react'
-import { amountText, categoriesFor, monthLabel, parseAmount, today, type Category, type Draft, type Kind } from '../finance'
+import { amountText, categoriesFor, parseAmount, today, type Category, type Draft, type Kind } from '../finance'
 import { destructiveOutline, eyebrow, feedback, field, fields, label, notice, panel, primary, secondary, subtitle } from '../finance-style'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { useTransactionEditor } from './useTransactionEditor'
@@ -8,11 +8,10 @@ type Props = {
   controller: ReturnType<typeof useTransactionEditor>
   visible: boolean
   highlighted: boolean
-  query: { month: string; category: Category | '' }
 }
 
-export function TransactionEditor({ controller, visible, highlighted, query }: Props) {
-  const { editor, draft, busy, dirty, saved, error, pendingAction, change, choose, confirmation } = controller
+export function TransactionEditor({ controller, visible, highlighted }: Props) {
+  const { editor, draft, busy, dirty, error, pendingAction, change, choose, confirmation } = controller
   const { descriptionInput, formTitle, submitButton, verifyButton } = controller.focus
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -76,7 +75,6 @@ export function TransactionEditor({ controller, visible, highlighted, query }: P
   const heading = editor.mode !== 'create' ? 'Editar lançamento' : 'Nova transação'
   const savingLabel = pendingAction === 'create' ? 'Tentar salvar novamente'
     : editing ? 'Salvar alterações' : draft.kind === 'expense' ? 'Salvar despesa' : 'Salvar receita'
-  const outside = saved?.fields && (!saved.fields.occurredOn.startsWith(`${query.month}-`) || (query.category && query.category !== saved.fields.categoryId))
   return <>
     <section hidden={!visible} data-highlighted={highlighted || undefined} aria-labelledby="expense-title"
       className={`expense min-w-0 p-[clamp(1rem,3vw,1.5rem)] ${panel} data-[highlighted=true]:bg-(--hover) motion-safe:transition-[background-color] motion-safe:duration-500 motion-safe:ease-out motion-safe:data-[highlighted=true]:duration-0`}>
@@ -116,11 +114,6 @@ export function TransactionEditor({ controller, visible, highlighted, query }: P
           {editing && !pendingAction ? <button type="button" className={destructiveOutline} disabled={Boolean(busy)} onClick={() => choose({ action: 'delete' })}>Excluir lançamento</button> : null}
         </div> : null}
       </form>}
-      <div role="status">{saved ? <div className={`mt-3 rounded-lg border-s-3 p-3 text-sm ${outside ? 'border-(--link) bg-(--info-paper) text-(--link)' : 'border-(--action-hover) bg-(--success-paper) text-(--action-hover)'}`}>
-        {saved.message === 'Despesa salva.' && outside && saved.fields
-          ? <p>{`Despesa salva em ${monthLabel(saved.fields.occurredOn.slice(0, 7))}. Ela não faz parte do recorte selecionado.`}</p>
-          : <><p>{saved.message}</p>{outside ? <p>O lançamento não faz parte do recorte selecionado.</p> : null}</>}
-      </div> : null}</div>
     </section>
     {confirmation ? <ConfirmDialog confirmation={confirmation} title={editor.mode === 'edit' ? editor.item.description : ''} dirty={dirty} uncertain={Boolean(pendingAction)}
       close={controller.cancelConfirmation} confirm={controller.confirm} /> : null}

@@ -9,6 +9,7 @@ import { useMonthly } from './use-monthly'
 import type { Category } from './finance'
 
 type Props = { email?: string; token: string; lifetime: AbortSignal; expire: (token: string) => void; signOut: () => void }
+const toastDuration = 2000
 
 function playOnce(node: HTMLElement, className: string, animationName: string) {
   if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return
@@ -30,9 +31,17 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
   const monthly = useMonthly(token, lifetime, expire)
   const [view, setView] = useState<FinanceView>('wallet')
   const [registrationHighlight, setRegistrationHighlight] = useState<object | null>(null)
+  const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(current => current === toast ? null : current), toastDuration)
+    return () => window.clearTimeout(timer)
+  }, [toast])
   const saveFocus = useRef<{ notice: { message: string }; view: FinanceView; returnId: string; listener: AbortController } | null>(null)
-  const controller = useTransactionEditor({ token, lifetime, expire, signOut, onSaved: ({ message, returnId }) => {
+  const controller = useTransactionEditor({ token, lifetime, expire, signOut, onSaved: ({ message, returnId, fields }) => {
     const notice = { message }
+    setToast(previous => ({ id: (previous?.id ?? 0) + 1, message }))
     saveFocus.current?.listener.abort()
     saveFocus.current = null
     const active = document.activeElement
@@ -44,7 +53,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
         if (event.target !== active && event.target !== document.body) listener.abort()
       }, { signal: listener.signal })
     }
-    monthly.refreshAfterWrite(notice)
+    monthly.refreshAfterWrite(notice, fields)
   } })
   const showEditor = view === 'wallet' || view === 'transactions'
   const [analyticsOrigin, setAnalyticsOrigin] = useState<{ month: string; category: Category | ''; source: Category } | null>(null)
@@ -146,6 +155,14 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
       <MonthlySummary monthly={monthly} open={id => controller.choose({ action: 'open', id })} locked={Boolean(controller.busy)} view={view}
         openCards={() => select('cards')} openCategory={openCategory} register={controller.rememberCreateTrigger} report={report} />
     </>}
-    <TransactionEditor visible={showEditor} highlighted={Boolean(registrationHighlight)} query={monthly.query} controller={controller} />
+    <TransactionEditor visible={showEditor} highlighted={Boolean(registrationHighlight)} controller={controller} />
+    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 sm:start-auto sm:w-88">
+      {toast && <div key={toast.id} className="overflow-hidden rounded-lg border border-(--action-hover) bg-(--success-paper) text-(--action-hover) shadow-lg">
+        <div aria-hidden="true" className="h-1 bg-current/20">
+          <div className="toast-countdown h-full origin-left bg-current" style={{ animationDuration: `${toastDuration}ms` }} />
+        </div>
+        <p className="px-4 py-3 text-sm font-semibold [overflow-wrap:anywhere]">{toast.message}</p>
+      </div>}
+    </div>
   </FinanceShell>
 }

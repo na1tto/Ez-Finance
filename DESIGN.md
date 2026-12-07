@@ -246,7 +246,8 @@ Com `prefers-reduced-motion: reduce`, todas essas transições são omitidas: va
 ### Limites da adaptação
 
 - **Trazer onde há tarefa:** marca e navegação, contraste tipográfico, superfícies menta, tabela e células de dados, botões, campos, diálogos, formulário de entrada, painéis, vazio, expansão e recuperação.
-- **Adaptar a função, não o cenário:** hero vira saldo ou arte de entrada; a faixa de prêmio vira contexto; o cartão de taxa vira leitura de despesas com acesso ao extrato; o rodapé vira suporte local; o toast vira mensagem persistente ao lado da ação. Os exemplos de tabela e modal servem à densidade dos dados e ao foco, não à reprodução de estruturas SaaS.
+- **Adaptar a função, não o cenário:** hero vira saldo ou arte de entrada; a faixa de prêmio vira contexto; o cartão de taxa vira leitura de despesas com acesso ao extrato; o rodapé vira suporte local. Os exemplos de tabela e modal servem à densidade dos dados e ao foco, não à reprodução de estruturas SaaS.
+- **[Confirmação breve da sessão](https://www.figma.com/design/ZECYkXctl5BbQy3Ae5W4Je/?node-id=62-269):** após confirmação de escrita, o toast anuncia o sucesso sem mover o foco e some em 2 s, sem reiniciar ao navegar. A barra superior é decorativa e fica estática com movimento reduzido. Se o lançamento confirmado estiver fora do recorte, a explicação permanece junto aos filtros até mudar mês ou categoria. Erros e ações de recuperação não expiram; falha de releitura não autoriza repetir a escrita.
 - **Não importar sem necessidade:** breadcrumb em navegação rasa; mosaico e carrossel no lugar de filtros; selos, estrelas, fotos de produto, avatares, fitas promocionais, publicidade, exemplos de preços, seletor de produtos, assinatura e carrinho. A ausência dessas peças não pede novos fluxos.
 
 ## Do's and Don'ts

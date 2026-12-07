@@ -80,6 +80,7 @@ export function MonthlySummary({ monthly, open, locked, view, openCards, openCat
         </select>
       </div>
     </div>
+    {query.outsideWrite && <p id="outside-write-notice" className="mb-3 rounded-lg border-s-3 border-(--link) bg-(--info-paper) p-3 text-sm text-(--link) [overflow-wrap:anywhere]">{query.outsideWrite}</p>}
     <div role="status">{monthly.loading ? <p className={`state-box mb-3 ${notice}`}>Carregando resumo…</p> : null}</div>
     {monthly.loading ? <div aria-hidden="true" className={`grid gap-3 p-5 ${panel}`}>
       <span className="h-3 w-24 rounded-full bg-(--wash)" />

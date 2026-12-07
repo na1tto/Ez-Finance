@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ApiError, getMonthly } from './api'
-import { today, type Category, type Monthly } from './finance'
+import { monthLabel, today, type Category, type Monthly, type TransactionFields } from './finance'
 
 type WriteNotice = { message: string }
-type Query = { month: string; category: Category | ''; revision: number; afterWrite?: WriteNotice }
+type Query = { month: string; category: Category | ''; revision: number; afterWrite?: WriteNotice; outsideWrite?: string }
 type Result = { query: Query; data?: Monthly }
 
 export function useMonthly(token: string, lifetime: AbortSignal, expire: (token: string) => void) {
@@ -11,11 +11,16 @@ export function useMonthly(token: string, lifetime: AbortSignal, expire: (token:
   const [result, setResult] = useState<Result>()
   const [confirmed, setConfirmed] = useState<Result>()
   const reload = () => setQuery(q => ({ ...q, revision: q.revision + 1 }))
-  const refreshAfterWrite = (afterWrite: WriteNotice) => setQuery(q => ({ ...q, revision: q.revision + 1, afterWrite }))
-  const selectMonth = (month: string) => setQuery(q => q.month === month ? q : { ...q, month, afterWrite: undefined })
-  const selectCategory = (category: Category | '') => setQuery(q => q.category === category ? q : { ...q, category, afterWrite: undefined })
+  const refreshAfterWrite = (afterWrite: WriteNotice, fields?: TransactionFields) => setQuery(q => {
+    const month = fields?.occurredOn.slice(0, 7)
+    const outside = month && (month !== q.month || (q.category && q.category !== fields?.categoryId))
+    return { ...q, revision: q.revision + 1, afterWrite, outsideWrite: outside
+      ? `Lançamento salvo em ${monthLabel(month)}. Ele não faz parte do recorte selecionado.` : q.outsideWrite }
+  })
   const selectScope = (scope: Pick<Query, 'month' | 'category'>) => setQuery(q =>
-    q.month === scope.month && q.category === scope.category ? q : { ...q, ...scope, afterWrite: undefined })
+    q.month === scope.month && q.category === scope.category ? q : { ...q, ...scope, afterWrite: undefined, outsideWrite: undefined })
+  const selectMonth = (month: string) => setQuery(q => q.month === month ? q : { ...q, month, afterWrite: undefined, outsideWrite: undefined })
+  const selectCategory = (category: Category | '') => setQuery(q => q.category === category ? q : { ...q, category, afterWrite: undefined, outsideWrite: undefined })
 
   useEffect(() => {
     const controller = new AbortController()
