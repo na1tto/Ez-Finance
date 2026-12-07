@@ -223,10 +223,32 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   assert.deepEqual(await motions('editorial-reveal'), [motionEvent('editorial-reveal', '0.15s')])
   assert.deepEqual(await motions('editorial-saved'), [motionEvent('editorial-saved', '0.8s', 'ease-out', jade)])
   const recoveredMotion = await page.evaluate(() => window.editorialMotion)
+  const animatedBalance = page.locator('[data-balance] dd > span[aria-hidden]')
+  async function recordBalanceCount() {
+    await page.evaluate(() => {
+      const samples = []
+      const observer = new MutationObserver(() => {
+        const value = document.querySelector('[data-balance] [data-counting]')
+        if (value && samples.at(-1) !== value.textContent) samples.push(value.textContent)
+      })
+      observer.observe(document.querySelector('.stage'), { attributes: true, childList: true, subtree: true })
+      window.readBalanceCount = () => { observer.disconnect(); return samples }
+    })
+  }
+  async function expectBalanceCount(from, to) {
+    await animatedBalance.waitFor()
+    await page.locator('[data-counting]').waitFor({ state: 'hidden' })
+    const samples = (await page.evaluate(() => window.readBalanceCount())).map(clean)
+    assert.equal(samples[0], from)
+    assert(samples.length > 1, 'O saldo precisa exibir valores intermediários.')
+    assert.equal(clean(await animatedBalance.textContent()), to)
+  }
   await button('Cartões').press('Enter')
   await text('Nenhum cartão conectado').waitFor()
+  await recordBalanceCount()
   await button('Carteira').press('Enter')
   await row(expenseName).waitFor()
+  await expectBalanceCount('R$ 0,00', '-R$ 35,90')
   await frames()
   assert.equal((await motions('editorial-reveal')).length, 1, 'Voltar sem consultar não deve reanimar o resumo.')
   assert.equal((await motions('editorial-saved')).length, 1, 'Voltar não deve reanimar a linha salva.')
@@ -244,7 +266,7 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
     await explanation.press('Space')
     await waitMonthly(() => field('Categoria do resumo').selectOption(''))
   } finally { await page.emulateMedia({ reducedMotion: null }) }
-  console.log('OK E2 editorial: eventos de movimento; sem animação no erro, no retorno sem consulta ou com movimento reduzido.', JSON.stringify({ arrowOpen, recoveredMotion }))
+  console.log('OK E2 editorial: saldo conta ao entrar na Carteira, sem repetir o fade do resumo ou o realce da linha.', JSON.stringify({ arrowOpen, recoveredMotion }))
   page.off('request', observeWrite)
   console.log('OK E2 editorial: POST 201 confirmado, falha de leitura preserva recorte anterior, retry GET e uma linha.')
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
@@ -315,6 +337,7 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   assert(await page.getByRole('radio', { name: 'Receita', exact: true }).isChecked())
   await fill(incomeName, '120,50', `${activeMonth}-08`, 'income-salary')
   await newTransaction.waitFor()
+  await recordBalanceCount()
   const income = (await loseResponse('**/v1/incomes', 'POST', () => button('Salvar receita').click(), async writes => {
     await button('Tentar salvar novamente').waitFor()
     assert.equal(await field('Descrição').inputValue(), incomeName)
@@ -328,7 +351,7 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   }))[0].response
   await totals('R$ 84,60', 'R$ 120,50', 'R$ 35,90')
   assert.equal(await page.locator('[data-balance="positive"] [data-balance-sign]').innerText(), 'Positivo')
-  assert.equal(await page.locator('[data-counting]').count(), 0, 'Cruzar sinal não deve iniciar contagem.')
+
   const incomeToast = page.getByRole('status').filter({ hasText: 'Receita salva.' })
   await incomeToast.waitFor()
   const countdown = incomeToast.locator('.toast-countdown')
@@ -336,6 +359,8 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
     const style = getComputedStyle(node)
     return [style.animationName, style.animationDuration, style.animationTimingFunction]
   }), ['toast-countdown', '2s', 'linear'])
+  await expectBalanceCount('-R$ 35,90', 'R$ 84,60')
+  console.log('OK E2 editorial: nova transação conta do saldo anterior ao confirmado, inclusive ao cruzar zero.')
   await button('Cartões').press('Enter')
   assert(await incomeToast.isVisible(), 'Trocar de tela não deve desmontar o aviso antes do prazo.')
   await page.waitForFunction(() => {

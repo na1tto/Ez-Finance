@@ -63,6 +63,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
   const animatedSave = useRef<typeof controller.saved>(null)
   const report = useRef<HTMLDivElement>(null)
   const balanceVisual = useRef<HTMLSpanElement>(null)
+  const walletEntryPending = useRef(true)
   const previousBalance = useRef<{ result: NonNullable<typeof monthly.display>; scope: string; cents: number } | null>(null)
   const countedResult = useRef<typeof monthly.display>(undefined)
   const interruptedCount = useRef(false)
@@ -70,12 +71,16 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
 
   useLayoutEffect(() => {
     const result = monthly.display
+    if (view !== 'wallet') walletEntryPending.current = true
     if (monthly.failed || view === 'cards' || view === 'settings' || view === 'transactions') {
+      if (view === 'wallet') walletEntryPending.current = false
       previousBalance.current = null
       interruptedCount.current = false
       return
     }
-    if (!result?.data || previousBalance.current?.result === result) return
+    const enteringWallet = view === 'wallet' && walletEntryPending.current
+    if (!result?.data || (!enteringWallet && previousBalance.current?.result === result)) return
+    if (enteringWallet) walletEntryPending.current = false
     const prior = previousBalance.current
     const scope = `${result.query.month}:${result.query.category}`
     const cents = result.data.totals.balanceCents
@@ -84,13 +89,15 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
     interruptedCount.current = false
     const visual = balanceVisual.current
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
-    if (!visual || motion.matches || interrupted || prior?.scope !== scope || !cents || !prior.cents ||
-        Math.sign(prior.cents) !== Math.sign(cents) || prior.cents === cents) return
+    const from = enteringWallet ? 0 : prior?.scope === scope ? prior.cents : undefined
+    if (!visual || motion.matches || (!enteringWallet && interrupted) || from === undefined || from === cents ||
+        (view !== 'wallet' && (!from || !cents || Math.sign(from) !== Math.sign(cents)))) return
 
     countedResult.current = result
     const start = performance.now()
-    const delta = cents - prior.cents
-    let displayed = prior.cents
+    const delta = cents - from
+    const duration = view === 'wallet' && Math.abs(delta) > 10 ? 550 : 300
+    let displayed = from
     let frame = 0
     let running = true
     const finish = () => {
@@ -101,15 +108,15 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
       delete visual.dataset.counting
     }
     const draw = (time: number) => {
-      const t = Math.max(0, Math.min(1, (time - start) / 300))
+      const t = Math.max(0, Math.min(1, (time - start) / duration))
       if (t === 1) return finish()
-      const target = prior.cents + Math.round(delta * (1 - (1 - t) ** 3))
+      const target = from + Math.round(delta * (1 - (1 - t) ** 3))
       displayed = Math.abs(delta) <= 10 && Math.abs(target - displayed) > 1 ? displayed + Math.sign(delta) : target
       visual.textContent = money(displayed)
       frame = requestAnimationFrame(draw)
     }
     visual.dataset.counting = 'true'
-    visual.textContent = money(prior.cents)
+    visual.textContent = money(from)
     motion.addEventListener('change', finish)
     frame = requestAnimationFrame(draw)
     return () => {
