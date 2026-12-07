@@ -23,6 +23,13 @@
   --balance: #00482f;
   --balance-surface: linear-gradient(112deg, var(--balance), var(--action-hover));
   --balance-ink: var(--paper);
+  --balance-label: var(--balance-accent);
+  --balance-negative-start: #571c17;
+  --balance-negative-end: #8b2a21;
+  --balance-negative-label: #ffe5df;
+  --balance-zero-start: #30343a;
+  --balance-zero-end: #4b5159;
+  --balance-zero-label: #e5e7eb;
   --backdrop: color-mix(in srgb, var(--balance) 53%, transparent);
   --error-text: #a42611;
   --error-paper: #fff8f7;
@@ -44,6 +51,14 @@
 .stage a { text-decoration: underline; text-underline-offset: .2em; }
 .stage a:hover { text-decoration-thickness: .15em; }
 .stage .balance-surface { background: var(--balance-surface); }
+.stage [data-balance="negative"] {
+  --balance-surface: linear-gradient(112deg, var(--balance-negative-start), var(--balance-negative-end));
+  --balance-label: var(--balance-negative-label);
+}
+.stage [data-balance="zero"] {
+  --balance-surface: linear-gradient(112deg, var(--balance-zero-start), var(--balance-zero-end));
+  --balance-label: var(--balance-zero-label);
+}
 .stage :is(.balance-help[open] .balance-chevron, .chart-values[open] .chart-chevron) { transform: rotate(180deg); }
 .stage :is(.control-motion, .ledger button):not(:disabled):active { box-shadow: inset 0 0 0 2px currentColor; }
 
@@ -52,6 +67,7 @@
   .stage :is(.control-motion, .ledger button, details > summary) { transition: background-color 140ms ease-out, box-shadow 140ms ease-out; }
   .stage .destructive-motion { transition: box-shadow 140ms ease-out; }
   .stage dialog[open] { animation: editor-dialog-in 180ms var(--ease-editorial); }
+  .stage .expense[open] { animation-name: transaction-in; --transaction-offset: 8px; }
   .stage #finance-menu[open] { animation: editor-menu-in 180ms var(--ease-editorial); }
   .stage dialog[open]::backdrop { animation: editorial-backdrop 180ms ease-out; }
   .stage :is(.balance-chevron, .chart-chevron) { transition: transform 180ms var(--ease-editorial); }
@@ -61,7 +77,12 @@
   .stage .toast-countdown { animation-name: toast-countdown; animation-timing-function: linear; animation-fill-mode: forwards; }
 }
 
+@media (min-width: 40rem) {
+  .stage .expense[open] { --transaction-offset: 4px; }
+}
+
 @keyframes editor-dialog-in { from { opacity: .9; transform: translateY(4px); } }
+@keyframes transaction-in { from { transform: translateY(var(--transaction-offset)); } }
 @keyframes editor-menu-in { from { opacity: .9; transform: translateX(10px); } }
 @keyframes editorial-backdrop { from { opacity: 0; } }
 @keyframes editorial-explanation { from { opacity: .9; transform: translateY(-3px); } }

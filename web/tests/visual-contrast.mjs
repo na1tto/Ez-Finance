@@ -14,6 +14,8 @@ try {
     // The retry button inherits the alert ink, including hover and press.
     ['error-text', 'paper error-paper wash hover', 4.5],
     ['balance-ink balance-accent', 'balance action-hover', 4.5],
+    ['balance-ink balance-negative-label', 'balance-negative-start balance-negative-end', 4.5],
+    ['balance-ink balance-zero-label', 'balance-zero-start balance-zero-end', 4.5],
     ['logo', 'balance', 4.5],
     ['link', 'info-paper', 4.5],
     ['action-hover body-ink ink', 'success-paper', 4.5],

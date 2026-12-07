@@ -33,7 +33,7 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
   const amount = () => page.getByLabel('Valor (R$)', exact)
   const rows = () => page.locator('.ledger li')
   async function totals(balance, income, expenses) {
-    assert.deepEqual((await page.locator('.totals dd').allTextContents()).map(clean), [balance, income, expenses])
+    assert.deepEqual((await page.locator('[data-balance-final], .totals > :not([data-balance]) dd').allTextContents()).map(clean), [balance, income, expenses])
   }
   async function login(user, keyboard = false) {
     await heading('Entre na sua conta').waitFor()
@@ -47,7 +47,7 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => document.fonts.ready.then(() => null))
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    const box = await button(page, await heading('Resumo mensal').isVisible() ? 'Salvar despesa' : 'Entrar').boundingBox()
+    const box = await button(page, await heading('Resumo mensal').isVisible() ? 'Registrar' : 'Entrar').boundingBox()
     assert(box && box.x >= 0 && box.x + box.width <= width)
     if (screenshots) {
       await mkdir(screenshots, { recursive: true })
@@ -93,9 +93,9 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
   await heading('Fluxo de caixa').waitFor()
   await navigation.getByRole('button', { name: 'Carteira', ...exact }).click()
   await heading('Resumo mensal').waitFor()
-  await page.getByRole('link', { name: 'Ir para o formulário', ...exact }).press('Enter')
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'expense-title')
   if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-vazio.png'), fullPage: true })
+  await button(page, 'Ir para o formulário').press('Enter')
+  await page.waitForFunction(() => document.activeElement.name === 'description')
 
   await button(page, 'Salvar despesa').click()
   await text('Informe uma descrição.').waitFor()
@@ -124,6 +124,7 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
   const previousMonth = new URL((await previousRead).url()).searchParams.get('month')
   await empty()
   const replayName = 'Almoço — teste de replay'
+  await button(page, 'Registrar').press('Enter')
   await fillExpense(replayName)
   await page.getByLabel('Data', exact).fill(`${previousMonth}-01`)
 
@@ -147,7 +148,7 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
     await page.keyboard.press('Enter')
     await button(page, 'Salvando…').waitFor()
     assert(await button(page, 'Salvando…').isDisabled())
-    assert(await button(page, 'Sair').isDisabled())
+    assert(await button(page, 'Fechar').isDisabled())
     await page.locator('.expense form').evaluate(form => { form.requestSubmit(); form.requestSubmit() })
     await Promise.race([committed, new Promise((_, reject) => setTimeout(() => reject(new Error('POST não respondeu')), 7000).unref())])
     assert.deepEqual(statuses, [201])
@@ -231,9 +232,11 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
   await page.waitForFunction(width => innerWidth === width / 2 && devicePixelRatio === 2, previousWidth)
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await readableEntry()
+  await button(page, 'Registrar').press('Enter')
   await page.getByLabel('Descrição', exact).focus()
   await page.keyboard.press('Tab')
   assert.equal(await page.evaluate(() => document.activeElement.name), 'amount')
+  await page.keyboard.press('Escape')
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
   if (screenshots) {
     await page.evaluate(() => window.scrollTo(0, 0))
@@ -283,17 +286,17 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
   assert.equal(await page.getByLabel('Categoria do resumo').inputValue(), '')
   console.log('OK: carregamento, erro com recorte antigo identificado, retry, vazio e filtros de mês/categoria.')
 
+  await button(page, 'Registrar').press('Enter')
   await page.getByLabel('Descrição', exact).fill('Rascunho privado')
-  await page.evaluate(() => { window.holdNextMonthly = true })
-  await page.getByLabel('Categoria do resumo').selectOption('expense-food')
-  await page.waitForFunction(() => Boolean(window.releaseOldMonthly))
-  await button(page, 'Sair').click()
-  await page.getByRole('dialog').waitFor()
   await page.keyboard.press('Escape')
-  await page.getByRole('dialog').waitFor({ state: 'hidden' })
+  const discard = page.getByRole('dialog', { name: 'Descartar alterações?' })
+  await discard.waitFor()
+  await page.keyboard.press('Escape')
+  await discard.waitFor({ state: 'hidden' })
   assert.equal(await page.getByLabel('Descrição', exact).inputValue(), 'Rascunho privado')
+  await button(page, 'Fechar').press('Enter')
+  await button(page, 'Descartar alterações').press('Enter')
   await button(page, 'Sair').click()
-  await button(page, 'Sair mesmo assim').click()
   await heading('Entre na sua conta').waitFor()
   assert.equal(await page.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null), true)
   assert.equal(await heading('Resumo mensal').count(), 0)
@@ -302,7 +305,9 @@ export async function browseStage1(browser, [a, b], screenshots, origin) {
   await empty()
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
   // Reload acima proves logout persisted; exercise a genuine late read without navigating below.
+  await button(page, 'Registrar').press('Enter')
   assert.equal(await page.getByLabel('Descrição', exact).inputValue(), '')
+  await page.keyboard.press('Escape')
   assert.equal(await page.getByLabel('Categoria do resumo').inputValue(), '')
   assert.equal(await text(expenseName).count(), 0)
   await button(page, 'Sair').click()

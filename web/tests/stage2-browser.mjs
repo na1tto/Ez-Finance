@@ -24,7 +24,7 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   const text = value => page.getByText(value, exact)
   const rows = page.locator('.ledger li')
   const row = name => rows.filter({ hasText: name })
-  const dialog = page.getByRole('dialog')
+  const dialog = page.getByRole('dialog', { name: 'Excluir lançamento?' })
   const confirmDelete = () => dialog.getByRole('button', { name: 'Excluir', exact: true })
   const openEntry = async name => row(name).getByRole('button').first().click()
   const isMonthly = response => response.url().includes('/v1/monthly?')
@@ -37,8 +37,9 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   }
   const totals = async (balance, income, expense) => {
     const expected = [balance, income, expense]
-    await page.waitForFunction(values => Array.from(document.querySelectorAll('.totals dd')).map(x => x.textContent.trim().replace(/\s/g, ' ')).join('|') === values.join('|'), expected)
-    assert.deepEqual((await page.locator('.totals dd').allTextContents()).map(clean), expected)
+    const selector = '[data-balance-final], .totals > :not([data-balance]) dd'
+    await page.waitForFunction(({ values, selector }) => Array.from(document.querySelectorAll(selector)).map(x => x.textContent.trim().replace(/\s/g, ' ')).join('|') === values.join('|'), { values: expected, selector })
+    assert.deepEqual((await page.locator(selector).allTextContents()).map(clean), expected)
   }
   async function login(user) {
     await page.getByRole('heading', { name: 'Entre na sua conta' }).waitFor()
@@ -126,37 +127,31 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   await waitMonthly(() => button('Mês anterior').click())
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
   const expenseName = 'Despesa fictícia da etapa 2'
+  assert.equal(await page.locator('[data-balance="zero"] [data-balance-sign] svg').count(), 0)
+  assert.equal(await page.locator('[data-balance="zero"] [data-balance-sign]').innerText(), 'Zerado')
   const incomeName = 'Receita fictícia da etapa 2'
-  const register = page.getByRole('link', { name: 'Registrar', exact: true })
-  const newTransaction = page.getByRole('heading', { name: 'Nova transação', exact: true })
-  const editorPanel = page.getByRole('region', { name: 'Nova transação', exact: true })
-  const background = () => editorPanel.evaluate(el => getComputedStyle(el).backgroundColor)
-  const resting = await background()
+  const register = button('Registrar')
+  const newTransaction = field('Descrição')
+  const editorPanel = page.getByRole('dialog', { name: 'Nova transação', exact: true })
   const jade = 'rgb(227, 250, 242)'
-  const start = Date.now()
   await register.press('Enter')
-  assert.equal(await background(), jade, 'Registrar deve preencher o painel imediatamente.')
-  assert(await newTransaction.evaluate(el => el === document.activeElement))
-  const fading = await page.waitForFunction(({ resting, jade }) => {
-    const background = getComputedStyle(document.querySelector('section.expense')).backgroundColor
-    return background !== resting && background !== jade
-  }, { resting, jade }, { timeout: 1900 })
-  await fading.dispose()
-  assert(Date.now() - start >= 1000, 'O fundo deve permanecer Jade por um segundo antes de desvanecer.')
-  const transition = await editorPanel.evaluate(el => {
-    const { transitionProperty, transitionDuration } = getComputedStyle(el)
-    return { transitionProperty, transitionDuration }
-  })
-  assert.deepEqual(transition, { transitionProperty: 'background-color', transitionDuration: '0.5s' })
-  await editorPanel.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)))
-  assert.equal(await background(), resting)
+  await page.waitForFunction(() => document.activeElement.name === 'description')
+  assert.equal(await editorPanel.evaluate(el => getComputedStyle(el).animationDuration), '0.18s')
+  await button('Fechar').focus()
+  await page.keyboard.press('Shift+Tab')
+  assert(await button('Salvar despesa').evaluate(el => el === document.activeElement))
+  await page.keyboard.press('Tab')
+  assert(await button('Fechar').evaluate(el => el === document.activeElement))
+  await page.mouse.click(1, 1)
+  assert(await editorPanel.isVisible())
+  await page.keyboard.press('Escape')
+  await editorPanel.waitFor({ state: 'hidden' })
+  assert(await register.evaluate(el => el === document.activeElement))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   try {
     await register.click()
-    assert.equal(await background(), jade, 'Preferência por movimento reduzido não remove o destaque.')
-    assert.equal(await editorPanel.evaluate(el => getComputedStyle(el).transitionDuration), '0s')
-    await page.waitForFunction(resting => getComputedStyle(document.querySelector('section.expense')).backgroundColor === resting,
-      resting, { timeout: 3500 })
+    assert.equal(await editorPanel.evaluate(el => getComputedStyle(el).animationName), 'none')
+    assert(await newTransaction.evaluate(el => el === document.activeElement))
   } finally { await page.emulateMedia({ reducedMotion: null }) }
 
   const amountField = field('Valor (R$)')
@@ -274,6 +269,8 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
     })
     await row(expenseName).waitFor()
     assert(await newTransaction.evaluate(el => el === document.activeElement), 'O GET atrasado não deve tirar o foco de Nova transação.')
+    await page.keyboard.press('Escape')
+    await editorPanel.waitFor({ state: 'hidden' })
   } finally { releaseRetry.resolve() }
   const scope = page.locator('#confirmed-scope')
   const clearCategory = scope.getByRole('button', { name: 'Limpar categoria', exact: true })
@@ -313,7 +310,9 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   console.log('OK E2 editorial: GET de recuperação atrasado não tira o foco de Registrar.')
   console.log('OK E2 editorial: limpar com e sem linhas mantém mês e restaura foco; recorte anterior não oferece limpeza; vazio filtrado sem recibo.')
 
-  await field('Tipo').selectOption('income')
+  await register.press('Enter')
+  await page.getByRole('radio', { name: 'Despesa', exact: true }).press('ArrowRight')
+  assert(await page.getByRole('radio', { name: 'Receita', exact: true }).isChecked())
   await fill(incomeName, '120,50', `${activeMonth}-08`, 'income-salary')
   await newTransaction.waitFor()
   const income = (await loseResponse('**/v1/incomes', 'POST', () => button('Salvar receita').click(), async writes => {
@@ -328,14 +327,27 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
     assert.equal(await row(incomeName).count(), 1)
   }))[0].response
   await totals('R$ 84,60', 'R$ 120,50', 'R$ 35,90')
+  assert.equal(await page.locator('[data-balance="positive"] [data-balance-sign]').innerText(), 'Positivo')
+  assert.equal(await page.locator('[data-counting]').count(), 0, 'Cruzar sinal não deve iniciar contagem.')
   const incomeToast = page.getByRole('status').filter({ hasText: 'Receita salva.' })
   await incomeToast.waitFor()
-  assert.equal(await incomeToast.locator('.toast-countdown').evaluate(el => getComputedStyle(el).animationDuration), '2s')
+  const countdown = incomeToast.locator('.toast-countdown')
+  assert.deepEqual(await countdown.evaluate(node => {
+    const style = getComputedStyle(node)
+    return [style.animationName, style.animationDuration, style.animationTimingFunction]
+  }), ['toast-countdown', '2s', 'linear'])
   await button('Cartões').press('Enter')
-  assert(await incomeToast.isVisible(), 'O aviso breve deve atravessar a navegação.')
+  assert(await incomeToast.isVisible(), 'Trocar de tela não deve desmontar o aviso antes do prazo.')
+  await page.waitForFunction(() => {
+    const bar = document.querySelector('.toast-countdown')
+    if (!bar) return false
+    const fraction = new DOMMatrixReadOnly(getComputedStyle(bar).transform).a
+    return fraction > 0 && fraction < 0.9
+  })
   await incomeToast.waitFor({ state: 'hidden', timeout: 3500 })
   await button('Carteira').press('Enter')
   assert.equal(await incomeToast.count(), 0)
+  console.log('OK E2: aviso global de receita, barra regressiva de 2 s e expiração sem reaparecer ao navegar.')
   console.log('OK E2: despesa 201 e receita 201 com perda após commit, replay 200 com UUID/corpo idênticos, uma linha e totais.')
 
   await runWalletPilot(page, screenshots, expense, origin)
@@ -352,7 +364,7 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   await field('Descrição').fill('Rascunho de navegação')
   const back = button('Voltar a Análises')
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await back.press('Enter')
+  await page.keyboard.press('Escape')
   const discard = page.getByRole('dialog', { name: 'Descartar alterações?' })
   await discard.waitFor()
   assert.equal(await discard.evaluate(el => getComputedStyle(el).animationName), 'none')
@@ -360,9 +372,10 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   await page.keyboard.press('Escape')
   await page.emulateMedia({ reducedMotion: null })
   assert.equal(await field('Descrição').inputValue(), 'Rascunho de navegação')
-  assert(await back.evaluate(el => el === document.activeElement))
-  await back.press('Enter')
-  assert.equal((await waitMonthly(() => button('Descartar alterações').press('Enter'))).month, activeMonth)
+  await button('Fechar').press('Enter')
+  await button('Descartar alterações').press('Enter')
+  await page.locator('#transaction-dialog').waitFor({ state: 'hidden' })
+  assert.equal((await waitMonthly(() => back.press('Enter'))).month, activeMonth)
   await foodLink.waitFor()
   await page.waitForFunction(() => document.activeElement.id === 'category-expense-food')
   assert.equal(await field('Categoria do resumo').inputValue(), '')
@@ -373,15 +386,38 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
   const expensePath = `/v1/transactions/${expense.id}`
   const renamed = `${expenseName} editada`
+  assert.equal(await page.locator('[data-balance]').getAttribute('data-balance'), 'negative')
+  assert.equal(await page.locator('[data-balance="negative"] [data-balance-sign]').innerText(), 'Negativo')
+  await page.evaluate(() => {
+    const samples = []
+    window.balanceSamples = samples
+    const observer = new MutationObserver(() => {
+      const visual = document.querySelector('[data-balance] [aria-hidden="true"][data-counting]')
+      if (!visual || samples.at(-1)?.label === visual.textContent) return
+      samples.push({ label: visual.textContent, final: document.querySelector('[data-balance-final]').textContent, time: performance.now() })
+    })
+    observer.observe(document.querySelector('.stage'), { attributes: true, childList: true, subtree: true })
+    window.stopBalanceSamples = () => observer.disconnect()
+  })
   await openEntry(expenseName)
   await field('Descrição').fill(renamed)
+  await field('Valor (R$)').fill('36,00')
   await waitMonthly(() => button('Salvar alterações').press('Enter'))
   const updatedRow = row(renamed).getByRole('button')
   await updatedRow.waitFor()
   await page.waitForFunction(id => document.activeElement.contains(document.getElementById(`entry-${id}`)) && document.activeElement.tagName === 'BUTTON', expense.id)
+  await page.waitForFunction(() => window.balanceSamples.length > 1 && !document.querySelector('[data-counting]'))
+  const balanceSamples = await page.evaluate(() => { window.stopBalanceSamples(); return window.balanceSamples })
+  const rendered = balanceSamples.map(sample => Number(sample.label.replace(/\D/g, '')))
+  assert.equal(rendered[0], 3590)
+  assert(rendered.every((value, i) => value <= 3600 && (i === 0 || value === rendered[i - 1] + 1)))
+  assert(balanceSamples.every(sample => clean(sample.final) === '-R$ 36,00'))
+  await totals('-R$ 36,00', 'R$ 0,00', 'R$ 36,00')
+  console.log('OK E2 editorial: saldo negativo conta em centavos e expõe valor final desde a confirmação.', JSON.stringify(rendered))
 
   await openEntry(renamed)
   await field('Descrição').fill(expenseName)
+  await field('Valor (R$)').fill('35,90')
   const heldRefresh = Promise.withResolvers()
   const refreshStarted = Promise.withResolvers()
   const sent = []
@@ -392,6 +428,7 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
     await heldRefresh.promise
     await route.continue()
   }, { times: 1 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   try {
     await waitMonthly(async () => {
       await button('Salvar alterações').press('Enter')
@@ -401,12 +438,17 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
       heldRefresh.resolve()
     })
     await row(expenseName).getByRole('button', { name: expenseName, exact: true }).waitFor()
+    assert.equal(await page.locator('[data-counting]').count(), 0)
+    assert.equal(clean(await page.locator('[data-balance] dd > span[aria-hidden]').textContent()), '-R$ 35,90')
     await frames()
     assert(await newTransaction.evaluate(el => el === document.activeElement), 'O GET atrasado após PUT não deve tirar o foco de Nova transação.')
     assert.deepEqual(sent, ['PUT'])
+    await page.keyboard.press('Escape')
+    await editorPanel.waitFor({ state: 'hidden' })
   } finally {
     heldRefresh.resolve()
     page.off('request', watchSave)
+    await page.emulateMedia({ reducedMotion: null })
   }
   console.log('OK E2 editorial: após PUT, foco volta à linha se não houve outra ação; GET atrasado preserva Registrar e não repete o PUT.')
   await page.route(`**${expensePath}`, route => route.abort('connectionreset'), { times: 1 })
@@ -416,29 +458,12 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   const read = page.waitForResponse(r => r.url().endsWith(expensePath) && r.request().method() === 'GET')
   await button('Tentar carregar novamente').click()
   assert.equal((await read).status(), 200)
-  await field('Tipo').selectOption('income')
+  await page.getByRole('radio', { name: 'Despesa', exact: true }).press('ArrowRight')
   await fill(expenseName, '46,05', `${movedMonth}-09`, 'income-extra')
-  const reopen = async target => {
-    const requests = []
-    const watch = request => { if (request.url().endsWith(expensePath)) requests.push(request.method()) }
-    page.on('request', watch)
-    try {
-      await row(expenseName).getByRole('button').press('Enter')
-      assert(await target.evaluate(el => el === document.activeElement), 'Reabrir a mesma linha deve mover o foco para o editor ativo.')
-      assert.equal(await field('Valor (R$)').inputValue(), '46,05')
-      assert.deepEqual(requests, [], 'Reabrir a mesma linha não deve repetir leitura ou escrita.')
-    } finally { page.off('request', watch) }
-  }
-  await reopen(field('Descrição'))
-  await button('Análises').press('Enter')
-  assert.equal(await field('Descrição').isVisible(), false)
-  await button('Lançamentos').press('Enter')
-  await reopen(field('Descrição'))
-  await button('Carteira').press('Enter')
-  await reopen(field('Descrição'))
+
   const edited = await loseResponse(`**${expensePath}`, 'PUT', () => button('Salvar alterações').click(), async writes => {
     await button('Verificar operação').waitFor()
-    await reopen(button('Verificar operação'))
+    assert(await button('Verificar operação').evaluate(el => el === document.activeElement))
     assert.equal(await field('Descrição').inputValue(), expenseName)
     assert.equal(await field('Valor (R$)').inputValue(), '46,05')
     assert.equal(writes[0].status, 200)
@@ -449,7 +474,7 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
     await page.waitForFunction(() => document.activeElement.id === 'ledger-title')
     assert.equal(writes.length, 1)
   })
-  console.log('OK E2: navegar entre áreas preserva rascunho; reabrir a mesma linha foca descrição ou verificação sem nova requisição.')
+  console.log('OK E2: diálogo protege o rascunho e mantém verificação de escrita incerta.')
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
   assert.equal(await field('Categoria do resumo').inputValue(), 'expense-food')
   const outsideNotice = page.locator('#outside-write-notice')

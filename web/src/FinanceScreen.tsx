@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { eyebrow, panel, subtitle } from './finance-style'
 import { TransactionEditor } from './editor/TransactionEditor'
 import { useTransactionEditor } from './editor/useTransactionEditor'
@@ -6,7 +6,7 @@ import { CardsWorkspace } from './FinanceOverview'
 import { FinanceShell, type FinanceView } from './FinanceShell'
 import { MonthlySummary } from './MonthlySummary'
 import { useMonthly } from './use-monthly'
-import type { Category } from './finance'
+import { money, type Category } from './finance'
 
 type Props = { email?: string; token: string; lifetime: AbortSignal; expire: (token: string) => void; signOut: () => void }
 const toastDuration = 2000
@@ -30,7 +30,6 @@ function playOnce(node: HTMLElement, className: string, animationName: string) {
 export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props) {
   const monthly = useMonthly(token, lifetime, expire)
   const [view, setView] = useState<FinanceView>('wallet')
-  const [registrationHighlight, setRegistrationHighlight] = useState<object | null>(null)
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
 
   useEffect(() => {
@@ -38,6 +37,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
     const timer = window.setTimeout(() => setToast(current => current === toast ? null : current), toastDuration)
     return () => window.clearTimeout(timer)
   }, [toast])
+
   const saveFocus = useRef<{ notice: { message: string }; view: FinanceView; returnId: string; listener: AbortController } | null>(null)
   const controller = useTransactionEditor({ token, lifetime, expire, signOut, onSaved: ({ message, returnId, fields }) => {
     const notice = { message }
@@ -45,12 +45,13 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
     saveFocus.current?.listener.abort()
     saveFocus.current = null
     const active = document.activeElement
-    if (returnId && (active === document.body || active?.closest('section.expense'))) {
+    if (returnId && (active === document.body || active?.closest('#transaction-dialog'))) {
       const listener = new AbortController()
       saveFocus.current = { notice, view, returnId, listener }
+      const opener = document.getElementById(`entry-${returnId}`)?.closest('button')
       // A replaced editor control can leave focus on body; only a new target cancels the return.
       document.addEventListener('focusin', event => {
-        if (event.target !== active && event.target !== document.body) listener.abort()
+        if (event.target !== active && event.target !== opener && event.target !== document.body) listener.abort()
       }, { signal: listener.signal })
     }
     monthly.refreshAfterWrite(notice, fields)
@@ -61,14 +62,68 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
 
   const animatedSave = useRef<typeof controller.saved>(null)
   const report = useRef<HTMLDivElement>(null)
+  const balanceVisual = useRef<HTMLSpanElement>(null)
+  const previousBalance = useRef<{ result: NonNullable<typeof monthly.display>; scope: string; cents: number } | null>(null)
+  const countedResult = useRef<typeof monthly.display>(undefined)
+  const interruptedCount = useRef(false)
   const revealed = useRef<typeof monthly.display>(undefined)
+
+  useLayoutEffect(() => {
+    const result = monthly.display
+    if (monthly.failed || view === 'cards' || view === 'settings' || view === 'transactions') {
+      previousBalance.current = null
+      interruptedCount.current = false
+      return
+    }
+    if (!result?.data || previousBalance.current?.result === result) return
+    const prior = previousBalance.current
+    const scope = `${result.query.month}:${result.query.category}`
+    const cents = result.data.totals.balanceCents
+    previousBalance.current = { result, scope, cents }
+    const interrupted = interruptedCount.current
+    interruptedCount.current = false
+    const visual = balanceVisual.current
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    if (!visual || motion.matches || interrupted || prior?.scope !== scope || !cents || !prior.cents ||
+        Math.sign(prior.cents) !== Math.sign(cents) || prior.cents === cents) return
+
+    countedResult.current = result
+    const start = performance.now()
+    const delta = cents - prior.cents
+    let displayed = prior.cents
+    let frame = 0
+    let running = true
+    const finish = () => {
+      running = false
+      cancelAnimationFrame(frame)
+      motion.removeEventListener('change', finish)
+      visual.textContent = money(cents)
+      delete visual.dataset.counting
+    }
+    const draw = (time: number) => {
+      const t = Math.max(0, Math.min(1, (time - start) / 300))
+      if (t === 1) return finish()
+      const target = prior.cents + Math.round(delta * (1 - (1 - t) ** 3))
+      displayed = Math.abs(delta) <= 10 && Math.abs(target - displayed) > 1 ? displayed + Math.sign(delta) : target
+      visual.textContent = money(displayed)
+      frame = requestAnimationFrame(draw)
+    }
+    visual.dataset.counting = 'true'
+    visual.textContent = money(prior.cents)
+    motion.addEventListener('change', finish)
+    frame = requestAnimationFrame(draw)
+    return () => {
+      interruptedCount.current = running
+      finish()
+    }
+  }, [monthly.display, monthly.failed, view])
 
   useEffect(() => {
     const result = monthly.display
     if (!result?.data || monthly.failed || revealed.current === result) return
     revealed.current = result
     const node = report.current
-    if (node) return playOnce(node, 'confirmed-report', 'editorial-reveal')
+    if (node && countedResult.current !== result) return playOnce(node, 'confirmed-report', 'editorial-reveal')
   }, [monthly.display, monthly.failed, view])
 
   useEffect(() => {
@@ -100,18 +155,16 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
     attempt.listener.abort()
     if (!eligible) return
     const row = !monthly.failed && document.getElementById(`entry-${attempt.returnId}`)?.closest('button')
-    const focus = row || document.getElementById('ledger-title') || controller.focus.formTitle.current
+    const focus = row || document.getElementById('ledger-title') || document.getElementById('monthly-title')
     focus?.focus()
-  }, [showEditor, view, monthly.query, monthly.loading, monthly.failed, controller.focus.formTitle])
+  }, [showEditor, view, monthly.query, monthly.loading, monthly.failed])
 
-  useEffect(() => {
-    if (!registrationHighlight) return
-    const timer = window.setTimeout(() => setRegistrationHighlight(null), 1000)
-    return () => window.clearTimeout(timer)
-  }, [registrationHighlight])
+  function register(trigger: HTMLButtonElement) {
+    saveFocus.current?.listener.abort()
+    controller.openCreate(trigger)
+  }
 
   function select(next: FinanceView) {
-    setRegistrationHighlight(null)
     if (next !== 'transactions') setAnalyticsOrigin(null)
     setDestination(null)
     setView(next)
@@ -136,11 +189,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
     } })
   }
 
-  return <FinanceShell view={view} email={email} busy={Boolean(controller.busy)} select={select} signOut={() => controller.choose({ action: 'exit' })} editor={showEditor}
-    onRegister={trigger => {
-      controller.rememberCreateTrigger(trigger)
-      if (view === 'wallet') setRegistrationHighlight({})
-    }}>
+  return <FinanceShell view={view} email={email} busy={Boolean(controller.busy)} select={select} signOut={() => controller.choose({ action: 'exit' })} editor={showEditor} onRegister={register}>
     {view === 'cards' ? <CardsWorkspace openAnalytics={() => select('analytics')} /> : view === 'settings' ? <section className={`min-w-0 p-5 ${panel}`}>
       <p className={eyebrow}>Preferências</p>
       <h2 className={subtitle}>Minha conta</h2>
@@ -153,9 +202,9 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
         {controller.pendingAction ? <p className="text-sm text-(--muted)">Resolva a operação antes de voltar a Análises.</p> : null}
       </div> : null}
       <MonthlySummary monthly={monthly} open={id => controller.choose({ action: 'open', id })} locked={Boolean(controller.busy)} view={view}
-        openCards={() => select('cards')} openCategory={openCategory} register={controller.rememberCreateTrigger} report={report} />
+        openCards={() => select('cards')} openCategory={openCategory} register={register} report={report} balanceVisual={balanceVisual} />
     </>}
-    <TransactionEditor visible={showEditor} highlighted={Boolean(registrationHighlight)} controller={controller} />
+    <TransactionEditor controller={controller} />
     <div role="status" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 sm:start-auto sm:w-88">
       {toast && <div key={toast.id} className="overflow-hidden rounded-lg border border-(--action-hover) bg-(--success-paper) text-(--action-hover) shadow-lg">
         <div aria-hidden="true" className="h-1 bg-current/20">

@@ -167,14 +167,22 @@ export async function browseWalletPilot(page, screenshots, item, origin) {
           assert.equal(await table.isVisible(), false)
         } finally { await page.emulateMedia({ reducedMotion: null }) }
       }
-      const register = role('link', 'Registrar')
-      const transactionTitle = role('heading', 'Nova transação')
-      const editor = role('region', 'Nova transação')
+      const register = button('Registrar')
+      const editor = role('dialog', 'Nova transação')
       await register.press('Enter')
-      assert(await focus(transactionTitle))
-      assert.equal(await editor.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(227, 250, 242)',
-        `Carteira ${suffix}: registro sem destaque`)
+      await page.waitForFunction(() => document.activeElement.name === 'description')
+      const geometry = await editor.evaluate(async node => {
+        await Promise.all(node.getAnimations().map(animation => animation.finished))
+        const { x, y, width, height, bottom } = node.getBoundingClientRect()
+        return { x, y, width, height, bottom, viewport: innerHeight, wide: matchMedia('(min-width: 40rem)').matches }
+      })
+      assert(geometry.x >= 0 && geometry.y >= 0 && geometry.bottom <= geometry.viewport)
+      if (!geometry.wide) assert.equal(geometry.bottom, geometry.viewport)
+      else assert(Math.abs(geometry.y + geometry.height / 2 - geometry.viewport / 2) < 2)
       await snap(`registro-${suffix}`, false)
+      await page.keyboard.press('Escape')
+      await editor.waitFor({ state: 'hidden' })
+      assert(await focus(register))
       const rows = await page.locator('.ledger li').count()
       assert.equal(rows, extraRows + 3, 'O atalho deve ser testado com toda a lista longa')
       const { lines, contained } = await page.getByText(longDescription, { exact: true }).evaluate(node => {

@@ -57,7 +57,7 @@ function Navigation({ view, email, select, close }: { view: FinanceView; email?:
 }
 
 export function FinanceShell({ view, email, busy, select, signOut, editor, onRegister, children }: {
-  view: FinanceView; email?: string; busy: boolean; select: (view: FinanceView) => void; signOut: () => void; editor: boolean; onRegister: (trigger: HTMLAnchorElement) => void; children: ReactNode
+  view: FinanceView; email?: string; busy: boolean; select: (view: FinanceView) => void; signOut: () => void; editor: boolean; onRegister: (trigger: HTMLButtonElement) => void; children: ReactNode
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -98,11 +98,9 @@ export function FinanceShell({ view, email, busy, select, signOut, editor, onReg
             <h1 ref={title} id="monthly-title" tabIndex={-1} className={`mt-1 w-fit max-w-full [overflow-wrap:anywhere] ${titleStyle}`}>{destinations[view].title}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {editor && <a href="#expense-title" onClick={event => {
-              if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) onRegister(event.currentTarget)
-            }} className={`inline-flex items-center gap-1.5 no-underline! ${primary}`}>
+            {editor && <button type="button" aria-haspopup="dialog" onClick={event => onRegister(event.currentTarget)} className={`inline-flex items-center gap-1.5 ${primary}`}>
               <FinanceIcon name="plus" className="size-4" /> Registrar
-            </a>}
+            </button>}
             <button type="button" className={`${secondary} text-sm`} disabled={busy} onClick={signOut}>Sair</button>
             <button type="button" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="finance-menu" aria-label="Abrir navegação"
               onClick={() => { dialog.current?.showModal(); setMenuOpen(true) }} className={`${secondary} grid w-11 place-items-center px-0! lg:hidden`}>

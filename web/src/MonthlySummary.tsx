@@ -10,12 +10,13 @@ const monthButton = `${secondary} min-w-11 text-xl leading-none`
 const formLink = 'inline-flex min-h-11 items-center rounded-xs text-sm font-bold text-(--action-hover)'
 const summaryAction = `${textAction} text-sm text-(--action-hover)`
 
-export function MonthlySummary({ monthly, open, locked, view, openCards, openCategory, register, report }: {
+export function MonthlySummary({ monthly, open, locked, view, openCards, openCategory, register, report, balanceVisual }: {
   monthly: ReturnType<typeof useMonthly>; open: (id: string) => void; locked: boolean
   view: 'wallet' | 'analytics' | 'transactions'; openCards: () => void
   openCategory: (category: Category) => void
-  register: (trigger: HTMLAnchorElement) => void
+  register: (trigger: HTMLButtonElement) => void
   report: Ref<HTMLDivElement>
+  balanceVisual: Ref<HTMLSpanElement>
 }) {
   const { query, display } = monthly
   const data = display?.data
@@ -106,7 +107,7 @@ export function MonthlySummary({ monthly, open, locked, view, openCards, openCat
         <dl className={wallet
           ? 'totals grid min-w-0 grid-cols-2 content-start gap-x-3 gap-y-1 tabular-nums sm:gap-x-4'
           : 'totals grid gap-3 tabular-nums sm:grid-cols-2 lg:grid-cols-[minmax(0,1.35fr)_repeat(2,minmax(0,1fr))]'}>
-          <Metric name="Saldo do período" cents={data.totals.balanceCents} featured wallet={wallet} />
+          <Balance cents={data.totals.balanceCents} wallet={wallet} visual={balanceVisual} />
           <Metric name="Receitas" cents={data.totals.incomeCents} wallet={wallet} />
           <Metric name="Despesas" cents={data.totals.expenseCents} wallet={wallet} />
         </dl>
@@ -144,7 +145,7 @@ export function MonthlySummary({ monthly, open, locked, view, openCards, openCat
             <p className="text-sm font-bold">{display.query.category ? 'Nenhum lançamento para este filtro.' : 'Nenhum lançamento neste mês.'}</p>
             {!monthly.failed && !display.query.category && <>
               <p className="mt-1 text-sm text-(--body-ink)">Registre uma receita ou despesa para começar o extrato.</p>
-              <a className={formLink} href="#expense-title" onClick={event => register(event.currentTarget)}>Ir para o formulário</a>
+              <button type="button" aria-haspopup="dialog" className={formLink} onClick={event => register(event.currentTarget)}>Ir para o formulário</button>
             </>}
           </div>
         </div>}
@@ -173,28 +174,40 @@ function CategoryReading({ items, category, openCategory }: { items: Item[]; cat
   </section>
 }
 
-function Metric({ name, cents, featured = false, wallet }: { name: string; cents: number; featured?: boolean; wallet: boolean }) {
+function Balance({ cents, wallet, visual }: { cents: number; wallet: boolean; visual: Ref<HTMLSpanElement> }) {
+  const sign = cents > 0 ? 'positive' : cents < 0 ? 'negative' : 'zero'
+  return <div data-balance={sign} className={`balance-surface grid min-w-0 gap-2 overflow-hidden rounded-lg p-4 text-(--balance-ink) ${wallet ? 'col-span-2 lg:grid-cols-[1fr_auto]' : 'sm:col-span-full lg:col-span-1'}`}>
+    <dt className="text-sm font-medium text-(--balance-label)">Saldo do período</dt>
+    <dd className={`min-w-0 font-(family-name:--display) text-[clamp(1.8rem,1.375rem+2.4vw,3.25rem)] leading-[1.2] font-bold tracking-[-.048em] [overflow-wrap:anywhere] ${wallet ? 'lg:col-span-2 lg:row-start-2' : ''}`}>
+      <span className="sr-only" data-balance-final>{money(cents)}</span>
+      <span key={cents} ref={visual} aria-hidden="true">{money(cents)}</span>
+    </dd>
+    <dd data-balance-sign className={`flex items-center gap-1 text-xs font-semibold text-(--balance-label) ${wallet ? 'lg:col-start-2 lg:row-start-1 lg:justify-self-end' : ''}`}>
+      {cents !== 0 && <FinanceIcon name={cents > 0 ? 'arrowUp' : 'arrowDown'} className="size-3.5" />}
+      {sign === 'positive' ? 'Positivo' : sign === 'negative' ? 'Negativo' : 'Zerado'}
+    </dd>
+  </div>
+}
+
+function Metric({ name, cents, wallet }: { name: string; cents: number; wallet: boolean }) {
   const amount = money(cents)
   const decimal = amount.lastIndexOf(',')
   const currencyEnd = amount.indexOf('\u00a0')
-  if (wallet || featured) return <div className={featured
-    ? `balance-surface relative isolate min-w-0 overflow-hidden rounded-lg p-4 text-(--balance-ink) [overflow-wrap:anywhere] ${wallet ? 'col-span-2' : 'sm:col-span-full lg:col-span-1'}`
-    : 'min-w-0 px-1 py-2 [overflow-wrap:anywhere]'}>
-    <dt className={`flex items-center gap-1 text-sm font-medium ${featured ? 'text-(--balance-accent)' : 'text-(--muted)'}`}>
-      {!featured ? <FinanceIcon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" /> : null}{name}
+  if (wallet) return <div className="min-w-0 px-1 py-2 [overflow-wrap:anywhere]">
+    <dt className="flex items-center gap-1 text-sm font-medium text-(--muted)">
+      <FinanceIcon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" />{name}
     </dt>
-    {featured ? <FinanceIcon name="arrowUp" className="pointer-events-none absolute end-2 bottom-0 -z-10 size-24 rotate-12 opacity-10" /> : null}
-    <dd className={`mt-2 ${featured ? 'font-(family-name:--display) text-[clamp(1.8rem,1.375rem+2.4vw,3.25rem)] leading-[1.2] font-bold tracking-[-.048em]' : 'text-base font-bold lg:text-lg/7'}`}>
+    <dd className="mt-2 text-base font-bold lg:text-lg/7">
       <span className="whitespace-nowrap">{amount.slice(0, currencyEnd)}</span>{amount[currencyEnd]}<wbr />{amount.slice(currencyEnd + 1, decimal - 1)}<span className="whitespace-nowrap">{amount.slice(decimal - 1)}</span>
     </dd>
   </div>
-  return <div className={`${metric} ${featured ? 'border-transparent bg-(--rail) text-(--rail-ink) sm:col-span-full lg:col-span-1' : 'bg-(--paper)'}`}>
-    <dt className={`flex items-center gap-2.5 text-sm font-bold ${featured ? 'text-(--rail-muted)' : 'text-(--muted)'}`}>
-      <span className={`grid size-9 shrink-0 place-items-center rounded-full ${featured ? 'bg-(--rail-hover) text-(--rail-accent)' : 'bg-(--wash) text-(--action)'}`}>
-        <FinanceIcon name={featured ? 'wallet' : name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" />
+  return <div className={`${metric} bg-(--paper)`}>
+    <dt className="flex items-center gap-2.5 text-sm font-bold text-(--muted)">
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--wash) text-(--action)">
+        <FinanceIcon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" />
       </span>{name}
     </dt>
-    <dd className={`mt-3 font-bold leading-tight ${featured ? 'text-[clamp(1.875rem,1.5rem+1.3vw,2.75rem)] tracking-[-.035em]' : 'text-2xl'}`}>
+    <dd className="mt-3 text-2xl font-bold leading-tight">
       {amount.slice(0, decimal - 1)}<span className="whitespace-nowrap">{amount.slice(decimal - 1)}</span>
     </dd>
   </div>

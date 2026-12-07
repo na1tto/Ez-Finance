@@ -208,7 +208,9 @@ Usar filetes e preenchimento, sem sombras nos indicadores ou na tabela. O saldo 
 | `expert-tip-panel`, painéis claros e aviso de apoio | **Estados:** carregamento sem totais inventados; vazio menta com próximo passo; falha vermelha com recorte anterior explícito; aviso azul para gravação fora do recorte; confirmação lima com texto. |
 | Cartão de produto, módulos editoriais e exemplos SaaS | **Cartões e Configurações:** manter estados e atalhos atuais sem inventar cartão bancário, ranking, estrelas, fitas promocionais, depoimentos, assinatura ou carrinho. |
 
-Depois de salvar ou cancelar, devolver foco ao acionador; se a linha sumir, focar o título do extrato. Rascunhos não alteram o resumo. Repetir uma leitura nunca repete escrita. Se a proposta for aprovada, reutilizar `FinanceShell`, `finance-style.tsx`, `MonthlySummary` e o editor, sem importar o JavaScript de simulação.
+Na Carteira e em Lançamentos, **Registrar** e o atalho do mês vazio abrem o editor em diálogo; a linha abre a edição. O diálogo é centralizado no desktop e ancorado na base no celular. O foco entra em Descrição (ou no título se o formulário não estiver disponível), e Tab permanece no diálogo. Escape e Cancelar protegem o rascunho; clicar fora não fecha. Depois de salvar ou cancelar, devolver foco ao acionador; se a linha sumir, focar o título do extrato, sem interromper uma ação posterior. Rascunhos não alteram o resumo. Repetir uma leitura nunca repete escrita.
+
+Na Carteira e em Análises, o saldo confirmado usa o rótulo **Positivo**, **Negativo** ou **Zerado**. As setas representam o sinal, não uma tendência; o saldo negativo tem cores próprias, distintas de erro. Sem dados confirmados, não apresentar um zero fictício.
 
 ### Peças editoriais do protótipo
 
@@ -236,9 +238,10 @@ Depois de salvar ou cancelar, devolver foco ao acionador; se a linha sumir, foca
 | Ação | Movimento e limite |
 |---|---|
 | Interagir com botão, navegação ou linha | Cor de fundo e filete interno em 140 ms, sem mover o alvo. O contorno de foco é imediato. Quando uma ação destrutiva inverte texto e fundo, as cores mudam juntas, sem interpolação. |
-| Abrir o menu móvel ou diálogo | Entrada única de 180 ms com `cubic-bezier(.2,.65,.3,1)`: menu avança 10 px, diálogo central 4 px; ambos partem de 90% de opacidade. O fundo escurecido entra em 180 ms com `ease-out`. Foco e Escape são imediatos. |
+| Abrir o menu móvel ou diálogo | Entrada única de 180 ms com `cubic-bezier(.2,.65,.3,1)`: menu avança 10 px; o editor desloca 4 px no desktop ou 8 px no celular, sem fade no formulário. O fundo escurecido entra em 180 ms com `ease-out`. Foco e Escape são imediatos. |
 | Expandir a explicação do saldo | O chevron gira 180° em 180 ms e o texto entra de 90% de opacidade e −3 px, só na abertura acionada pela pessoa. Usar a mesma curva do menu, sem animar altura ou repetir a entrada na remontagem do painel aberto. |
-| Confirmar a leitura de mês ou categoria | O relatório inteiro vai de 92% a 100% de opacidade em 150 ms (`ease-out`), uma vez por leitura confirmada, inclusive na recuperação. Não anima no erro, em resposta superada ou no retorno à tela sem consulta. |
+| Confirmar a leitura de mês ou categoria | O relatório inteiro vai de 92% a 100% de opacidade em 150 ms (`ease-out`), uma vez por leitura confirmada, inclusive na recuperação, exceto quando o saldo está contando. Não anima no erro, em resposta superada ou no retorno à tela sem consulta. |
+| Atualizar o saldo no mesmo recorte | Contagem visual de 300 ms em centavos inteiros, com desaceleração cúbica, apenas entre valores confirmados diferentes, não nulos e de mesmo sinal. O valor final fica acessível imediatamente; recebimento de uma nova confirmação durante a contagem encerra o efeito. Não animar receitas, despesas, primeira leitura ou troca de recorte. |
 | Criar ou editar um lançamento | Se a linha estiver no recorte exibido, realçá-la em menta por 800 ms (`ease-out`), uma vez e sem deslocar a lista. Usa `#E3FAF2`, distinto da confirmação em lima suave. Fora do recorte, mostrar apenas a mensagem. |
 
 Com `prefers-reduced-motion: reduce`, todas essas transições são omitidas: valores, texto, chevron, foco e confirmação mudam de imediato. A aplicação não aguarda `animationend` para abrir, salvar, navegar ou restaurar foco.
