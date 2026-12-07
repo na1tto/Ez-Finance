@@ -62,6 +62,8 @@ Antes de habilitar um job separado, demonstrar em Ubuntu limpo: instalar as depe
 
 ## Contrato do futuro deploy
 
+Veja o [plano de deployment](plano-de-deployment.md) para a topologia proposta, os gates da primeira publicação e o roteiro de reversão.
+
 **O bundle não substitui um servidor de borda.** A web usa caminhos relativos `/v1`. Hoje o Vite usa `EZ_API_TARGET` no proxy de desenvolvimento; em produção, o host HTTPS da web deve servir `web/dist` e encaminhar `/v1/*` à API Go antes do fallback da SPA. Preservar caminho, query, método, status e os headers `Authorization` e `X-Operation-Id`; não cachear tráfego financeiro autenticado. Uma API em outra origem exigiria contrato explícito de URL e CORS — não é o comportamento atual. O navegador acessa o Supabase Auth diretamente; o Go verifica a sessão no mesmo projeto e usa PostgreSQL com RLS.
 
 **Bloqueio de login publicado:** `web/src/session.ts` recusa Auth fora de `127.0.0.1:55321` ou `localhost:55321`. Só definir `VITE_SUPABASE_URL` remota não basta. Antes do primeiro deploy, acordar e testar a validação de uma origem HTTPS autorizada, preservando a rejeição de chaves privilegiadas e a proteção do fluxo local. Configurar o projeto Auth e confirmar o login real em staging. Este trabalho não altera a guarda.

@@ -17,5 +17,6 @@ supabase/.temp/
 !/docs/fundacao-engenharia.md
 !/docs/desenvolvimento.md
 !/docs/ci-cd.md
+!/docs/plano-de-deployment.md
 !/docs/adocao-base-existente.md
 !/docs/prova-fundacao-engenharia.md
