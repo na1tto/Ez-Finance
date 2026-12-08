@@ -22,3 +22,11 @@ func TestMonthTotalsContractRange(t *testing.T) {
 		})
 	}
 }
+
+func TestValidMonth(t *testing.T) {
+	for month, want := range map[string]bool{"0001-01": true, "9999-12": true, "0000-01": false, "2026-1": false, "2026-00": false, "2026-13": false, "2026-01-01": false} {
+		if got := ValidMonth(month); got != want {
+			t.Errorf("ValidMonth(%q) = %t", month, got)
+		}
+	}
+}

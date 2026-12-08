@@ -8,7 +8,7 @@ function In-Directory([string]$Directory, [scriptblock]$Action) {
     try { & $Action } finally { Pop-Location }
 }
 function Test-Probe([string]$Mode) {
-    $args = @('-NoLogo', '-NoProfile', '-File', (Join-Path $script:RepoRoot 'api/testdata/rls.ps1'))
+    $args = @('-NoLogo', '-NoProfile', '-File', (Join-Path $script:RepoRoot 'api/testdata/integration.ps1'))
     if ($Mode) { $args += "-$Mode" }
     Invoke-Checked pwsh $args
 }

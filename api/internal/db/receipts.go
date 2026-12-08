@@ -1,6 +1,7 @@
 package db
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"sync"
@@ -26,6 +27,12 @@ type operationEntry struct {
 	receipt finance.OperationReceipt
 }
 
+func (s *Store) GetOperationReceipt(_ context.Context, subject string, op finance.Operation) (finance.OperationReceipt, error) {
+	// Proof is scoped to the verified subject, including after the underlying row is deleted.
+	return s.receipts.lookup(subject, op)
+}
+
+// The registry belongs to this store/process; another replica cannot confirm its receipts.
 type operationReceipts struct {
 	mu      sync.Mutex
 	entries map[operationKey]operationEntry

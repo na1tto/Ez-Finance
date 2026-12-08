@@ -1,3 +1,4 @@
+// Package auth verifies bearer sessions with Supabase Auth.
 package auth
 
 import (
@@ -66,8 +67,7 @@ func New(baseURL, publicKey string, timeout time.Duration) (*Verifier, error) {
 // Verify returns the UUID from a successful Auth response. Callers can map
 // ErrInvalidSession to 401 and ErrUnavailable to 503. No upstream errors or
 // response bodies are exposed to callers.
-func (v *Verifier) Verify(r *http.Request) (string, error) {
-	headers := r.Header.Values("Authorization")
+func (v *Verifier) Verify(ctx context.Context, headers []string) (string, error) {
 	if len(headers) != 1 {
 		return "", ErrInvalidSession
 	}
@@ -78,7 +78,7 @@ func (v *Verifier) Verify(r *http.Request) (string, error) {
 	if v == nil {
 		return "", ErrUnavailable
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), v.timeout)
+	ctx, cancel := context.WithTimeout(ctx, v.timeout)
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, v.endpoint, nil)
 	if err != nil {

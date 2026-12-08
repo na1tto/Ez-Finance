@@ -24,6 +24,9 @@ func TestVerify(t *testing.T) {
 	}{
 		{"valid", []string{"bEaReR  abc.def.ghi"}, 200, `{"id":"` + fixtureID + `","email":"ignored"}`, fixtureID, nil},
 		{"missing", nil, 0, "", "", ErrInvalidSession},
+		{"outer whitespace", []string{"	" + fixtureBearer + " "}, 200, `{"id":"` + fixtureID + `"}`, fixtureID, nil},
+		{"tab separator", []string{"Bearer	abc.def.ghi"}, 0, "", "", ErrInvalidSession},
+		{"comma joined", []string{fixtureBearer + ", " + fixtureBearer}, 0, "", "", ErrInvalidSession},
 		{"wrong scheme", []string{"Basic abc.def.ghi"}, 0, "", "", ErrInvalidSession},
 		{"missing token", []string{"Bearer "}, 0, "", "", ErrInvalidSession},
 		{"malformed JWT", []string{"Bearer abc"}, 0, "", "", ErrInvalidSession},
@@ -60,11 +63,7 @@ func TestVerify(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			r := httptest.NewRequest("GET", "/v1/monthly?user_id=untrusted", nil)
-			for _, h := range tc.headers {
-				r.Header.Add("Authorization", h)
-			}
-			id, err := v.Verify(r)
+			id, err := v.Verify(t.Context(), tc.headers)
 			if id != tc.wantID || !errors.Is(err, tc.wantErr) {
 				t.Fatalf("got id=%q err=%v; want id=%q err=%v", id, err, tc.wantID, tc.wantErr)
 			}
@@ -87,9 +86,7 @@ func TestVerifyTimeoutAndRequestContext(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r := httptest.NewRequest("GET", "/", nil)
-		r.Header.Set("Authorization", fixtureBearer)
-		if id, err := v.Verify(r); id != "" || !errors.Is(err, ErrUnavailable) {
+		if id, err := v.Verify(t.Context(), []string{fixtureBearer}); id != "" || !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("id=%q err=%v", id, err)
 		}
 	})
@@ -103,10 +100,9 @@ func TestVerifyTimeoutAndRequestContext(t *testing.T) {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		r := httptest.NewRequest("GET", "/", nil).WithContext(ctx)
-		r.Header.Set("Authorization", fixtureBearer)
+
 		done := make(chan error, 1)
-		go func() { _, err := v.Verify(r); done <- err }()
+		go func() { _, err := v.Verify(ctx, []string{fixtureBearer}); done <- err }()
 		select {
 		case <-started:
 		case <-time.After(time.Second):
@@ -134,9 +130,7 @@ func TestVerifyDoesNotFollowRedirect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := httptest.NewRequest("GET", "/", nil)
-	r.Header.Set("Authorization", fixtureBearer)
-	if _, err := v.Verify(r); !errors.Is(err, ErrUnavailable) || len(reached) != 0 {
+	if _, err := v.Verify(t.Context(), []string{fixtureBearer}); !errors.Is(err, ErrUnavailable) || len(reached) != 0 {
 		t.Fatalf("redirect: err=%v target reached=%t", err, len(reached) != 0)
 	}
 }

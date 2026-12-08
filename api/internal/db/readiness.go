@@ -10,22 +10,13 @@ import (
 	"github.com/lib/pq"
 )
 
-func New(dsn string, open, idle int, idleTime time.Duration) (*sql.DB, error) {
-	pool, err := sql.Open("postgres", dsn)
-	if err != nil {
-		return nil, err
-	}
-	pool.SetMaxOpenConns(open)
-	pool.SetMaxIdleConns(idle)
-	pool.SetConnMaxIdleTime(idleTime)
-	return pool, nil
-}
+const readinessTimeout = 2 * time.Second
 
 // CheckReadiness verifies the same role and claims setup required for writes.
 // The synthetic subject needs no Auth account; the probe does not access user data.
 func (s *Store) CheckReadiness(ctx context.Context) error {
 	const probeSubject = "00000000-0000-4000-8000-000000000000"
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, readinessTimeout)
 	defer cancel()
 	return s.withTransactionIdentity(ctx, probeSubject, func(*sql.Tx) error { return nil })
 }

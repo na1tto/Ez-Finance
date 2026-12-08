@@ -48,12 +48,12 @@ type monthProbeTotals struct {
 
 func TestLocalSupabaseMonthly(t *testing.T) {
 	uuid := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-	a := expenseProbeAccount{id: os.Getenv("EZ_EXPENSE_USER_A"), token: os.Getenv("EZ_EXPENSE_TOKEN_A")}
-	b := expenseProbeAccount{id: os.Getenv("EZ_EXPENSE_USER_B"), token: os.Getenv("EZ_EXPENSE_TOKEN_B")}
+	accounts := probeAccountsFromEnvironment()
+	a, b := accounts[0], accounts[1]
 	ids := strings.Fields(os.Getenv("EZ_EXPENSE_IDS"))
 	password, publicKey := os.Getenv("EZ_EXPENSE_DB_PASSWORD"), os.Getenv("EZ_EXPENSE_PUBLIC_KEY")
 	if len(ids) != 8 || password == "" || publicKey == "" {
-		t.Fatal("prepare local fixtures with testdata/rls.ps1 -Monthly")
+		t.Fatal("prepare local fixtures with testdata/integration.ps1 -Monthly")
 	}
 	if !uuid.MatchString(a.id) || !uuid.MatchString(b.id) || a.id == b.id {
 		t.Fatal("expected two distinct local fixture identities")
@@ -77,7 +77,7 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = pool.Close() })
 	assertExpenseProbeRole(t, ctx, pool)
-	t.Cleanup(func() { removeExpenseProbeRows(t, pool, [2]expenseProbeAccount{a, b}, ids) })
+	t.Cleanup(func() { removeProbeRows(t, pool, accounts, ids) })
 	verifier, err := auth.New(env.GetString("EZ_TEST_AUTH_URL", "http://127.0.0.1:55321"), publicKey, 3*time.Second)
 	if err != nil {
 		t.Fatal("could not configure local Supabase verifier")
@@ -92,7 +92,7 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 	}).Routes()
 
 	const month = "2001-02"
-	assertMonth := func(account expenseProbeAccount, query string, want monthProbe) {
+	assertMonth := func(account probeAccount, query string, want monthProbe) {
 		t.Helper()
 		got := getMonthProbe(t, ctx, routes, account, query)
 		if !reflect.DeepEqual(got, want) {
@@ -106,7 +106,7 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 		ID: ids[0], Kind: "expense", Description: "monthly probe: first expense",
 		OccurredOn: "2001-02-01", CategoryID: "expense-food", AmountCents: 3590,
 	}
-	insert := func(account expenseProbeAccount, items ...monthProbeItem) {
+	insert := func(account probeAccount, items ...monthProbeItem) {
 		t.Helper()
 		err := db.WithIdentity(ctx, pool, account.id, func(tx *sql.Tx) error {
 			for _, item := range items {
@@ -237,7 +237,7 @@ func getMonthProbe(
 	t *testing.T,
 	ctx context.Context,
 	routes http.Handler,
-	account expenseProbeAccount,
+	account probeAccount,
 	query string,
 ) monthProbe {
 	t.Helper()

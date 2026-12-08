@@ -8,7 +8,7 @@ import (
 )
 
 func (app *Handler) requireSession(w http.ResponseWriter, r *http.Request) (string, bool) {
-	subject, err := app.deps.VerifySession(r)
+	subject, err := app.deps.VerifySession(r.Context(), r.Header.Values("Authorization"))
 	if errors.Is(err, auth.ErrInvalidSession) {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		writeError(w, http.StatusUnauthorized, "invalid_session")

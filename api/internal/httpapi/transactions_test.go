@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -16,7 +17,7 @@ func TestTransactionRoutesRequireSessionBeforeInput(t *testing.T) {
 	t.Parallel()
 	app := New(Dependencies{
 		Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
-		VerifySession: func(*http.Request) (string, error) { return "", auth.ErrInvalidSession },
+		VerifySession: func(context.Context, []string) (string, error) { return "", auth.ErrInvalidSession },
 	})
 	routes := []struct{ method, path string }{
 		{method: http.MethodPost, path: "/v1/incomes"},

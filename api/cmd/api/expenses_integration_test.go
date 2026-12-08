@@ -32,8 +32,6 @@ const (
 	expenseProbePath  = "/v1/expenses"
 )
 
-type expenseProbeAccount struct{ id, token string }
-
 type expenseProbePayload struct {
 	ID          string `json:"id"`
 	Description string `json:"description"`
@@ -51,14 +49,11 @@ type expenseProbeResponse struct {
 
 func TestLocalSupabaseExpenses(t *testing.T) {
 	uuid := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-	accounts := [2]expenseProbeAccount{
-		{id: os.Getenv("EZ_EXPENSE_USER_A"), token: os.Getenv("EZ_EXPENSE_TOKEN_A")},
-		{id: os.Getenv("EZ_EXPENSE_USER_B"), token: os.Getenv("EZ_EXPENSE_TOKEN_B")},
-	}
+	accounts := probeAccountsFromEnvironment()
 	ids := strings.Fields(os.Getenv("EZ_EXPENSE_IDS"))
 	password, publicKey := os.Getenv("EZ_EXPENSE_DB_PASSWORD"), os.Getenv("EZ_EXPENSE_PUBLIC_KEY")
 	if len(ids) != 4 || password == "" || publicKey == "" || accounts[0].id == accounts[1].id {
-		t.Fatal("prepare local fixtures with testdata/rls.ps1 -Expenses")
+		t.Fatal("prepare local fixtures with testdata/integration.ps1 -Expenses")
 	}
 	for _, account := range accounts {
 		if !uuid.MatchString(account.id) || account.token == "" {
@@ -92,7 +87,7 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = pool.Close() })
 	assertExpenseProbeRole(t, ctx, pool)
-	t.Cleanup(func() { removeExpenseProbeRows(t, pool, accounts, ids) })
+	t.Cleanup(func() { removeProbeRows(t, pool, accounts, ids) })
 
 	verifier, err := auth.New(env.GetString("EZ_TEST_AUTH_URL", "http://127.0.0.1:55321"), publicKey, 3*time.Second)
 	if err != nil {
@@ -204,7 +199,7 @@ func postExpenseProbe(
 	ctx context.Context,
 	client *http.Client,
 	base string,
-	account expenseProbeAccount,
+	account probeAccount,
 	payload expenseProbePayload,
 ) expenseProbeResponse {
 	body, err := json.Marshal(payload)
@@ -292,7 +287,7 @@ func assertExpenseProbeRow(
 	t *testing.T,
 	ctx context.Context,
 	pool *sql.DB,
-	who expenseProbeAccount,
+	who probeAccount,
 	p expenseProbePayload,
 	want int,
 ) {
@@ -329,7 +324,7 @@ func runConcurrentExpenseProbes(
 	pool *sql.DB,
 	client *http.Client,
 	base string,
-	owner expenseProbeAccount,
+	owner probeAccount,
 	p expenseProbePayload,
 ) {
 	t.Helper()
@@ -431,39 +426,4 @@ func runConcurrentExpenseProbes(
 		t.Fatalf("simultaneous requests returned %v; want [200 201]", statuses)
 	}
 	t.Log("observed both inserts waiting on the same PostgreSQL transaction; responses were 200 and 201")
-}
-
-func removeExpenseProbeRows(t *testing.T, pool *sql.DB, accounts [2]expenseProbeAccount, ids []string) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	for _, who := range accounts {
-		err := db.WithIdentity(
-			ctx,
-			pool,
-			who.id,
-			func(tx *sql.Tx) error {
-				for _, id := range ids {
-					_, err := tx.ExecContext(
-						ctx,
-						`DELETE FROM public.transactions WHERE id = $1::uuid AND user_id = $2::uuid`,
-						id,
-						who.id,
-					)
-					if err != nil {
-						return err
-					}
-				}
-				return nil
-			},
-		)
-		if err != nil {
-			t.Error("could not remove the fixture account's expense rows")
-			continue
-		}
-		for _, id := range ids {
-			assertExpenseProbeRow(t, ctx, pool, who, expenseProbePayload{ID: id, OccurredOn: "2000-01-01"}, 0)
-		}
-	}
-	t.Logf("checked fixture row cleanup under both owners for %d UUIDs", len(ids))
 }

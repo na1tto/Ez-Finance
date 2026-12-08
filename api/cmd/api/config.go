@@ -11,6 +11,8 @@ import (
 	"ez-finance/api/internal/env"
 )
 
+const sessionVerificationTimeout = 2 * time.Second
+
 type dbConfig struct {
 	dsn      string
 	maxOpen  int
@@ -24,7 +26,7 @@ func loadSessionVerifier() (*auth.Verifier, error) {
 	if !hasURL && !hasKey {
 		return nil, nil
 	}
-	verifier, err := auth.New(baseURL, publicKey, 2*time.Second)
+	verifier, err := auth.New(baseURL, publicKey, sessionVerificationTimeout)
 	switch {
 	case errors.Is(err, auth.ErrConfigURL):
 		return nil, fmt.Errorf("SUPABASE_URL: %w", err)
