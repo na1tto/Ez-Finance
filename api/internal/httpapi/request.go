@@ -4,7 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"time"
 	"unicode/utf8"
+)
+
+const (
+	maxTransactionBody        = 1 << 20
+	financialOperationTimeout = 5 * time.Second
 )
 
 func decodeRequiredFields(body io.Reader, fields map[string]any) bool {

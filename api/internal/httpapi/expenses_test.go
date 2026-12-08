@@ -21,7 +21,7 @@ import (
 const expenseJSON = `{"id":"41992281-26da-4400-89cc-52117832c18e","description":"Almoço","amountCents":1,` +
 	`"occurredOn":"2000-01-01","categoryId":"expense-food"}`
 
-func TestPostExpensesContract(t *testing.T) {
+func TestCreateExpenseContract(t *testing.T) {
 	t.Parallel()
 	const subject = "94151700-0000-4000-8000-000000000001"
 	for _, tc := range []struct {
@@ -37,26 +37,26 @@ func TestPostExpensesContract(t *testing.T) {
 		{name: "invalid input before store", body: `{}`, status: 400, wantCode: "invalid_input"},
 		{name: "created", body: expenseJSON, created: true, status: 201},
 		{name: "replayed", body: expenseJSON, status: 200},
-		{name: "conflict", body: expenseJSON, storeErr: finance.ErrExpenseConflict, status: 409, wantCode: "conflict"},
+		{name: "conflict", body: expenseJSON, storeErr: finance.ErrCreateConflict, status: 409, wantCode: "conflict"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var verified, stored bool
 			app := New(Dependencies{
 				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-				VerifySession: func(*http.Request) (string, error) {
+				VerifySession: func(context.Context, []string) (string, error) {
 					verified = true
 					return subject, tc.sessionErr
 				},
-				CreateExpense: func(ctx context.Context, owner string, in finance.ExpenseInput) (finance.Expense, bool, error) {
+				CreateExpense: func(ctx context.Context, owner string, in finance.Transaction) (finance.Transaction, bool, error) {
 					stored = true
-					if !verified || owner != subject || in.Description != "Almoço" || in.AmountCents != 1 {
+					if !verified || owner != subject || in.Kind != finance.ExpenseKind || in.Description != "Almoço" || in.AmountCents != 1 {
 						t.Error("store did not receive the verified owner and normalized intent")
 					}
 					if _, ok := ctx.Deadline(); !ok {
 						t.Error("store context lacks a deadline")
 					}
-					return finance.Expense{ExpenseInput: in, Kind: "expense"}, tc.created, tc.storeErr
+					return in, tc.created, tc.storeErr
 				},
 			})
 			req := httptest.NewRequest(http.MethodPost, "/v1/expenses", strings.NewReader(tc.body))
@@ -101,6 +101,7 @@ func TestExpenseInput(t *testing.T) {
 		{name: "year one", from: `2000-01-01`, to: `0001-01-01`, valid: true},
 		{name: "income category", from: `expense-food`, to: `income-salary`},
 		{name: "unknown category", from: `expense-food`, to: `expense-unknown`},
+		{name: "explicit kind is forbidden", from: `}`, to: `,"kind":"expense"}`},
 		{name: "case-mismatched field", from: `amountCents`, to: `AmountCents`},
 		{name: "multiple JSON values", from: `}`, to: `}{}`},
 		{name: "duplicate field", from: `"amountCents":1`, to: `"amountCents":0,"amountCents":1`},
@@ -125,7 +126,7 @@ func TestExpenseInput(t *testing.T) {
 	}
 }
 
-func TestPostExpensesErrors(t *testing.T) {
+func TestCreateExpenseErrors(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name     string

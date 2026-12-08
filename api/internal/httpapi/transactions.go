@@ -28,33 +28,6 @@ type operationReceiptResponse struct {
 	Method      string `json:"method"`
 }
 
-func (app *Handler) createIncomeHandler(w http.ResponseWriter, r *http.Request) {
-	subject, ok := app.requireSession(w, r)
-	if !ok {
-		return
-	}
-	var rawID string
-	fields, ok := decodeTransactionFields(http.MaxBytesReader(w, r.Body, maxExpenseBody), &rawID)
-	id, idOK := finance.NormalizeID(rawID)
-	if !ok || !idOK || fields.Kind != finance.IncomeKind {
-		writeError(w, http.StatusBadRequest, "invalid_input")
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-	defer cancel()
-	input := finance.Transaction{ID: id, TransactionFields: fields}
-	row, created, err := app.deps.CreateIncome(ctx, subject, input)
-	if err != nil {
-		writeTransactionError(w, err)
-		return
-	}
-	status := http.StatusOK
-	if created {
-		status = http.StatusCreated
-	}
-	writeJSON(w, status, transactionDTO(row))
-}
-
 func (app *Handler) getTransactionHandler(w http.ResponseWriter, r *http.Request) {
 	subject, ok := app.requireSession(w, r)
 	if !ok {
@@ -65,7 +38,7 @@ func (app *Handler) getTransactionHandler(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), financialOperationTimeout)
 	defer cancel()
 	if op.OperationID != "" {
 		receipt, err := app.deps.GetOperationReceipt(ctx, subject, op)
@@ -90,12 +63,12 @@ func (app *Handler) replaceTransactionHandler(w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	fields, ok := decodeTransactionFields(http.MaxBytesReader(w, r.Body, maxExpenseBody), nil)
+	fields, ok := decodeTransactionFields(http.MaxBytesReader(w, r.Body, maxTransactionBody), nil)
 	if !ok {
 		writeError(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), financialOperationTimeout)
 	defer cancel()
 	receipt, err := app.deps.ReplaceTransaction(ctx, subject, finance.Replacement{Operation: op, Fields: fields})
 	writeOperationReceipt(w, receipt, err)
@@ -111,7 +84,7 @@ func (app *Handler) deleteTransactionHandler(w http.ResponseWriter, r *http.Requ
 		writeError(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), financialOperationTimeout)
 	defer cancel()
 	receipt, err := app.deps.DeleteTransaction(ctx, subject, op)
 	writeOperationReceipt(w, receipt, err)
@@ -149,13 +122,6 @@ func parseOperation(r *http.Request, required bool) (finance.Operation, bool) {
 	}
 	opID, ok := finance.NormalizeID(values[0])
 	return finance.Operation{ID: id, OperationID: opID}, ok
-}
-
-func transactionDTO(row finance.Transaction) transactionResponse {
-	return transactionResponse{
-		ID: row.ID, Description: row.Description, AmountCents: row.AmountCents,
-		OccurredOn: row.OccurredOn, CategoryID: row.CategoryID, Kind: row.Kind,
-	}
 }
 
 func writeOperationReceipt(w http.ResponseWriter, receipt finance.OperationReceipt, err error) {

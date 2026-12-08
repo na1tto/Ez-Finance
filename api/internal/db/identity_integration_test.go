@@ -23,7 +23,7 @@ func TestIdentityIsolation(t *testing.T) {
 	const b = "94151700-0000-4000-8000-000000000002"
 	password := os.Getenv("EZ_RLS_PASSWORD")
 	if password == "" {
-		t.Fatal("prepare local fixtures with testdata/rls.ps1")
+		t.Fatal("prepare local fixtures with testdata/integration.ps1")
 	}
 	dsn := url.URL{
 		Scheme:   "postgres",

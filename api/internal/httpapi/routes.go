@@ -16,8 +16,8 @@ type Dependencies struct {
 	Logger *slog.Logger
 	// ProbeDatabase returns an empty string on success, or a log-safe failure label.
 	ProbeDatabase       func(context.Context) string
-	VerifySession       func(*http.Request) (string, error)
-	CreateExpense       func(context.Context, string, finance.ExpenseInput) (finance.Expense, bool, error)
+	VerifySession       func(context.Context, []string) (string, error)
+	CreateExpense       func(context.Context, string, finance.Transaction) (finance.Transaction, bool, error)
 	GetMonth            func(context.Context, string, finance.MonthFilter) (finance.Month, error)
 	CreateIncome        func(context.Context, string, finance.Transaction) (finance.Transaction, bool, error)
 	GetTransaction      func(context.Context, string, string) (finance.Transaction, error)
@@ -49,7 +49,7 @@ func (app *Handler) Routes() http.Handler {
 		r.Get("/transactions/{id}", app.getTransactionHandler)
 		r.Put("/transactions/{id}", app.replaceTransactionHandler)
 		r.Delete("/transactions/{id}", app.deleteTransactionHandler)
-		r.Get("/monthly", app.getMonthlyHandler)
+		r.Get("/monthly", app.getMonthHandler)
 	})
 
 	return r

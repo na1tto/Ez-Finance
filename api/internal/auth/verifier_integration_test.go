@@ -10,7 +10,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -86,9 +85,7 @@ func TestLocalSupabaseSession(t *testing.T) {
 	if code := call("POST", "/auth/v1/token?grant_type=password", pub, map[string]string{"email": email, "password": password}, &session); code != 200 || session.Token == "" {
 		t.Fatalf("could not obtain real local session (HTTP %d)", code)
 	}
-	request := httptest.NewRequest("GET", "/v1/monthly", nil)
-	request.Header.Set("Authorization", "Bearer "+session.Token)
-	if id, err := v.Verify(request); err != nil || id != user.ID {
+	if id, err := v.Verify(t.Context(), []string{"Bearer " + session.Token}); err != nil || id != user.ID {
 		t.Fatalf("real session: ID matched=%t, err=%v", id == user.ID, err)
 	}
 	t.Logf("real session matched fictitious account %s", user.ID)
@@ -102,8 +99,7 @@ func TestLocalSupabaseSession(t *testing.T) {
 		first = "B"
 	}
 	parts[2] = first + parts[2][1:]
-	request.Header.Set("Authorization", "Bearer "+strings.Join(parts, "."))
-	if id, err := v.Verify(request); id != "" || !errors.Is(err, ErrInvalidSession) {
+	if id, err := v.Verify(t.Context(), []string{"Bearer " + strings.Join(parts, ".")}); id != "" || !errors.Is(err, ErrInvalidSession) {
 		t.Fatalf("Supabase did not reject the altered token: err=%v", err)
 	}
 	t.Log("local Auth rejected the invalid signature")

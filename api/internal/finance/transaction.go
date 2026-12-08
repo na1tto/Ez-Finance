@@ -49,7 +49,7 @@ type OperationReceipt struct {
 
 // NormalizeID accepts only a hyphenated UUID and returns its canonical spelling.
 func NormalizeID(id string) (string, bool) {
-	if !expenseUUID.MatchString(id) {
+	if !uuidPattern.MatchString(id) {
 		return "", false
 	}
 	return strings.ToLower(id), true
@@ -66,11 +66,11 @@ func NormalizeTransactionFields(input TransactionFields, now time.Time) (Transac
 	if !categoryOK || input.AmountCents < 1 || input.AmountCents > 99_999_999 {
 		return TransactionFields{}, false
 	}
-	input.Description = strings.Trim(input.Description, expenseTrim)
+	input.Description = strings.Trim(input.Description, descriptionTrimSet)
 	if input.Description == "" || strings.ContainsRune(input.Description, 0) {
 		return TransactionFields{}, false
 	}
-	if !validExpenseDate(input.OccurredOn, now) {
+	if !validTransactionDate(input.OccurredOn, now) {
 		return TransactionFields{}, false
 	}
 	return input, true

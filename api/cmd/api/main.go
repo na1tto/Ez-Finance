@@ -14,18 +14,14 @@ import (
 
 	"ez-finance/api/internal/db"
 	"ez-finance/api/internal/env"
-	"ez-finance/api/internal/httpapi"
 )
 
-// readinessProbe keeps driver details behind the bootstrap boundary.
-func readinessProbe(check func(context.Context) error) func(context.Context) string {
-	return func(ctx context.Context) string {
-		if err := check(ctx); err != nil {
-			return db.FailureReason(err)
-		}
-		return ""
-	}
-}
+const (
+	readHeaderTimeout = 5 * time.Second
+	writeTimeout      = 10 * time.Second
+	idleTimeout       = 60 * time.Second
+	shutdownTimeout   = 5 * time.Second
+)
 
 func run(logger *slog.Logger) error {
 	sessions, err := loadSessionVerifier()
@@ -61,10 +57,10 @@ func run(logger *slog.Logger) error {
 	}
 	server := http.Server{
 		Addr:              env.GetString("API_ADDR", "127.0.0.1:8080"),
-		Handler:           apiRoutes(logger, sessions.Verify, store),
-		ReadHeaderTimeout: 5 * time.Second,
-		WriteTimeout:      10 * time.Second,
-		IdleTimeout:       60 * time.Second,
+		Handler:           apiRoutes(logger, sessions, store),
+		ReadHeaderTimeout: readHeaderTimeout,
+		WriteTimeout:      writeTimeout,
+		IdleTimeout:       idleTimeout,
 	}
 	done := make(chan error, 1)
 	go func() { done <- server.ListenAndServe() }()
@@ -76,7 +72,7 @@ func run(logger *slog.Logger) error {
 		}
 		return err
 	case <-ctx.Done():
-		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
 		if err := server.Shutdown(shutdown); err != nil {
 			_ = server.Close()
@@ -84,21 +80,6 @@ func run(logger *slog.Logger) error {
 		}
 		return nil
 	}
-}
-
-func apiRoutes(logger *slog.Logger, verify func(*http.Request) (string, error), store *db.Store) http.Handler {
-	return httpapi.New(httpapi.Dependencies{
-		Logger:              logger,
-		ProbeDatabase:       readinessProbe(store.CheckReadiness),
-		VerifySession:       verify,
-		CreateExpense:       store.CreateExpense,
-		GetMonth:            store.GetMonth,
-		CreateIncome:        store.CreateIncome,
-		GetTransaction:      store.GetTransaction,
-		GetOperationReceipt: store.GetOperationReceipt,
-		ReplaceTransaction:  store.ReplaceTransaction,
-		DeleteTransaction:   store.DeleteTransaction,
-	}).Routes()
 }
 
 func main() {

@@ -5,16 +5,6 @@ import (
 	"net/http"
 )
 
-// transactionResponse is shared by the POST result and individual monthly items.
-type transactionResponse struct {
-	ID          string `json:"id"`
-	Description string `json:"description"`
-	AmountCents int64  `json:"amountCents"`
-	OccurredOn  string `json:"occurredOn"`
-	CategoryID  string `json:"categoryId"`
-	Kind        string `json:"kind"`
-}
-
 func writeError(w http.ResponseWriter, status int, code string) {
 	writeJSON(w, status, map[string]string{"code": code})
 }

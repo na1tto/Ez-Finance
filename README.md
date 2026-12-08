@@ -72,7 +72,7 @@ Abra `http://127.0.0.1:5173`, entre com a conta fictícia e crie um lançamento 
 | `web/` | React 19, TypeScript, Vite e Tailwind CSS 3.4. |
 | `contracts/` | Especificação OpenAPI. |
 
-Veja o [mapa de rotas](api/internal/httpapi/routes.go) e a [composição da API](api/cmd/api/main.go) para acompanhar o fluxo de uma requisição.
+Consulte o [índice de rotas, handlers, stores e testes da API](docs/arquitetura-api.md#composição-e-rotas) para acompanhar o fluxo de uma requisição.
 
 ## 03 · Configuração
 

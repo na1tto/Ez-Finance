@@ -13,7 +13,7 @@ import (
 	"ez-finance/api/internal/finance"
 )
 
-func TestGetMonthlyContract(t *testing.T) {
+func TestGetMonthContract(t *testing.T) {
 	t.Parallel()
 	const subject = "94151700-0000-4000-8000-000000000001"
 	const invalid = `{"code":"invalid_input"}`
@@ -57,10 +57,10 @@ func TestGetMonthlyContract(t *testing.T) {
 			var verified, queried bool
 			app := New(Dependencies{
 				Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-				VerifySession: func(r *http.Request) (string, error) {
+				VerifySession: func(_ context.Context, values []string) (string, error) {
 					verified = true
-					if got := r.Header.Get("Authorization"); got != "Bearer fixture" {
-						t.Errorf("verifier received Authorization %q", got)
+					if len(values) != 1 || values[0] != "Bearer fixture" {
+						t.Errorf("verifier received Authorization %q", values)
 					}
 					return subject, tc.sessionErr
 				},

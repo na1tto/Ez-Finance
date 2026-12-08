@@ -1,14 +1,14 @@
 #requires -Version 7.2
 <#
 From the repo root, with the local Supabase stack running:
-  pwsh -NoProfile -File api/testdata/rls.ps1
+  pwsh -NoProfile -File api/testdata/integration.ps1
 If interrupted, stop the original test/runner first, then use its printed run ID:
-  pwsh -NoProfile -File api/testdata/rls.ps1 -CleanupRun <run-id>
+  pwsh -NoProfile -File api/testdata/integration.ps1 -CleanupRun <run-id>
 For the HTTP expense proof, using the clone-local Supabase project:
-  pwsh -NoProfile -File api/testdata/rls.ps1 -Expenses
-  pwsh -NoProfile -File api/testdata/rls.ps1 -Expenses -CleanupRun <run-id>
+  pwsh -NoProfile -File api/testdata/integration.ps1 -Expenses
+  pwsh -NoProfile -File api/testdata/integration.ps1 -Expenses -CleanupRun <run-id>
 For the monthly or CRUD HTTP proof, use -Monthly or -Transactions instead of -Expenses (also for cleanup).
-Expense mode uses a separate disposable login and two real Auth accounts.
+HTTP modes use a separate disposable login and two real Auth accounts.
 Cleanup requires matching run markers on the role and any test users it finds.
 If it refuses, inspect manually; do not reset the DB or delete by UUID/name alone.
 Requires Docker Desktop (local Windows pipe), PostgreSQL and Go. Setup/cleanup
@@ -40,7 +40,7 @@ $a = '94151700-0000-4000-8000-000000000001'
 $b = '94151700-0000-4000-8000-000000000002'
 $rows = "('$a'::uuid,'rls-a-$run@example.invalid'),('$b'::uuid,'rls-b-$run@example.invalid')"
 $begin = "BEGIN; SET LOCAL lock_timeout = '5s'; SET LOCAL statement_timeout = '30s';"
-if ($httpProbe) { . (Join-Path $PSScriptRoot 'expenses.ps1') }
+if ($httpProbe) { . (Join-Path $PSScriptRoot 'http-fixtures.ps1') }
 function Remove-Fixture {
     Invoke-FixtureSql @"
 $begin

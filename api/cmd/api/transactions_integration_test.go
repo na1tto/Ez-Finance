@@ -28,12 +28,12 @@ import (
 const transactionProbePath = "/v1/transactions/"
 
 func TestLocalSupabaseTransactions(t *testing.T) {
-	a := expenseProbeAccount{id: os.Getenv("EZ_EXPENSE_USER_A"), token: os.Getenv("EZ_EXPENSE_TOKEN_A")}
-	b := expenseProbeAccount{id: os.Getenv("EZ_EXPENSE_USER_B"), token: os.Getenv("EZ_EXPENSE_TOKEN_B")}
+	accounts := probeAccountsFromEnvironment()
+	a, b := accounts[0], accounts[1]
 	ids := strings.Fields(os.Getenv("EZ_EXPENSE_IDS"))
 	password, publicKey := os.Getenv("EZ_EXPENSE_DB_PASSWORD"), os.Getenv("EZ_EXPENSE_PUBLIC_KEY")
 	if len(ids) != 4 || password == "" || publicKey == "" || a.id == b.id {
-		t.Fatal("prepare local fixtures with testdata/rls.ps1 -Transactions")
+		t.Fatal("prepare local fixtures with testdata/integration.ps1 -Transactions")
 	}
 	seen := map[string]bool{}
 	for _, id := range append([]string{a.id, b.id}, ids...) {
@@ -59,13 +59,13 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = pool.Close() })
 	assertExpenseProbeRole(t, ctx, pool)
-	t.Cleanup(func() { removeExpenseProbeRows(t, pool, [2]expenseProbeAccount{a, b}, ids) })
+	t.Cleanup(func() { removeProbeRows(t, pool, accounts, ids) })
 	verifier, err := auth.New(env.GetString("EZ_TEST_AUTH_URL", "http://127.0.0.1:55321"), publicKey, 3*time.Second)
 	if err != nil {
 		t.Fatal("could not configure local Supabase verifier")
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	mounted := apiRoutes(logger, verifier.Verify, db.NewStore(pool))
+	mounted := apiRoutes(logger, verifier, db.NewStore(pool))
 	var loseNext atomic.Bool
 	lostStatus := make(chan int, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -82,7 +82,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 	client := server.Client()
 	client.Timeout = 8 * time.Second
 	type request struct{ method, path, opID, body string }
-	call := func(who expenseProbeAccount, r request) expenseProbeResponse {
+	call := func(who probeAccount, r request) expenseProbeResponse {
 		req, err := http.NewRequestWithContext(ctx, r.method, server.URL+r.path, strings.NewReader(r.body))
 		if err != nil {
 			return expenseProbeResponse{err: err}
@@ -214,7 +214,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		assertExpenseProbeError(t, call(a, request{method: "DELETE", path: path, opID: op}), 409, "conflict")
 
 		// A new store models process restart: it sees the same RLS state but has no receipt memory.
-		restarted := apiRoutes(logger, verifier.Verify, db.NewStore(pool))
+		restarted := apiRoutes(logger, verifier, db.NewStore(pool))
 		req := httptest.NewRequest("GET", path, nil)
 		req.Header.Set("Authorization", "Bearer "+a.token)
 		req.Header.Set("X-Operation-Id", op)

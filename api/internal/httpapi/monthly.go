@@ -2,10 +2,8 @@ package httpapi
 
 import (
 	"context"
-
 	"net/http"
 	"net/url"
-	"time"
 
 	"ez-finance/api/internal/finance"
 )
@@ -22,7 +20,7 @@ type monthlyTotalsResponse struct {
 	BalanceCents int64 `json:"balanceCents"`
 }
 
-func (app *Handler) getMonthlyHandler(w http.ResponseWriter, r *http.Request) {
+func (app *Handler) getMonthHandler(w http.ResponseWriter, r *http.Request) {
 	subject, ok := app.requireSession(w, r)
 	if !ok {
 		return
@@ -32,7 +30,7 @@ func (app *Handler) getMonthlyHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), financialOperationTimeout)
 	defer cancel()
 	month, err := app.deps.GetMonth(ctx, subject, filter)
 	if err != nil {
@@ -41,10 +39,7 @@ func (app *Handler) getMonthlyHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]transactionResponse, 0, len(month.Items))
 	for _, item := range month.Items {
-		items = append(items, transactionResponse{
-			ID: item.ID, Description: item.Description, AmountCents: item.AmountCents,
-			OccurredOn: item.OccurredOn, CategoryID: item.CategoryID, Kind: item.Kind,
-		})
+		items = append(items, transactionResponse(item))
 	}
 	writeJSON(w, http.StatusOK, monthlyResponse{
 		Month: month.Month,

@@ -39,6 +39,14 @@ func TestTransactionHTTPContract(t *testing.T) {
 			status: 200, want: income, operation: "create"},
 		{name: "income conflict", method: "POST", path: "/v1/incomes", body: income,
 			status: 409, want: conflict, operation: "create", storeErr: finance.ErrCreateConflict},
+		{name: "income rejects unknown field", method: http.MethodPost, path: "/v1/incomes",
+			body: strings.TrimSuffix(income, "}") + `,"extra":1}`, status: 400, want: invalid},
+		{name: "income rejects duplicate kind", method: http.MethodPost, path: "/v1/incomes",
+			body: strings.TrimSuffix(income, "}") + `,"kind":"income"}`, status: 400, want: invalid},
+		{name: "income rejects case-insensitive key", method: http.MethodPost, path: "/v1/incomes",
+			body: strings.Replace(income, `"id"`, `"ID"`, 1), status: 400, want: invalid},
+		{name: "income rejects trailing JSON", method: http.MethodPost, path: "/v1/incomes",
+			body: income + `{}`, status: 400, want: invalid},
 		{name: "income needs kind", method: "POST", path: "/v1/incomes", body: expenseJSON,
 			status: 400, want: invalid},
 		{name: "income rejects expense", method: "POST", path: "/v1/incomes",
@@ -100,7 +108,7 @@ func TestTransactionHTTPContract(t *testing.T) {
 			}
 			app := New(Dependencies{
 				Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
-				VerifySession: func(*http.Request) (string, error) { return subject, nil },
+				VerifySession: func(context.Context, []string) (string, error) { return subject, nil },
 				CreateIncome: func(ctx context.Context, owner string, got finance.Transaction) (finance.Transaction, bool, error) {
 					check(ctx, "create", owner, got.ID)
 					if got != row {

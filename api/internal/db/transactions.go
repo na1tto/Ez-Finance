@@ -101,11 +101,6 @@ func readTransaction(ctx context.Context, tx *sql.Tx, id string) (finance.Transa
 	return result, nil
 }
 
-func (s *Store) GetOperationReceipt(_ context.Context, subject string, op finance.Operation) (finance.OperationReceipt, error) {
-	// Proof is scoped to the verified subject, including after the underlying row is deleted.
-	return s.receipts.lookup(subject, op)
-}
-
 func (s *Store) ReplaceTransaction(
 	ctx context.Context,
 	subject string,

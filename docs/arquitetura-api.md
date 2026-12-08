@@ -1,62 +1,46 @@
 # Arquitetura da API Go
 
-Desenho aprovado: um módulo Go, um binário, Chi, PostgreSQL com RLS e sessão Supabase. O contrato público continua em [`contracts/openapi.yaml`](../contracts/openapi.yaml). Não há camada de serviço que apenas repasse chamadas, contêiner de DI, nem mudança de dependências.
+Este é o mapa da implementação vigente. O contrato público está em [`contracts/openapi.yaml`](../contracts/openapi.yaml). Para a proposta histórica e a comparação com Go-Social, consulte [Fundação de engenharia](fundacao-engenharia.md); para evidências históricas, consulte o [relatório da fundação](prova-fundacao-engenharia.md).
 
-## Pacotes e dependências
+## Composição e rotas
 
-| Caminho sob `api/` | Responsabilidade | Dependências internas |
+[`cmd/api/main.go`](../api/cmd/api/main.go) controla startup e shutdown, [`config.go`](../api/cmd/api/config.go) lê a configuração e [`wiring.go`](../api/cmd/api/wiring.go) injeta as operações concretas no mapa Chi em [`httpapi/routes.go`](../api/internal/httpapi/routes.go). Há um módulo, um binário e um pool. `httpapi` não importa `db`: valida sessão e entrada, chama a operação e traduz erros. `finance` mantém regras puras; `db` controla SQL, transações e RLS. O [teste de composição](../api/cmd/api/wiring_test.go) cobre as oito rotas, inclusive o ramo de comprovantes e o modo degradado.
+
+| Endpoint | `operationId` | Handler | Store ou caminho local | Teste HTTP | Integração local |
+| --- | --- | --- | --- | --- | --- |
+| `GET /v1/health` | `health` | [`healthCheckHandler`](../api/internal/httpapi/diagnostics.go) | Resposta em memória, sem banco ou sessão | [`TestPublicDiagnosticRoutes`](../api/internal/httpapi/diagnostics_test.go) | Sem fixture específica; composição exercita a rota |
+| `GET /v1/ready` | `readiness` | [`readinessCheckHandler`](../api/internal/httpapi/diagnostics.go) | [`readinessProbe`](../api/cmd/api/wiring.go) → [`Store.CheckReadiness`](../api/internal/db/readiness.go) | [`TestPublicDiagnosticRoutes`](../api/internal/httpapi/diagnostics_test.go) | Sem caso HTTP dedicado; [`TestIdentityIsolation`](../api/internal/db/identity_integration_test.go) verifica papel e isolamento no banco |
+| `POST /v1/expenses` | `createExpense` | [`createExpenseHandler`](../api/internal/httpapi/expenses.go) | [`Store.CreateExpense`](../api/internal/db/expenses.go) → `createTransaction` | [`TestCreateExpenseContract`, `TestCreateExpenseErrors`](../api/internal/httpapi/expenses_test.go) | [`TestLocalSupabaseExpenses`](../api/cmd/api/expenses_integration_test.go) |
+| `POST /v1/incomes` | `createIncome` | [`createIncomeHandler`](../api/internal/httpapi/incomes.go) | [`Store.CreateIncome`](../api/internal/db/transactions.go) → `createTransaction` | [`TestTransactionHTTPContract`](../api/internal/httpapi/transactions_contract_test.go) | [`TestLocalSupabaseTransactions`](../api/cmd/api/transactions_integration_test.go) |
+| `GET /v1/transactions/{id}` | `getTransaction` | [`getTransactionHandler`](../api/internal/httpapi/transactions.go) | [`Store.GetTransaction`](../api/internal/db/transactions.go); com `X-Operation-Id`, [`Store.GetOperationReceipt`](../api/internal/db/receipts.go), sem SQL | [`TestTransactionHTTPContract`](../api/internal/httpapi/transactions_contract_test.go) | [`TestLocalSupabaseTransactions`](../api/cmd/api/transactions_integration_test.go) |
+| `PUT /v1/transactions/{id}` | `replaceTransaction` | [`replaceTransactionHandler`](../api/internal/httpapi/transactions.go) | [`Store.ReplaceTransaction`](../api/internal/db/transactions.go) + registro local | [`TestTransactionHTTPContract`](../api/internal/httpapi/transactions_contract_test.go) | [`TestLocalSupabaseTransactions`](../api/cmd/api/transactions_integration_test.go) |
+| `DELETE /v1/transactions/{id}` | `deleteTransaction` | [`deleteTransactionHandler`](../api/internal/httpapi/transactions.go) | [`Store.DeleteTransaction`](../api/internal/db/transactions.go) + registro local | [`TestTransactionHTTPContract`](../api/internal/httpapi/transactions_contract_test.go) | [`TestLocalSupabaseTransactions`](../api/cmd/api/transactions_integration_test.go) |
+| `GET /v1/monthly` | `getMonth` | [`getMonthHandler`](../api/internal/httpapi/monthly.go) | [`Store.GetMonth`](../api/internal/db/monthly.go) | [`TestGetMonthContract`](../api/internal/httpapi/monthly_test.go) | [`TestLocalSupabaseMonthly`](../api/cmd/api/monthly_integration_test.go) |
+
+## Onde estão as regras
+
+- **Autenticação e entrada HTTP.** [`session.go`](../api/internal/httpapi/session.go) envia o contexto e todos os valores de `Authorization` a [`auth.Verifier.Verify`](../api/internal/auth/verifier.go), antes de interpretar qualquer entrada financeira. O verificador valida Bearer e consulta o Supabase Auth, sem seguir redirects. Sessão inválida mantém `401` com desafio Bearer; verificação indisponível, inclusive sem configuração, mantém `503`. Os probes são públicos. [`request.go`](../api/internal/httpapi/request.go) exige campos JSON exatos e únicos, sem conteúdo adicional; os handlers limitam o corpo a 1 MiB. `transactions.go` valida o UUID do caminho e a cardinalidade do cabeçalho de operação.
+- **Domínio.** [`finance/validation.go`](../api/internal/finance/validation.go), [`category.go`](../api/internal/finance/category.go) e [`transaction.go`](../api/internal/finance/transaction.go) concentram UUID, descrição, centavos, dia civil em São Paulo e categoria por tipo. Despesa e receita mantêm os parsers distintos, impõem o tipo e passam `finance.Transaction` ao store. [`transaction_response.go`](../api/internal/httpapi/transaction_response.go) mapeia a resposta; [`finance/month.go`](../api/internal/finance/month.go) preserva uma projeção mensal separada. A leitura usa intervalo semiaberto, ordenação por data e UUID decrescentes e calcula totais das mesmas linhas retornadas, sem paginação.
+- **Banco.** A [fundação SQL](../supabase/migrations/20261007000100_financial_foundation.sql) define tabelas, restrições, trigger de validação, grants por coluna e políticas RLS de titularidade. A [migration do UUID de intenção](../supabase/migrations/20261008000100_transaction_intent_id.sql) acrescenta apenas o grant de inserção da coluna `id`. PUT atualiza somente as cinco colunas editáveis; ausência e outro titular têm o mesmo `404`. DELETE confirma o alvo por `RETURNING`.
+- **Replay de criação.** `insertOrResumeTransaction` usa `INSERT … ON CONFLICT DO NOTHING` e depois uma nova leitura no mesmo `READ COMMITTED`, que pode enxergar o vencedor concorrente. Após commit, criação retorna `201`; replay com UUID e dados normalizados iguais, `200`. UUID inacessível e conteúdo divergente retornam o mesmo `409`.
+
+## Identidade e comprovantes
+
+- **Básica:** [`WithIdentity`](../api/internal/db/identity.go) inicia a transação em `READ COMMITTED`, instala `SET LOCAL ROLE authenticated` e claims locais com o sujeito verificado, executa o callback e conclui por commit ou rollback. `GetMonth` usa esse caminho, sem a checagem adicional. Os testes com tag também usam esse helper onde precisam de uma identidade controlada.
+- **Estrita:** [`withTransactionIdentity`](../api/internal/db/identity_strict.go) acrescenta a verificação de papel efetivo, `auth.uid()`, privilégios do login e RLS antes do SQL de criação/leitura individual/alteração/exclusão. A prontidão usa o mesmo caminho com sujeito sintético, sem ler dados financeiros. [`db.New`](../api/internal/db/pool.go) só configura o pool; não substitui a prova de prontidão.
+- **Local:** o registro de [`receipts.go`](../api/internal/db/receipts.go) reserva por sujeito e UUID de operação antes de PUT/DELETE, sem segurar o mutex durante o banco. Só commit confirmado publica comprovante; tentativa falha ou de resultado desconhecido retém a reserva, não um comprovante. Há até 4.096 entradas por processo e retenção de 10 minutos após finalizar, sem remover reservas em andamento para abrir vaga. A consulta exige sessão, mesmo sujeito e mesmo UUID de lançamento; não depende da linha existir nem acessa PostgreSQL. Expiração, reinício ou consulta a outra réplica podem deixar a confirmação inconclusiva. Ausência de comprovante não confirma exclusão nem autoriza repetir a mutação.
+
+## Mapa das provas locais
+
+O [`Makefile`](../Makefile) delega para [`scripts/dev.ps1`](../scripts/dev.ps1). `make integration` executa, em série, os quatro modos de [`api/testdata/integration.ps1`](../api/testdata/integration.ps1) com `go test -tags=integration -count=1 -v`:
+
+| Alvo individual | Modo / seletor | Pacote e prova |
 | --- | --- | --- |
-| `cmd/api` | Lê configuração, cria verificador e pool, injeta operações, monta o servidor e coordena o shutdown. | `httpapi`, `db`, `auth`, `env` |
-| `internal/httpapi` | Mapa Chi, logging de requisição, probes, verificação de sessão no handler, parsing, DTOs JSON e tradução de erros. | `finance`, `auth` (erros de sessão) |
-| `internal/finance` | Intenção normalizada, lançamento, filtro/resultado mensal e regras puras de categorias, datas, valores e totais. Não conhece JSON, HTTP ou SQL. | Nenhuma |
-| `internal/db` | Pool, SQL, scans, transações, papel/claims locais e reconciliação idempotente. | `finance` |
-| `internal/auth` | Verifica Bearer e identidade com o Supabase Auth. | Nenhuma |
-| `internal/env` | Lê ambiente e o fallback literal do `.env`. | Nenhuma |
-| `testdata` | Runners e fixtures descartáveis para integração local. | Não é pacote Go. |
+| `make test-rls` | Sem opção / sem filtro | `./internal/db`: `TestIdentityIsolation` e testes de comprovantes |
+| `make test-expenses` | `-Expenses`, `^TestLocalSupabaseExpenses$` | `./cmd/api`: criação, perda de resposta, replay concorrente e conflito |
+| `make test-monthly` | `-Monthly`, `^TestLocalSupabaseMonthly$` | `./cmd/api`: recorte, ordenação, totais e isolamento |
+| `make test-transactions` | `-Transactions`, `^TestLocalSupabaseTransactions$` | `./cmd/api`: receita, CRUD e comprovantes |
 
-O bootstrap compõe um único pool e injeta funções nomeadas de diagnóstico, sessão, consulta mensal e lançamentos. Os handlers não importam `db`. O probe recebe a classificação segura de falha pelo adaptador de bootstrap. Os testes HTTP podem substituir cada operação separadamente.
+Os modos HTTP carregam [`http-fixtures.ps1`](../api/testdata/http-fixtures.ps1) e verificam a remoção das contas e do login descartável. Após interrupção, encerre o runner original e invoque `integration.ps1` com o mesmo modo e `-CleanupRun <run-id>`; os identificadores legados de fixtures foram mantidos para essa recuperação. Não execute contra banco remoto.
 
-## POST `/v1/expenses`
-
-`httpapi/routes.go` → `expenses.go` → `auth.Verifier` → parsing estrito e `finance` → `db.Store.CreateExpense` → `WithIdentity` → DTO HTTP.
-
-O titular vem da sessão verificada antes de interpretar o corpo. O handler limita a entrada, aplica o contrato JSON e envia a intenção normalizada e o UUID verificado ao store. A transação configura papel e claims locais; o POST mantém a checagem adicional de papel. O store insere ou reconcilia o UUID, sem distinguir conflito próprio divergente de UUID inacessível. Após commit, responde `201` na criação ou `200` no replay; `400`, `401`, `409` e `503` preservam os códigos públicos.
-
-## GET `/v1/monthly`
-
-`httpapi/routes.go` → `monthly.go` → `auth.Verifier` → query e filtro `finance` → `db.Store.GetMonth` → `WithIdentity` → DTO HTTP.
-
-O handler valida sessão antes de ler mês civil e categoria opcional. O store usa intervalo de datas semiaberto e ordena por data e UUID decrescentes. Os totais em centavos usam as mesmas linhas autorizadas retornadas pela consulta; não há paginação nem segunda consulta de totais. O handler devolve `200` com `items: []` se vazio, ou mantém `400`, `401` e `503` em caso de erro. Os probes continuam públicos.
-
-## Onde começar
-
-Na Etapa 2, `httpapi/transactions.go` trata `POST /v1/incomes` e `GET`, `PUT`, `DELETE /v1/transactions/{id}`. A criação reutiliza a inserção/reconciliação de despesas. `db/transactions.go` executa as operações com a identidade e a credencial dedicada; PUT só atualiza as cinco colunas editáveis e DELETE confirma a linha pelo `RETURNING`. Ausência e outro titular têm o mesmo `404 not_found`.
-
-`db/receipts.go` guarda até 4.096 reservas/comprovantes por processo, com 10 minutos de retenção após finalizar cada operação. O UUID de operação fica reservado inclusive enquanto a transação roda; só commit confirmado rende comprovante. A leitura com `X-Operation-Id` exige a mesma identidade e o mesmo ID de lançamento, mas não exige que a linha ainda exista. Reinício, expiração ou commit de resultado desconhecido deixam a reconciliação inconclusiva, sem transformar ausência em sucesso. Não há novas migrations ou grants permanentes.
-
-Leia `api/internal/httpapi/routes.go` e siga o handler e seu teste de contrato. Para um campo persistido, siga do OpenAPI e DTO até `finance`, SQL/scan e, se aplicável, a equivalência do replay e a projeção mensal. Para um filtro, siga do OpenAPI ao parser mensal, ao filtro tipado e ao predicado SQL; teste o efeito sobre itens e totais.
-
-## Registro da refatoração
-
-Skills carregadas por `skill_view` e decisões aplicadas:
-
-| Skill | Decisão concreta |
-| --- | --- |
-| `golang-how-to` | Selecionar as orientações específicas de arquitetura, segurança, banco e testes para os dois fluxos. |
-| `golang-refactoring` | Caracterizar os fluxos antes de mover código e verificar cada etapa separadamente, sem misturar mudanças de contrato. |
-| `golang-project-layout` | Manter um binário em `cmd/api`, mover a borda HTTP para `internal/httpapi` e manter os testes de contrato junto aos handlers. |
-| `golang-code-style` | Usar campos nomeados na injeção e retornos antecipados para falhas de sessão e validação. |
-| `golang-dependency-injection` | Criar as dependências no bootstrap e injetar operações separadamente, sem contêiner. |
-| `golang-structs-interfaces` | Manter DTOs com tags no HTTP, tipos sem tags no domínio e não impor uma interface de escrita ao teste só de leitura. |
-| `golang-design-patterns` | Extrair regras puras para `finance`, sem criar um serviço que apenas repasse chamadas. |
-| `golang-database` | Manter SQL parametrizado, a transação inteira no store e a lista/totais na mesma leitura. |
-| `golang-context` | Preservar o deadline derivado da requisição e propagá-lo até o banco. |
-| `golang-error-handling` | Reconhecer conflito com `errors.Is` e traduzir falhas em códigos públicos sem detalhes técnicos. |
-| `golang-security` | Verificar identidade antes de ler a entrada e manter RLS, a checagem adicional do POST e os rótulos seguros dos probes. |
-| `golang-safety` | Preservar o comportamento do verificador sem configuração, centavos em `int64` e lista mensal vazia como `[]`. |
-| `golang-testing` | Usar subtestes nomeados, dependências substituíveis e integração real separada pela tag `integration`. |
-| `golang-gopls` | Rastrear os consumidores dos tipos, construtor e wrappers antes de mover ou remover símbolos, incluindo referências com `integration`. |
-| `golang-documentation` | Documentar no README o ponto de entrada, o fluxo mensal e seu teste correspondente. |
-| `test-driven-development` | Provar o contrato e adicionar a prova cruzada POST → GET na implementação original antes do refactor. |
-
-Linha de base: suíte Go, vet e integrações locais de despesas e mensal passaram; nenhuma falha preexistente encontrada nessas verificações. Após a refatoração, passaram `gofmt`, `go test ./...`, `go vet ./...`, `go build ./...`, vet com a tag `integration` e a suíte com `-race`. Os três runners locais (`-Expenses`, `-Monthly` e RLS) passaram; o mensal confirma criação, replay sem duplicação de totais e isolamento entre contas. Um smoke test Windows confirmou startup degradado e shutdown por Ctrl+Break antes e depois.
+`make test-sql` é um alvo separado: `scripts/dev.ps1` chama `supabase test db --local` sobre os testes pgTAP [001 — fundação financeira](../supabase/tests/001_financial_foundation.test.sql) e [004 — UUID de intenção](../supabase/tests/004_transaction_intent.test.sql). `make integration` não executa pgTAP nem o teste opcional de Auth isolado em `internal/auth`.

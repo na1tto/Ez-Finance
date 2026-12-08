@@ -14,8 +14,8 @@ function Assert-Throws([scriptblock]$Action, [string]$Message) {
 # Parse every owned PowerShell entrypoint without executing any runner or Docker command.
 $files = @((Get-ChildItem $PSScriptRoot -Filter '*.ps1').FullName) + @(
     (Join-Path $script:RepoRoot 'api/start-local.ps1'),
-    (Join-Path $script:RepoRoot 'api/testdata/rls.ps1'),
-    (Join-Path $script:RepoRoot 'api/testdata/expenses.ps1'),
+    (Join-Path $script:RepoRoot 'api/testdata/integration.ps1'),
+    (Join-Path $script:RepoRoot 'api/testdata/http-fixtures.ps1'),
     (Join-Path $script:RepoRoot 'web/tests/stage1-local.ps1')
 )
 foreach ($file in $files) {
