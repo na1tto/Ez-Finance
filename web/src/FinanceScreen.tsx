@@ -6,10 +6,18 @@ import { CardsWorkspace } from './FinanceOverview'
 import { FinanceShell, type FinanceView } from './FinanceShell'
 import { MonthlySummary } from './MonthlySummary'
 import { useMonthly } from './use-monthly'
-import { money, type Category } from './finance'
+import { balanceSign, money, type Category } from './finance'
 
 type Props = { email?: string; token: string; lifetime: AbortSignal; expire: (token: string) => void; signOut: () => void }
 const toastDuration = 2000
+const areaByView: Record<FinanceView, string> = {
+  wallet: '', cards: 'cartoes', analytics: 'analises', transactions: 'lancamentos', settings: 'configuracoes',
+}
+
+function viewFromUrl(): FinanceView {
+  const area = new URLSearchParams(window.location.search).get('area')
+  return (Object.keys(areaByView) as FinanceView[]).find(view => areaByView[view] === area) ?? 'wallet'
+}
 
 function playOnce(node: HTMLElement, className: string, animationName: string) {
   if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return
@@ -29,7 +37,7 @@ function playOnce(node: HTMLElement, className: string, animationName: string) {
 
 export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props) {
   const monthly = useMonthly(token, lifetime, expire)
-  const [view, setView] = useState<FinanceView>('wallet')
+  const [view, setView] = useState(viewFromUrl)
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
 
   useEffect(() => {
@@ -63,7 +71,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
   const animatedSave = useRef<typeof controller.saved>(null)
   const report = useRef<HTMLDivElement>(null)
   const balanceVisual = useRef<HTMLSpanElement>(null)
-  const walletEntryPending = useRef(true)
+  const balanceView = useRef<FinanceView | null>(null)
   const previousBalance = useRef<{ result: NonNullable<typeof monthly.display>; scope: string; cents: number } | null>(null)
   const countedResult = useRef<typeof monthly.display>(undefined)
   const interruptedCount = useRef(false)
@@ -71,16 +79,15 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
 
   useLayoutEffect(() => {
     const result = monthly.display
-    if (view !== 'wallet') walletEntryPending.current = true
-    if (monthly.failed || view === 'cards' || view === 'settings' || view === 'transactions') {
-      if (view === 'wallet') walletEntryPending.current = false
+    if (monthly.failed || (view !== 'wallet' && view !== 'analytics')) {
+      balanceView.current = view
       previousBalance.current = null
       interruptedCount.current = false
       return
     }
-    const enteringWallet = view === 'wallet' && walletEntryPending.current
-    if (!result?.data || (!enteringWallet && previousBalance.current?.result === result)) return
-    if (enteringWallet) walletEntryPending.current = false
+    const entering = balanceView.current !== view
+    if (!result?.data || (!entering && previousBalance.current?.result === result)) return
+    balanceView.current = view
     const prior = previousBalance.current
     const scope = `${result.query.month}:${result.query.category}`
     const cents = result.data.totals.balanceCents
@@ -89,14 +96,21 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
     interruptedCount.current = false
     const visual = balanceVisual.current
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
-    const from = enteringWallet ? 0 : prior?.scope === scope ? prior.cents : undefined
-    if (!visual || motion.matches || (!enteringWallet && interrupted) || from === undefined || from === cents ||
-        (view !== 'wallet' && (!from || !cents || Math.sign(from) !== Math.sign(cents)))) return
+    const from = entering ? 0 : prior?.scope === scope ? prior.cents : undefined
+    if (!visual || motion.matches || (!entering && interrupted) || from === undefined || from === cents) return
 
     countedResult.current = result
     const start = performance.now()
     const delta = cents - from
-    const duration = view === 'wallet' && Math.abs(delta) > 10 ? 550 : 300
+    const duration = Math.abs(delta) > 10 ? 550 : 300
+    const surface = visual.closest<HTMLElement>('.balance-surface')
+    const initialSign = balanceSign(from)
+    const confirmedSign = balanceSign(cents)
+    if (surface && initialSign !== confirmedSign) {
+      surface.dataset.balanceTone = initialSign
+      // A confirmed read can remount the card. Resolve its starting colors before the first frame.
+      void getComputedStyle(surface).backgroundImage
+    }
     let displayed = from
     let frame = 0
     let running = true
@@ -106,6 +120,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
       motion.removeEventListener('change', finish)
       visual.textContent = money(cents)
       delete visual.dataset.counting
+      if (surface) delete surface.dataset.balanceTone
     }
     const draw = (time: number) => {
       const t = Math.max(0, Math.min(1, (time - start) / duration))
@@ -113,6 +128,10 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
       const target = from + Math.round(delta * (1 - (1 - t) ** 3))
       displayed = Math.abs(delta) <= 10 && Math.abs(target - displayed) > 1 ? displayed + Math.sign(delta) : target
       visual.textContent = money(displayed)
+      if (surface?.dataset.balanceTone && balanceSign(displayed) === confirmedSign) {
+        if (initialSign !== 'zero' && confirmedSign !== 'zero') surface.dataset.balanceCrossing = initialSign
+        delete surface.dataset.balanceTone
+      }
       frame = requestAnimationFrame(draw)
     }
     visual.dataset.counting = 'true'
@@ -121,6 +140,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
     frame = requestAnimationFrame(draw)
     return () => {
       interruptedCount.current = running
+      if (surface) delete surface.dataset.balanceCrossing
       finish()
     }
   }, [monthly.display, monthly.failed, view])
@@ -171,10 +191,20 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
     controller.openCreate(trigger)
   }
 
+  function showView(next: FinanceView) {
+    const url = new URL(window.location.href)
+    const area = areaByView[next]
+    if (area) url.searchParams.set('area', area)
+    else url.searchParams.delete('area')
+    // Store only the destination for reloads, without creating new history entries for editor workflows.
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url)
+    setView(next)
+  }
+
   function select(next: FinanceView) {
     if (next !== 'transactions') setAnalyticsOrigin(null)
     setDestination(null)
-    setView(next)
+    showView(next)
   }
 
   function openCategory(category: Category) {
@@ -182,7 +212,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
     const { month, category: original } = monthly.display.query
     setAnalyticsOrigin({ month, category: original, source: category })
     monthly.selectScope({ month, category })
-    setView('transactions')
+    showView('transactions')
     setDestination('ledger-title')
   }
 
@@ -192,7 +222,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
       monthly.selectScope({ month: analyticsOrigin.month, category: analyticsOrigin.category })
       setDestination(`category-${analyticsOrigin.source}`)
       setAnalyticsOrigin(null)
-      setView('analytics')
+      showView('analytics')
     } })
   }
 

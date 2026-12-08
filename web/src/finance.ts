@@ -63,6 +63,10 @@ export function amountText(cents: number) {
   return `${integer.format((cents - fraction) / 100)},${String(fraction).padStart(2, '0')}`
 }
 
+export function balanceSign(cents: number) {
+  return cents > 0 ? 'positive' : cents < 0 ? 'negative' : 'zero'
+}
+
 export function money(cents: number) {
   return `${cents < 0 ? '-' : ''}R$\u00a0${amountText(Math.abs(cents))}`
 }

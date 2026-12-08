@@ -3,6 +3,10 @@
 @font-face { font-family: Manrope; src: url('./fonts/Manrope_700Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
 @font-face { font-family: Montserrat; src: url('./fonts/Montserrat-wght.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
 
+@property --balance-fill-start { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --balance-fill-end { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --balance-label { syntax: '<color>'; inherits: true; initial-value: transparent; }
+
 .stage {
   --canvas: #f7f7f7;
   --paper: #fff;
@@ -21,9 +25,7 @@
   --focus: var(--link);
   --logo: #9ae600;
   --balance: #00482f;
-  --balance-surface: linear-gradient(112deg, var(--balance), var(--action-hover));
   --balance-ink: var(--paper);
-  --balance-label: var(--balance-accent);
   --balance-negative-start: #571c17;
   --balance-negative-end: #8b2a21;
   --balance-negative-label: #ffe5df;
@@ -50,13 +52,20 @@
 .stage :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .stage a { text-decoration: underline; text-underline-offset: .2em; }
 .stage a:hover { text-decoration-thickness: .15em; }
-.stage .balance-surface { background: var(--balance-surface); }
-.stage [data-balance="negative"] {
-  --balance-surface: linear-gradient(112deg, var(--balance-negative-start), var(--balance-negative-end));
+.stage .balance-surface {
+  --balance-fill-start: var(--balance);
+  --balance-fill-end: var(--action-hover);
+  --balance-label: var(--balance-accent);
+  background: linear-gradient(112deg, var(--balance-fill-start), var(--balance-fill-end));
+}
+.stage .balance-surface:is([data-balance="negative"]:not([data-balance-tone]), [data-balance-tone="negative"]) {
+  --balance-fill-start: var(--balance-negative-start);
+  --balance-fill-end: var(--balance-negative-end);
   --balance-label: var(--balance-negative-label);
 }
-.stage [data-balance="zero"] {
-  --balance-surface: linear-gradient(112deg, var(--balance-zero-start), var(--balance-zero-end));
+.stage .balance-surface:is([data-balance="zero"]:not([data-balance-tone]), [data-balance-tone="zero"]) {
+  --balance-fill-start: var(--balance-zero-start);
+  --balance-fill-end: var(--balance-zero-end);
   --balance-label: var(--balance-zero-label);
 }
 .stage :is(.balance-help[open] .balance-chevron, .chart-values[open] .chart-chevron) { transform: rotate(180deg); }
@@ -64,6 +73,20 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .stage { --ease-editorial: cubic-bezier(.2,.65,.3,1); }
+  .stage .balance-surface {
+    --balance-tone-duration: 140ms;
+  }
+  .stage .balance-surface:not([data-balance-tone], [data-balance-crossing]) {
+    transition: --balance-fill-start var(--balance-tone-duration) ease-out, --balance-fill-end var(--balance-tone-duration) ease-out, --balance-label var(--balance-tone-duration) ease-out;
+  }
+  .stage .balance-surface[data-balance-crossing] {
+    animation: balance-crossing var(--balance-tone-duration) ease-out;
+  }
+  .stage .balance-surface[data-balance-crossing="negative"] {
+    --balance-from-start: var(--balance-negative-start);
+    --balance-from-end: var(--balance-negative-end);
+    --balance-from-label: var(--balance-negative-label);
+  }
   .stage :is(.control-motion, .ledger button, details > summary) { transition: background-color 140ms ease-out, box-shadow 140ms ease-out; }
   .stage .destructive-motion { transition: box-shadow 140ms ease-out; }
   .stage dialog[open] { animation: editor-dialog-in 180ms var(--ease-editorial); }
@@ -82,6 +105,18 @@
 }
 
 @keyframes editor-dialog-in { from { opacity: .9; transform: translateY(4px); } }
+@keyframes balance-crossing {
+  from {
+    --balance-fill-start: var(--balance-from-start, var(--balance));
+    --balance-fill-end: var(--balance-from-end, var(--action-hover));
+    --balance-label: var(--balance-from-label, var(--balance-accent));
+  }
+  50% {
+    --balance-fill-start: var(--balance-zero-start);
+    --balance-fill-end: var(--balance-zero-end);
+    --balance-label: var(--balance-zero-label);
+  }
+}
 @keyframes transaction-in { from { transform: translateY(var(--transaction-offset)); } }
 @keyframes editor-menu-in { from { opacity: .9; transform: translateX(10px); } }
 @keyframes editorial-backdrop { from { opacity: 0; } }

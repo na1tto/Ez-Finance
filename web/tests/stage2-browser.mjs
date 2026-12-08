@@ -85,6 +85,26 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
 
   const authorizationA = await login(a)
   assert(authorizationA, 'Bearer de teste ausente.')
+  const analyticsTitle = page.getByRole('heading', { level: 1, name: 'Análises financeiras' })
+  await button('Análises').press('Enter')
+  await analyticsTitle.waitFor()
+  await page.reload()
+  await analyticsTitle.waitFor({ timeout: 5000 })
+  await page.locator('[data-balance-final]').waitFor({ state: 'attached' })
+  assert.equal(await button('Análises').getAttribute('aria-current'), 'page')
+  assert.equal(new URL(page.url()).searchParams.get('area'), 'analises')
+  const invalidArea = new URL(page.url())
+  invalidArea.searchParams.set('area', 'desconhecida')
+  invalidArea.searchParams.set('origem', 'teste')
+  await page.goto(invalidArea.href)
+  await page.getByRole('heading', { level: 1, name: 'Resumo mensal' }).waitFor()
+  await button('Cartões').press('Enter')
+  assert.equal(new URL(page.url()).searchParams.get('area'), 'cartoes')
+  await button('Carteira').press('Enter')
+  assert.equal(new URL(page.url()).searchParams.get('area'), null)
+  assert.equal(new URL(page.url()).searchParams.get('origem'), 'teste')
+  await page.locator('[data-balance-final]').waitFor({ state: 'attached' })
+  console.log('OK E2 navegação: recarregar preserva Análises; URL inválida abre Carteira e não afeta outros parâmetros.')
   await page.evaluate(() => {
     window.editorialMotion = []
     document.addEventListener('animationstart', event => {
@@ -338,6 +358,47 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   await fill(incomeName, '120,50', `${activeMonth}-08`, 'income-salary')
   await newTransaction.waitFor()
   await recordBalanceCount()
+  const balanceCard = page.locator('[data-balance]')
+  async function recordBalanceColors(destination) {
+    await balanceCard.evaluate((card, sign) => {
+      const current = () => document.querySelector('[data-balance]')
+      const before = getComputedStyle(card).backgroundImage
+      const colors = new Set()
+      const pixel = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+      const rgb = color => {
+        pixel.fillStyle = color
+        pixel.fillRect(0, 0, 1, 1)
+        return [...pixel.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+      }
+      const gray = rgb(getComputedStyle(card).getPropertyValue('--balance-zero-start').trim())
+      let nearestGray = Infinity
+      let frame
+      function sample() {
+        const balance = current()
+        if (balance?.dataset.balance === sign) {
+          const style = getComputedStyle(balance)
+          colors.add(style.backgroundImage)
+          const stop = rgb(style.getPropertyValue('--balance-fill-start').trim())
+          nearestGray = Math.min(nearestGray, Math.max(...stop.map((channel, i) => Math.abs(channel - gray[i]))))
+        }
+        frame = requestAnimationFrame(sample)
+      }
+      frame = requestAnimationFrame(sample)
+      window.readBalanceColors = () => {
+        cancelAnimationFrame(frame)
+        return { before, after: getComputedStyle(current()).backgroundImage, colors: [...colors], nearestGray }
+      }
+    }, destination)
+  }
+  async function expectBalanceColors() {
+    await balanceCard.evaluate(card => Promise.all(card.getAnimations().map(animation => animation.finished)))
+    const palette = await page.evaluate(() => window.readBalanceColors())
+    assert.notEqual(palette.before, palette.after)
+    assert(palette.colors.some(color => color !== palette.before && color !== palette.after),
+      'Cruzar zero deve interpolar as cores do fundo do saldo.')
+    assert(palette.nearestGray <= 16, `A passagem pela paleta neutra deve aparecer nos quadros: ${palette.nearestGray}`)
+  }
+  await recordBalanceColors('positive')
   const income = (await loseResponse('**/v1/incomes', 'POST', () => button('Salvar receita').click(), async writes => {
     await button('Tentar salvar novamente').waitFor()
     assert.equal(await field('Descrição').inputValue(), incomeName)
@@ -360,7 +421,8 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
     return [style.animationName, style.animationDuration, style.animationTimingFunction]
   }), ['toast-countdown', '2s', 'linear'])
   await expectBalanceCount('-R$ 35,90', 'R$ 84,60')
-  console.log('OK E2 editorial: nova transação conta do saldo anterior ao confirmado, inclusive ao cruzar zero.')
+  await expectBalanceColors()
+  console.log('OK E2 editorial: nova transação conta do saldo anterior ao confirmado e interpola a cor ao cruzar zero.')
   await button('Cartões').press('Enter')
   assert(await incomeToast.isVisible(), 'Trocar de tela não deve desmontar o aviso antes do prazo.')
   await page.waitForFunction(() => {
@@ -378,11 +440,16 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   await runWalletPilot(page, screenshots, expense, origin)
   await button('Cartões').press('Enter')
   await text('Nenhum cartão conectado').waitFor()
+  await recordBalanceCount()
   await button('Ver fluxo de caixa').press('Enter')
   const foodLink = button('Ver lançamentos de Alimentação')
   await foodLink.waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('area'), 'analises')
+  await expectBalanceCount('R$ 0,00', 'R$ 84,60')
+  console.log('OK E2 editorial: saldo conta ao abrir Análises e mantém o valor confirmado.')
   assert.match(await foodLink.locator('..').textContent(), /35,90/)
   assert.equal((await waitMonthly(() => foodLink.press('Enter'))).month, activeMonth)
+  assert.equal(new URL(page.url()).searchParams.get('area'), 'lancamentos')
   assert.equal(await field('Categoria do resumo').inputValue(), 'expense-food')
   await page.waitForFunction(() => document.activeElement.id === 'ledger-title')
   await openEntry(expenseName)
@@ -401,11 +468,38 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   await button('Descartar alterações').press('Enter')
   await page.locator('#transaction-dialog').waitFor({ state: 'hidden' })
   assert.equal((await waitMonthly(() => back.press('Enter'))).month, activeMonth)
+  assert.equal(new URL(page.url()).searchParams.get('area'), 'analises')
   await foodLink.waitFor()
   await page.waitForFunction(() => document.activeElement.id === 'category-expense-food')
   assert.equal(await field('Categoria do resumo').inputValue(), '')
   await button('Carteira').press('Enter')
   console.log('OK E2 editorial: Cartões → Análises → Lançamentos, descarte confirmado, recorte e foco restaurados.')
+
+  await page.locator('[data-counting]').waitFor({ state: 'hidden' })
+  await openEntry(expenseName)
+  await field('Valor (R$)').fill('150,50')
+  await recordBalanceCount()
+  await recordBalanceColors('negative')
+  await waitMonthly(() => button('Salvar alterações').press('Enter'))
+  await expectBalanceCount('R$ 84,60', '-R$ 30,00')
+  await expectBalanceColors()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  try {
+    await openEntry(expenseName)
+    await field('Valor (R$)').fill('120,50')
+    await waitMonthly(() => button('Salvar alterações').press('Enter'))
+    await totals('R$ 0,00', 'R$ 120,50', 'R$ 120,50')
+    assert.equal(await balanceCard.getAttribute('data-balance'), 'zero')
+    assert.match(await balanceCard.evaluate(card => getComputedStyle(card).backgroundImage), /rgb\(48, 52, 58\)/)
+    assert.deepEqual(await balanceCard.evaluate(card => card.getAnimations().map(animation => animation.playState)), [])
+    assert.equal(await page.locator('[data-counting]').count(), 0)
+    await openEntry(expenseName)
+    await field('Valor (R$)').fill('35,90')
+    await waitMonthly(() => button('Salvar alterações').press('Enter'))
+    await totals('R$ 84,60', 'R$ 120,50', 'R$ 35,90')
+  } finally { await page.emulateMedia({ reducedMotion: null }) }
+  console.log('OK E2 editorial: verde → cinza → vermelho na contagem; com movimento reduzido, zero fica cinza imediatamente.')
+
   await waitMonthly(() => field('Categoria do resumo').selectOption('expense-food'))
   await row(expenseName).waitFor()
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')

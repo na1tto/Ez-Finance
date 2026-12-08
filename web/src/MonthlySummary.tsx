@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
-import { categories, dayLabel, expenseCategories, incomeCategories, money, monthLabel, moveMonth, today, type Category, type Item } from './finance'
+import { balanceSign, categories, dayLabel, expenseCategories, incomeCategories, money, monthLabel, moveMonth, today, type Category, type Item } from './finance'
 import { FinanceIcon } from './FinanceShell'
 import { MonthlyChart } from './FinanceOverview'
 import { feedback, field, label, notice, panel, panelEdge, ReceiptArt, secondary, subtitle, textAction } from './finance-style'
@@ -175,7 +175,7 @@ function CategoryReading({ items, category, openCategory }: { items: Item[]; cat
 }
 
 function Balance({ cents, wallet, visual }: { cents: number; wallet: boolean; visual: Ref<HTMLSpanElement> }) {
-  const sign = cents > 0 ? 'positive' : cents < 0 ? 'negative' : 'zero'
+  const sign = balanceSign(cents)
   return <div data-balance={sign} className={`balance-surface grid min-w-0 gap-2 overflow-hidden rounded-lg p-4 text-(--balance-ink) ${wallet ? 'col-span-2 lg:grid-cols-[1fr_auto]' : 'sm:col-span-full lg:col-span-1'}`}>
     <dt className="text-sm font-medium text-(--balance-label)">Saldo do período</dt>
     <dd className={`min-w-0 font-(family-name:--display) text-[clamp(1.8rem,1.375rem+2.4vw,3.25rem)] leading-[1.2] font-bold tracking-[-.048em] [overflow-wrap:anywhere] ${wallet ? 'lg:col-span-2 lg:row-start-2' : ''}`}>
