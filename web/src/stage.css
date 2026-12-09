@@ -47,7 +47,13 @@
   --flow-expense: #b7ecda;
   --flow-expense-stroke: var(--action-hover);
   --display: Montserrat, Manrope, system-ui, sans-serif;
+  --auth-mint: #e8f6ef;
+  --auth-mint-ink: #00482f;
 }
+
+.stage .auth-frame { background: linear-gradient(155deg, var(--auth-mint), var(--paper) 72%); }
+.stage .auth-corner-top { height: 13.5rem; width: 13.5rem; border-radius: 0 0 3.875rem 0; }
+.stage .auth-logo { color: var(--auth-mint-ink); }
 
 .stage :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .stage a { text-decoration: underline; text-underline-offset: .2em; }
