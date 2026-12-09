@@ -28,6 +28,16 @@ A interface abaixo é o contrato dos helpers; confira `make help` no clone. Resu
 | `make test-web-stage2-pilot` | Rodar a Etapa 2 e exigir a conclusão das provas do piloto da Carteira. Requer a mesma stack e Chromium. |
 | `make smoke` | Login real, despesa e resumo exato por HTTP na API temporária 8084, com limpeza; sem iniciar Chromium. |
 
+## Cadastro local com confirmação real
+
+`pwsh -NoProfile -File api/testdata/signup.ps1` executa a prova completa em um projeto Supabase descartável, com portas próprias (Auth `57321`, Mailpit `57324`, Go API `58384` e Vite `58385`). O runner verifica Docker e portas antes de iniciar; não usa nem reinicia a stack `ez-finance-go`. Ele roda a integração Go já existente e depois a jornada Playwright com Auth, Mailpit e API reais. A configuração temporária reduz a expiração do OTP para 30 segundos para provar expiração; não altera `supabase/config.toml` nem o comportamento da stack local normal.
+
+O harness passa apenas a chave pública ao Vite. A chave administrativa fica no processo descartável e só apaga usuários de fixture; não entra no bundle nem nos logs. A confirmação chega somente ao Mailpit local, sem entrega externa. O runner confirma a jornada válida, replay e expiração, depois encerra apenas a stack com o ID aleatório da execução e verifica a remoção dos recursos. Se o processo for interrompido, confira o marcador `Verified no isolated resources remain` antes de repetir; não use comandos de parada global.
+
+A permissão de Auth `http://127.0.0.1:57321` exige `VITE_EZ_FINANCE_TEST_MODE=1` e `import.meta.env.DEV`; a URL de produção compilada não aceita essa origem. O app normal continua restrito a `55321`/`localhost:55321`.
+
+Este fluxo é um piloto local. Não habilite cadastro aberto em produção, não envie convites ou um segundo e-mail e não trate Mailpit como entrega externa.
+
 O alvo do piloto também pode ser invocado com `pwsh -NoProfile -File scripts/dev.ps1 test-web-stage2-pilot`. Ele ativa `EZ_WEB_TEST_PILOT=1` para a execução e falha se o runner retornar erro ou não emitir `OK E2 PILOT: PASS` após concluir o piloto. Confira o marcador e o status final: o restante da Etapa 2 ainda pode falhar depois dele. O alvo habitual `test-web-stage2` não ativa o piloto por padrão.
 
 Para instalar o navegador uma vez: `cd web && npx playwright install chromium`. Nenhum target deve resetar banco, produzir deploy ou usar credenciais de produção. Integrações criam contas e registros temporários; se interrompidas, use a limpeza pelo run ID do próprio runner, nunca exclusão genérica de usuários/roles.
