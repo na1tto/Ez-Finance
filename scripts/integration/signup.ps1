@@ -88,7 +88,7 @@ GRANT authenticated TO ez_signup_probe;
     $proc = [Diagnostics.Process]::Start($test)
     try { $proc.WaitForExit(); if ($proc.ExitCode -ne 0) { throw "Go signup integration failed (exit $($proc.ExitCode))." } } finally { $proc.Dispose() }
 
-    $apiBinary = Join-Path $work 'api-fixture.exe'
+    $apiBinary = Join-Path $work (Get-LocalExecutableName 'api-fixture')
     Invoke-Checked go @('-C',(Join-Path $repo 'api'),'build','-o',$apiBinary,'./cmd/api')
     $apiInfo = [Diagnostics.ProcessStartInfo]::new($apiBinary)
     $apiInfo.WorkingDirectory = Join-Path $repo 'api'; $apiInfo.UseShellExecute = $false

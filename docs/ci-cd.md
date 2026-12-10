@@ -13,7 +13,7 @@ O workflow [Check](../.github/workflows/check.yml) executa em `push`, `pull_requ
 | `security` | `make ci-security` roda govulncheck e o audit npm da web com limiar alto. |
 | `secrets` | Gitleaks verifica o histórico obtido no checkout e oculta valores sensíveis da saída. |
 
-O workflow lê a versão Go de `api/go.mod` (toolchain 1.26.12) e usa `api/go.sum` no cache. O Node 22.18.0 é fixado no workflow. O cache npm guarda downloads e cada job instala as dependências de que precisa. Go testa cobertura por pacote: 90% em `finance`, `receipts` e `httpapi`, 70% nos demais pacotes aplicáveis. `db` e `env` ficam fora do limite unitário.
+O workflow lê a versão Go de `api/go.mod` (toolchain 1.26.12) e usa `api/go.sum` no cache. O Node 22.18.0 é fixado no workflow. O cache npm guarda downloads e cada job instala as dependências de que precisa. Go testa cobertura por pacote: 90% em `finance`, `receipts` e `httpapi`, 70% nos demais pacotes aplicáveis. `db` tem cobertura medida no job de integração com PostgreSQL.
 
 `make check` executa `ci-go`, `ci-web` e `ci-repo`. Com dependências já instaladas e caches populados, o gate rápido roda sem Docker ou serviços externos. Caches vazios exigem acesso aos registros de dependências.
 
@@ -55,15 +55,19 @@ Em **2 de dezembro de 2026**, o push autorizado do commit `4c52a4ddfea98902deb0e
 
 Os logs confirmam Go **1.25.3 linux/amd64**, Node **22.18.0**, 26 assertions PowerShell, três testes do contrato smoke, integridade dos módulos Go, testes com `-race`, vet/build, três testes financeiros web, typecheck e bundle Vite. Os passos finais salvaram os caches Go e npm. O audit npm repetiu os três alertas preexistentes; não houve alteração automática de dependências. A prova remota cobre o gate sem banco, não SQL/RLS real, navegador ou deploy. Não promover a integração a gate antes da prova abaixo.
 
-## Integração: job não habilitado
+## Integração e E2E
 
-| Prova local | O que verifica | O que falta no Ubuntu |
-| --- | --- | --- |
-| `make test-sql` | `supabase test db --local`: os dois arquivos pgTAP em `supabase/tests/` exercitam regras, grants/RLS e o UUID de criação; as transações de teste fazem rollback. | CLI 2.120.0 instalado pelo lock da raiz, Docker Linux local, Postgres 17 e migrations em uma stack vazia. O wrapper atual também exige o named pipe do Docker Desktop. |
-| `make integration` | RLS via login dedicado e operações HTTP reais de despesa, resumo e CRUD; usa testes Go com tag `integration` e `-count=1`. | Adaptar a guarda compartilhada de `scripts/local.ps1` para o socket Unix do runner, sem aceitar TCP/SSH remotos ou remover checagens do projeto, contêineres, portas e ID imutável. Verificar setup e remoção das fixtures do mesmo run. |
-| `make test-web`, `make test-web-stage2` | Chromium com Auth local, Vite, API Go e PostgreSQL. O estágio 2 cobre edição/exclusão, resposta perdida e isolamento cruzado. | Além da guarda PowerShell, adaptar a segunda checagem de named pipe no `.mjs`, usar diretório temporário Linux em vez do fallback `LOCALAPPDATA` e tratar o nome do binário `api.exe` e o encerramento dos filhos de forma portátil. Instalar Chromium e libs com `npm --prefix web exec -- playwright install --with-deps chromium`; validar o contexto persistente com extensão de zoom. |
+O workflow [Integração local](../.github/workflows/integration.yml) roda diariamente às 05h17 UTC e aceita disparo manual. Os jobs ficam fora de `ci-ok` durante a observação das execuções.
 
-Antes de habilitar um job separado, demonstrar em Ubuntu limpo: instalar as dependências pelos lockfiles; usar diretório de trabalho explícito do clone e daemon próprio do runner; subir projeto `ez-finance-go` com loopback Auth `55321` e PostgreSQL `55322`, sem vínculo remoto e sem dados prévios; conferir prontidão e histórico, rodar SQL e depois as provas Go e de navegador. Reservar as portas dos serviços e dos cinco listeners do runner de navegador; a sessão web exige Auth local na porta `55321`. Capturar o status do CLI sem imprimi-lo, repassar a chave administrativa **gerada pela stack** somente ao provisionador de fixtures e nunca ao navegador, API ou logs. Usar contas fictícias e logins temporários marcados; verificar ausência das fixtures e encerrar apenas a stack descartável mesmo em caso de falha. Não resetar ou usar um projeto existente. Veja também o [guia local](desenvolvimento.md).
+| Alvo | Prova |
+| --- | --- |
+| `make ci-integration` | Sobe o Supabase no daemon descartável, roda os testes pgTAP, as provas Go de RLS e HTTP e o smoke HTTP. As provas Go registram a cobertura de `internal/db` por suíte. |
+| `make ci-e2e` | Roda as jornadas principal, Stage 2 e piloto Wallet no Chromium, seguidas da confirmação de cadastro com GoTrue e Mailpit. Quando uma jornada de navegador falha, o job publica os diagnósticos gerados pelo Playwright. |
+
+Cada job do GitHub tem seu próprio daemon local. O wrapper exige ausência de contêineres, volumes e rede do projeto antes de subir `ez-finance-go` e tenta parar apenas esse projeto mesmo se a inicialização ou os testes falharem. As guardas aceitam os named pipes do Docker Desktop no Windows e `unix:///var/run/docker.sock` no Linux. Elas rejeitam overrides de host/TLS/credenciais e continuam validando o ID imutável, o nome do projeto e os bindings dos contêineres.
+
+Para reproduzir as provas numa stack local que já está rodando, use `make test-sql`, `make integration`, `make smoke` e `make test-web-stage2-pilot` sequencialmente. A prova `make test-signup` usa um projeto descartável independente. O runner verifica o status do CLI sem imprimir as chaves e entrega a chave administrativa só ao provisionador de fixtures. Confira as portas e veja o [guia local](desenvolvimento.md).
+
 
 ## Contrato do futuro deploy
 

@@ -30,13 +30,19 @@ $verifier = New-LocalScram 'fixture-only-password'
 Assert-True ($verifier -cmatch '^SCRAM-SHA-256\$4096:[A-Za-z0-9+/]{22}==\$[A-Za-z0-9+/]{43}=:[A-Za-z0-9+/]{43}=$') 'Invalid SCRAM verifier shape.'
 Assert-True ($verifier -cne (New-LocalScram 'fixture-only-password')) 'SCRAM salts must be fresh.'
 # Fixture responses below are explicit unit-test doubles, never live stack evidence.
-$script:mockEndpoint = 'npipe:////./pipe/docker_engine'
+$script:mockLocalEndpoint = if ($IsWindows) { 'npipe:////./pipe/docker_engine' } else { 'unix:///var/run/docker.sock' }
+$script:mockEndpoint = $script:mockLocalEndpoint
+$script:mockSocketAvailable = $true
 $script:mockInfo = @{
     Id = ('a' * 64); Name = "/supabase_db_$script:LocalProject"; State = @{ Running = $true }
     NetworkSettings = @{ Ports = @{ '5432/tcp' = @(@{ HostIp = '127.0.0.1'; HostPort = $script:LocalDbPort }) } }
 }
 $script:mockStatus = @(('API_URL="{0}"' -f $script:LocalAuthUrl), 'ANON_KEY="fixture-public"', 'SERVICE_ROLE_KEY="fixture-admin"')
 function Invoke-Checked([string]$Command, [string[]]$Arguments) {
+    if ($Command -eq 'test' -and ($Arguments -join '|') -ceq '-S|/var/run/docker.sock') {
+        if (!$script:mockSocketAvailable) { throw 'Fixture Docker socket is unavailable.' }
+        return
+    }
     if ($Command -ne 'docker') { throw 'Unexpected mocked command.' }
     if ($Arguments[0] -eq 'context' -and $Arguments[1] -eq 'show') { return 'desktop-linux' }
     if ($Arguments[0] -eq 'context' -and $Arguments[1] -eq 'inspect') { return $script:mockEndpoint }
@@ -50,7 +56,18 @@ foreach ($name in 'DOCKER_HOST','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH') {
     [Environment]::SetEnvironmentVariable($name, $null, 'Process')
 }
 try {
-    Assert-True ((Get-LocalDockerEndpoint) -ceq $script:mockEndpoint) 'Must accept local Desktop pipe.'
+    Assert-True ((Get-LocalDockerEndpoint) -ceq $script:mockEndpoint) 'Must accept the native local Docker endpoint.'
+    Assert-LocalDockerEndpoint 'npipe:////./pipe/docker_engine' $true
+    Assert-LocalDockerEndpoint 'npipe:////./pipe/dockerDesktopLinuxEngine' $true
+    Assert-LocalDockerEndpoint 'unix:///var/run/docker.sock' $false
+    Assert-Throws { Assert-LocalDockerEndpoint 'unix:///var/run/docker.sock' $true } 'Windows must still require a named pipe.'
+    Assert-Throws { Assert-LocalDockerEndpoint 'npipe:////./pipe/docker_engine' $false } 'Linux must require a Unix socket.'
+    Assert-Throws { Assert-LocalDockerEndpoint 'unix:///tmp/other.sock' $false } 'Reject alternate Unix socket paths.'
+    Assert-Throws { Assert-LocalDockerEndpoint 'tcp://127.0.0.1:2375' $false } 'Reject TCP Docker, including loopback.'
+    Assert-Throws { Assert-LocalDockerEndpoint 'npipe:////server/pipe/docker_engine' $true } 'Reject nonlocal named pipes.'
+    $script:mockSocketAvailable = $false
+    Assert-Throws { Assert-LocalDockerEndpoint 'unix:///var/run/docker.sock' $false } 'Reject missing or non-socket Docker paths.'
+    $script:mockSocketAvailable = $true
     foreach ($name in 'DOCKER_HOST','DOCKER_TLS_VERIFY','DOCKER_CERT_PATH') {
         [Environment]::SetEnvironmentVariable($name, 'unit-test-override', 'Process')
         Assert-Throws { Get-LocalDockerEndpoint } "Must reject $name override."
@@ -58,7 +75,7 @@ try {
     }
     $script:mockEndpoint = 'ssh://remote'
     Assert-Throws { Get-LocalDockerEndpoint } 'Must reject remote Docker.'
-    $script:mockEndpoint = 'npipe:////./pipe/docker_engine'
+    $script:mockEndpoint = $script:mockLocalEndpoint
     Assert-True ((Get-LocalContainer $script:mockEndpoint db '5432/tcp' $script:LocalDbPort) -ceq ('a' * 64)) 'Must pin immutable ID.'
     $script:mockInfo.Name = '/supabase_db_other'
     Assert-Throws { Get-LocalStack } 'Must reject another stack.'
@@ -76,6 +93,18 @@ try {
     $script:mockStatus = @(('API_URL="{0}"' -f $script:LocalAuthUrl))
     Assert-Throws { Get-LocalKeys } 'Must reject missing public key.'
 } finally { foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') } }
+$priorTmp = $env:TMPDIR
+$priorLocalAppData = $env:LOCALAPPDATA
+try {
+    $env:TMPDIR = $null
+    $env:LOCALAPPDATA = [IO.Path]::GetTempPath()
+    Assert-True ((Get-LocalScratchDirectory 'EzFinance/api' $true) -ceq (Join-Path $env:LOCALAPPDATA 'EzFinance/api')) 'Retain Windows scratch fallback.'
+    Assert-True ((Get-LocalScratchDirectory 'EzFinance/api' $false) -ceq [IO.Path]::GetTempPath()) 'Use the platform temporary directory on Linux.'
+    $env:TMPDIR = Join-Path ([IO.Path]::GetTempPath()) 'ez-ci-tmp-fixture'
+    Assert-True ((Get-LocalScratchDirectory 'EzFinance/api' $false) -ceq $env:TMPDIR) 'Honor TMPDIR on Linux.'
+} finally { $env:TMPDIR = $priorTmp; $env:LOCALAPPDATA = $priorLocalAppData }
+Assert-True ((Get-LocalExecutableName 'api' $true) -ceq 'api.exe') 'Windows binary name must retain .exe.'
+Assert-True ((Get-LocalExecutableName 'api' $false) -ceq 'api') 'Linux binary name must omit .exe.'
 & {
     . (Join-Path $PSScriptRoot 'dev.ps1')
     $calls = [Collections.Generic.List[string]]::new()
@@ -147,5 +176,5 @@ try {
     } finally { $env:EZ_WEB_TEST_STAGE2 = $priorStage }
 }
 Write-Host "OK: $script:passed PowerShell helper assertions (offline; no stack changes)."
-& node --test (Join-Path $PSScriptRoot 'smoke-http.test.mjs')
+& node --test (Join-Path $PSScriptRoot 'smoke-http.test.mjs') (Join-Path $PSScriptRoot 'browser-local.test.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Node helper tests failed.' }

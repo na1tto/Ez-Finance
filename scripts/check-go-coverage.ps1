@@ -32,7 +32,7 @@ try {
     }
 
     $highThreshold = @('ez-finance/api/internal/finance', 'ez-finance/api/internal/receipts', 'ez-finance/api/internal/httpapi')
-    $excluded = @('ez-finance/api/internal/db', 'ez-finance/api/internal/env')
+    $excluded = 'ez-finance/api/internal/db'
     foreach ($package in $highThreshold) {
         if (!$packages.ContainsKey($package) -or !$packages[$package].Total) { throw "Missing Go coverage for $package." }
     }

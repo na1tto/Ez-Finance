@@ -135,7 +135,13 @@ build-web:
 	npm --prefix web run build
 
 # Provas locais
-.PHONY: test-sql integration test-rls test-expenses test-monthly test-transactions test-signup test-web-signup test-web test-web-stage2 test-web-stage2-pilot smoke
+.PHONY: ci-integration ci-e2e test-sql integration test-rls test-expenses test-monthly test-transactions test-signup test-web-signup test-web test-web-stage2 test-web-stage2-pilot smoke
+
+ci-integration:
+	@$(PWSH) -NoLogo -NoProfile -File scripts/ci-stack.ps1 integration
+
+ci-e2e:
+	@$(PWSH) -NoLogo -NoProfile -File scripts/ci-stack.ps1 e2e
 
 # Executar os testes pgTAP.
 test-sql:

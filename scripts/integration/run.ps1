@@ -11,7 +11,7 @@ For the monthly or CRUD HTTP proof, use -Monthly or -Transactions instead of -Ex
 HTTP modes use a separate disposable login and two real Auth accounts.
 Cleanup requires matching run markers on the role and any test users it finds.
 If it refuses, inspect manually; do not reset the DB or delete by UUID/name alone.
-Requires Docker Desktop (local Windows pipe), PostgreSQL and Go. Setup/cleanup
+Requires a local Docker daemon, PostgreSQL and Go. Setup/cleanup
 use the container's Unix socket. The test uses only the disposable login, over
 loopback; do not forward this port or run against an untrusted local stack.
 #>
@@ -106,6 +106,7 @@ COMMIT;
     $start.WorkingDirectory = Join-Path $script:RepoRoot 'api'
     $start.UseShellExecute = $false
     foreach ($arg in 'test','-tags=integration','-count=1','-v') { $start.ArgumentList.Add($arg) }
+    if ($env:EZ_DB_COVERAGE -eq '1') { $start.ArgumentList.Add('-coverpkg=./internal/db') }
     foreach ($name in @($start.Environment.Keys)) {
         if ($name -match '^(PG.*|DATABASE_URL|GOFLAGS|EZ_AUTH_TEST_SERVICE_ROLE_KEY|SUPABASE_SERVICE_ROLE_KEY)$') {
             [void]$start.Environment.Remove($name)

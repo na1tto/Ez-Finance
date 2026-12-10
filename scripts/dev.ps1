@@ -42,6 +42,8 @@ make api / web             Run API / web in foreground (separate terminals)
 make check                 Offline format/helpers/Go/web tests and builds (RACE=-race optional)
 make test / build          Unit tests+vet / production builds
 make integration           RLS and HTTP expense/monthly/CRUD fixtures; stack must be running
+make ci-integration        SQL, Go probes and HTTP smoke on a fresh Docker daemon
+make ci-e2e                Core, Stage 2, Wallet pilot and signup on a fresh Docker daemon
 make test-signup           Real signup confirmation in an isolated local stack
 make test-web[-stage2]     Browser fixtures; stack must be running
 make test-web-stage2-pilot Stage 2 browser fixtures; require the Wallet pilot to pass

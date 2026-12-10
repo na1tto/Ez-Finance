@@ -39,10 +39,10 @@ COMMIT;
     $env:DATABASE_URL = "postgres://${role}:${password}@$script:LocalDbHost/postgres?sslmode=disable&connect_timeout=2"
     Write-Host "Login dedicado desta execução: $role"
     # Run the built executable directly: go run can leave its child alive on Windows.
-    $scratch = if ($env:TMPDIR) { $env:TMPDIR } else { Join-Path $env:LOCALAPPDATA 'EzFinance/api' }
+    $scratch = Get-LocalScratchDirectory 'EzFinance/api'
     $buildDirectory = Join-Path $scratch "ez-api-$id"
     $null = New-Item -ItemType Directory -Path $buildDirectory -Force
-    $executable = Join-Path $buildDirectory 'api.exe'
+    $executable = Join-Path $buildDirectory (Get-LocalExecutableName 'api')
     try {
         Invoke-Checked go @('build', '-o', $executable, './cmd/api')
         & $executable
