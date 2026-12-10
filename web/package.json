@@ -7,6 +7,8 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "test:contrast": "node tests/e2e/visual-contrast.mjs",
+    "test:signup-mock": "node tests/e2e/signup-browser.mjs",
+    "test:signup-zoom": "node tests/e2e/signup-zoom-browser.mjs",
     "build": "npm run typecheck && vite build"
   },
   "dependencies": {
