@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, createTransaction, getTransaction, mutateTransaction, verifyOperation, type Operation } from '../api'
-import { today } from '../finance/model/dates'
-import { draftFromItem, emptyTransaction, normalizeTransaction, type Draft, type Item, type Kind, type TransactionDraft, type TransactionFields } from '../finance/model/transaction'
+import { today } from '../model/dates'
+import { draftFromItem, emptyTransaction, normalizeTransaction, type Draft, type Item, type Kind, type TransactionDraft, type TransactionFields } from '../model/transaction'
 
 type Editor = { mode: 'create' } | { mode: 'loading'; id: string } | { mode: 'error'; id: string; unavailable: boolean } | { mode: 'edit'; item: Item }
 type Mutation = { action: 'create'; item: Item } | { action: 'update'; operation: Operation; body: TransactionFields } | { action: 'delete'; operation: Operation }
