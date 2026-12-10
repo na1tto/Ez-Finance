@@ -9,7 +9,6 @@ api/*.exe
 !web/.env.example
 supabase/.branches/
 supabase/.temp/
-/AGENTS.md
 /IDEA.md
 # Documentos internos permanecem locais; liberar apenas engenharia para o clone.
 /docs/*
@@ -27,7 +26,6 @@ supabase/.temp/
 /REFACTOR_PLAN.md
 /REFACTOR_BATCHES.md
 /REFACTOR_REPORT_*.md
-/CLAUDE.md
 
 # Protótipos visuais locais e seus testes (não publicar)
 /prototypes/
