@@ -44,8 +44,8 @@ func (app *Handler) Routes() http.Handler {
 	r.Route("/v1", func(r chi.Router) {
 		r.Get("/health", app.healthCheckHandler)
 		r.Get("/ready", app.readinessCheckHandler)
-		r.Post("/expenses", app.createExpenseHandler)
-		r.Post("/incomes", app.createIncomeHandler)
+		r.Post("/expenses", app.createHandler(finance.ExpenseKind))
+		r.Post("/incomes", app.createHandler(finance.IncomeKind))
 		r.Get("/transactions/{id}", app.getTransactionHandler)
 		r.Put("/transactions/{id}", app.replaceTransactionHandler)
 		r.Delete("/transactions/{id}", app.deleteTransactionHandler)

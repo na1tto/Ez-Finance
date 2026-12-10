@@ -14,14 +14,6 @@ import (
 
 const operationIDHeader = "X-Operation-Id"
 
-type transactionFieldsRequest struct {
-	Kind        string
-	Description string
-	AmountCents int64
-	OccurredOn  string
-	CategoryID  string
-}
-
 type operationReceiptResponse struct {
 	OperationID string `json:"operationId"`
 	ID          string `json:"id"`
@@ -63,7 +55,7 @@ func (app *Handler) replaceTransactionHandler(w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	fields, ok := decodeTransactionFields(http.MaxBytesReader(w, r.Body, maxTransactionBody), nil)
+	fields, ok := decodeTransactionFields(http.MaxBytesReader(w, r.Body, maxTransactionBody))
 	if !ok {
 		writeError(w, http.StatusBadRequest, "invalid_input")
 		return
@@ -90,21 +82,19 @@ func (app *Handler) deleteTransactionHandler(w http.ResponseWriter, r *http.Requ
 	writeOperationReceipt(w, receipt, err)
 }
 
-func decodeTransactionFields(body io.Reader, id *string) (finance.TransactionFields, bool) {
-	var input transactionFieldsRequest
+func decodeTransactionFields(body io.Reader) (finance.TransactionFields, bool) {
+	var kind, description, occurredOn, categoryID string
+	var amountCents int64
 	fields := map[string]any{
-		"kind": &input.Kind, "description": &input.Description, "amountCents": &input.AmountCents,
-		"occurredOn": &input.OccurredOn, "categoryId": &input.CategoryID,
-	}
-	if id != nil {
-		fields["id"] = id
+		"kind": &kind, "description": &description, "amountCents": &amountCents,
+		"occurredOn": &occurredOn, "categoryId": &categoryID,
 	}
 	if !decodeRequiredFields(body, fields) {
 		return finance.TransactionFields{}, false
 	}
 	return finance.NormalizeTransactionFields(finance.TransactionFields{
-		Kind: input.Kind, Description: input.Description, AmountCents: input.AmountCents,
-		OccurredOn: input.OccurredOn, CategoryID: input.CategoryID,
+		Kind: kind, Description: description, AmountCents: amountCents,
+		OccurredOn: occurredOn, CategoryID: categoryID,
 	}, time.Now())
 }
 
