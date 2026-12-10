@@ -1,6 +1,8 @@
 import { FinanceScreen } from './FinanceScreen'
 import { configurationError, useSession } from './session'
-import { AuthFrame, AuthScreen } from './AuthScreen'
+import { AccessScreen } from './auth/AccessScreen'
+import { AuthFrame } from './auth/AuthFrame'
+import { CallbackScreen } from './auth/CallbackScreen'
 import { Brand } from './ui/Brand'
 import { dialogActions, feedback, panel, primary, secondary, title } from './ui/classes'
 import { clearArea, isAuthCallbackPath } from './routes'
@@ -17,7 +19,7 @@ export function App() {
     void auth.signOut()
   }
   return <main className={`stage min-h-screen bg-(--canvas) text-(--ink) ${identity ? '' : 'p-[clamp(1rem,4vw,2.5rem)]'}`}>
-    {callback ? <AuthFrame><AuthScreen signIn={auth.signIn} signUp={auth.signUp} verify={auth.verify} message={auth.failure} /></AuthFrame>
+    {callback ? <AuthFrame><CallbackScreen verify={auth.verify} message={auth.failure} /></AuthFrame>
       : identity ? <FinanceScreen key={identity.epoch} email={identity.session.user.email} token={identity.session.access_token}
       lifetime={identity.lifetime.signal} expire={auth.expire} signOut={signOut} />
       : configurationError || auth.pending || auth.verifyingError ? <section className={entrance} aria-labelledby="session-title">
@@ -27,7 +29,7 @@ export function App() {
           : <p className={intro} role="status">Verificando sessão…</p>}
         {auth.verifyingError ? <div className={dialogActions}><button className={primary} onClick={auth.retry}>Tentar novamente</button>
           <button className={secondary} onClick={() => { void auth.signOut() }}>Voltar para a entrada</button></div> : null}
-      </section> : <AuthFrame><AuthScreen signIn={auth.signIn} signUp={auth.signUp} verify={auth.verify} message={auth.failure} /></AuthFrame>}
+      </section> : <AuthFrame><AccessScreen signIn={auth.signIn} signUp={auth.signUp} message={auth.failure} /></AuthFrame>}
     {!identity && <footer className="mx-auto mt-6 w-fit text-sm"><a className="inline-flex min-h-11 items-center px-2" href="/diagnostico">Diagnóstico local</a></footer>}
   </main>
 }
