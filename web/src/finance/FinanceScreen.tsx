@@ -8,8 +8,8 @@ import { SettingsPanel } from './settings/SettingsPanel'
 import { useMonthly } from './useMonthly'
 import type { Category } from './model/categories'
 import { useBalanceCount } from './useBalanceCount'
+import { useReportMotion } from './useReportMotion'
 import { replaceArea, viewFromUrl } from '../routes'
-import { playOnce } from '../ui/motion'
 import { Toast, type ToastMessage } from '../ui/Toast'
 
 type Props = {
@@ -71,10 +71,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
   } | null>(null)
   const [destination, setDestination] = useState<'ledger-title' | `category-${Category}` | null>(null)
 
-  const animatedSave = useRef<typeof controller.saved>(null)
-  const report = useRef<HTMLDivElement>(null)
   const balanceVisual = useRef<HTMLSpanElement>(null)
-  const revealed = useRef<typeof monthly.display>(undefined)
 
   const countedResult = useBalanceCount({
     display: monthly.display,
@@ -82,23 +79,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
     view,
     visualRef: balanceVisual,
   })
-
-  useEffect(() => {
-    const result = monthly.display
-    if (!result?.data || monthly.failed || revealed.current === result) return
-    revealed.current = result
-    const node = report.current
-    if (node && countedResult.current !== result) return playOnce(node, 'confirmed-report', 'editorial-reveal')
-  }, [monthly.display, monthly.failed, view])
-
-  useEffect(() => {
-    const saved = controller.saved
-    if (monthly.loading || monthly.failed || !saved?.highlightId || animatedSave.current === saved) return
-    animatedSave.current = saved
-    const row = showEditor && document.getElementById(`entry-${saved.highlightId}`)?.closest('button')
-    if (!row || !report.current?.contains(row)) return
-    return playOnce(row, 'saved-row', 'editorial-saved')
-  }, [view, showEditor, monthly.loading, monthly.failed, monthly.display, controller.saved])
+  const report = useReportMotion({ monthly, view, showEditor, saved: controller.saved, countedResult })
 
   useEffect(() => {
     if (monthly.loading || !destination) return
