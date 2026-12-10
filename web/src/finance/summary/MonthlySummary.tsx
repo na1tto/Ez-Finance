@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState, type Ref } from 'react'
+import { useRef, useState, type Ref } from 'react'
 import { categories, type Category } from '../model/categories'
 import { monthLabel } from '../model/dates'
 import { MonthlyChart } from '../chart/MonthlyChart'
 import type { useMonthly } from '../useMonthly'
 import { feedback, notice, panel, secondary, summaryAction } from '../../ui/classes'
-import { Icon } from '../../ui/Icon'
 import { BalanceCard } from './BalanceCard'
+import { BalanceHelp } from './BalanceHelp'
 import { CategoryReading } from './CategoryReading'
 import { Ledger } from './Ledger'
 import { Metric } from './Metric'
 import { ScopeFilters } from './ScopeFilters'
+import { useRetryFocus } from './useRetryFocus'
 
 export function MonthlySummary({
   monthly,
@@ -39,44 +40,7 @@ export function MonthlySummary({
   const scope = useRef<HTMLDivElement>(null)
   const [balanceHelpOpen, setBalanceHelpOpen] = useState(false)
   const retryButton = useRef<HTMLButtonElement>(null)
-  const retryFocus = useRef<{ query: typeof query; listener: AbortController } | null>(null)
-
-  useEffect(
-    () => () => {
-      retryFocus.current?.listener.abort()
-      retryFocus.current = null
-    },
-    [view],
-  )
-
-  useEffect(() => {
-    const attempt = retryFocus.current
-    if (!attempt) return
-    const matches =
-      query.month === attempt.query.month &&
-      query.category === attempt.query.category &&
-      query.revision === attempt.query.revision
-    if (matches && monthly.loading && !attempt.listener.signal.aborted) return
-    retryFocus.current = null
-    const restore = matches && !attempt.listener.signal.aborted
-    attempt.listener.abort()
-    if (restore) (monthly.failed ? retryButton.current : scope.current)?.focus()
-  }, [query, monthly.loading, monthly.failed])
-
-  function retry(trigger: HTMLButtonElement) {
-    retryFocus.current?.listener.abort()
-    const listener = new AbortController()
-    retryFocus.current = { query: { ...query, revision: query.revision + 1 }, listener }
-    // A removed button leaves focus on body; moving to another control cancels the handoff.
-    document.addEventListener(
-      'focusin',
-      event => {
-        if (event.target !== trigger && event.target !== document.body) listener.abort()
-      },
-      { signal: listener.signal },
-    )
-    monthly.reload()
-  }
+  const retry = useRetryFocus({ monthly, view, retryButton, scope })
   return (
     <section aria-labelledby="monthly-title" className="min-w-0">
       <ScopeFilters
@@ -174,36 +138,7 @@ export function MonthlySummary({
                   <Metric name="Receitas" cents={data.totals.incomeCents} wallet={wallet} />
                   <Metric name="Despesas" cents={data.totals.expenseCents} wallet={wallet} />
                 </dl>
-                <details
-                  open={balanceHelpOpen}
-                  onToggle={event => setBalanceHelpOpen(event.currentTarget.open)}
-                  className="balance-help mt-2 border-t border-(--line) text-sm"
-                >
-                  <summary
-                    className="control-motion flex min-h-11 cursor-pointer items-center justify-between gap-2 py-3 font-bold text-(--action-hover) [&::-webkit-details-marker]:hidden"
-                    onClick={event => {
-                      const details = event.currentTarget.closest('details')
-                      if (details)
-                        details.classList.toggle(
-                          'user-open',
-                          !details.open && matchMedia('(prefers-reduced-motion: no-preference)').matches,
-                        )
-                    }}
-                  >
-                    Como o saldo é calculado?
-                    <Icon name="chevronDown" className="balance-chevron size-4" />
-                  </summary>
-                  <p
-                    className="pb-3 text-(--body-ink)"
-                    onAnimationEnd={event => {
-                      if (event.animationName === 'editorial-explanation')
-                        event.currentTarget.parentElement?.classList.remove('user-open')
-                    }}
-                  >
-                    O saldo é o total de receitas menos o total de despesas do mês e da categoria exibidos. Ao filtrar,
-                    só entram os lançamentos desse recorte.
-                  </p>
-                </details>
+                <BalanceHelp open={balanceHelpOpen} onOpenChange={setBalanceHelpOpen} />
               </div>
               <div
                 className={
