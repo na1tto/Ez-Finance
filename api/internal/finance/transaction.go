@@ -11,6 +11,9 @@ const (
 	ExpenseKind = "expense"
 )
 
+// maxAmountCents is the largest amount a single transaction may carry.
+const maxAmountCents = 99_999_999
+
 var (
 	ErrCreateConflict      = errors.New("transaction UUID conflict")
 	ErrTransactionNotFound = errors.New("transaction or operation receipt not found")
@@ -63,7 +66,7 @@ func NormalizeTransactionFields(input TransactionFields, now time.Time) (Transac
 	case ExpenseKind:
 		categoryOK = ValidExpenseCategory(input.CategoryID)
 	}
-	if !categoryOK || input.AmountCents < 1 || input.AmountCents > 99_999_999 {
+	if !categoryOK || input.AmountCents < 1 || input.AmountCents > maxAmountCents {
 		return TransactionFields{}, false
 	}
 	input.Description = strings.Trim(input.Description, descriptionTrimSet)
