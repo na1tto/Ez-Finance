@@ -1,6 +1,6 @@
 import { panelEdge } from '../../ui/classes'
 import { Icon } from '../../ui/Icon'
-import { money } from '../../finance'
+import { money } from '../model/money'
 
 const metric = `min-w-0 rounded-xl p-4 [overflow-wrap:anywhere] sm:p-5 ${panelEdge}`
 

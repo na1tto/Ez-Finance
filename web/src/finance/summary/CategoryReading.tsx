@@ -1,4 +1,6 @@
-import { categories, money, type Category, type Item } from '../../finance'
+import { categories, type Category } from '../model/categories'
+import { money } from '../model/money'
+import type { Item } from '../model/transaction'
 import { subtitle, summaryAction } from '../../ui/classes'
 
 export function CategoryReading({ items, category, openCategory }: { items: Item[]; category: Category | ''; openCategory?: (category: Category) => void }) {

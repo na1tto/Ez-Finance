@@ -1,4 +1,5 @@
-import { money, type Monthly } from '../../finance'
+import { money } from '../model/money'
+import type { Monthly } from '../model/transaction'
 import { eyebrow, panel, subtitle } from '../../ui/classes'
 import { Icon } from '../../ui/Icon'
 

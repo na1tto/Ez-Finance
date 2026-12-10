@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
-import { categories, monthLabel, type Category } from '../../finance'
+import { categories, type Category } from '../model/categories'
+import { monthLabel } from '../model/dates'
 import { MonthlyChart } from '../chart/MonthlyChart'
 import type { useMonthly } from '../useMonthly'
 import { feedback, notice, panel, secondary, summaryAction } from '../../ui/classes'

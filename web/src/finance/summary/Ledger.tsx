@@ -1,4 +1,7 @@
-import { categories, dayLabel, money, type Category, type Item } from '../../finance'
+import { categories, type Category } from '../model/categories'
+import { dayLabel } from '../model/dates'
+import { money } from '../model/money'
+import type { Item } from '../model/transaction'
 import { panel, subtitle } from '../../ui/classes'
 import { Icon } from '../../ui/Icon'
 import { ReceiptArt } from '../../ui/ReceiptArt'

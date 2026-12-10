@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
-import { balanceSign, money } from '../finance'
+import { balanceSign, money } from './model/money'
 import type { FinanceView } from './shell/FinanceShell'
 import type { useMonthly } from './useMonthly'
 

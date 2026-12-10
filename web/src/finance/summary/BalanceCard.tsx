@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { balanceSign, money } from '../../finance'
+import { balanceSign, money } from '../model/money'
 import { Icon } from '../../ui/Icon'
 
 export function BalanceCard({ cents, wallet, visual }: { cents: number; wallet: boolean; visual: Ref<HTMLSpanElement> }) {

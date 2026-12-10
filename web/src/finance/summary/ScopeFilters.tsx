@@ -1,5 +1,6 @@
 import type { Ref } from 'react'
-import { expenseCategories, incomeCategories, monthLabel, moveMonth, today, type Category } from '../../finance'
+import { expenseCategories, incomeCategories, type Category } from '../model/categories'
+import { monthLabel, moveMonth, today } from '../model/dates'
 import { field, label, panel, secondary, summaryAction } from '../../ui/classes'
 
 const monthButton = `${secondary} min-w-11 text-xl leading-none`
