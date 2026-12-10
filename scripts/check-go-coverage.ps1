@@ -3,7 +3,7 @@ param([switch]$Race)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'local.ps1')
 
-$profile = [IO.Path]::GetTempFileName()
+$coverageProfile = [IO.Path]::GetTempFileName()
 try {
     $arguments = @('-C', (Join-Path $script:RepoRoot 'api'))
     if ($env:GO_TEST_JUNIT) {
@@ -11,12 +11,12 @@ try {
     } else {
         $arguments += 'test'
     }
-    $arguments += "-coverprofile=$profile"
+    $arguments += "-coverprofile=$coverageProfile"
     if ($Race) { $arguments += '-race' }
     Invoke-Checked go ($arguments + './...')
 
     $packages = @{}
-    $profileLines = @(Get-Content -LiteralPath $profile)
+    $profileLines = @(Get-Content -LiteralPath $coverageProfile)
     if ($profileLines.Count -lt 2 -or $profileLines[0] -cnotmatch '^mode: (set|count|atomic)$') {
         throw 'Invalid or empty Go coverage profile.'
     }
@@ -47,5 +47,5 @@ try {
     }
     if ($failed.Count) { throw "Go coverage below minimum: $($failed -join ', ')" }
 } finally {
-    Remove-Item -LiteralPath $profile
+    Remove-Item -LiteralPath $coverageProfile
 }
