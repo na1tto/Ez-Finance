@@ -1,3 +1,5 @@
+import * as v from 'valibot'
+import { ItemSchema, MonthlySchema, ReceiptSchema } from './apiSchemas'
 import type { Category } from './model/categories'
 import { today } from './model/dates'
 import {
@@ -36,23 +38,18 @@ async function request(
     signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
   })
   if (!response.ok) throw new ApiError(response.status)
-  return { status: response.status, data: await response.json() }
+  return { status: response.status, data: (await response.json()) as unknown }
 }
 
 export async function getMonthly(access: Access, month: string, category: Category | ''): Promise<Monthly> {
   const query = new URLSearchParams({ month })
   if (category) query.set('categoryId', category)
   const { data, status } = await request(`/v1/monthly?${query}`, access)
-  if (
-    status !== 200 ||
-    data?.month !== month ||
-    !Array.isArray(data.items) ||
-    !data.totals ||
-    ![data.totals.incomeCents, data.totals.expenseCents, data.totals.balanceCents].every(Number.isSafeInteger)
-  ) {
+  const parsed = v.safeParse(MonthlySchema, data)
+  if (status !== 200 || !parsed.success || parsed.output.month !== month) {
     throw new Error('Resposta mensal inesperada')
   }
-  return data
+  return parsed.output
 }
 
 export async function createTransaction(access: Access, item: Item): Promise<Item> {
@@ -61,49 +58,41 @@ export async function createTransaction(access: Access, item: Item): Promise<Ite
     method: 'POST',
     body: kind === 'expense' ? expense : item,
   })
+  const parsed = v.safeParse(ItemSchema, data)
   if (
     (status !== 200 && status !== 201) ||
-    !data ||
-    !Object.entries(item).every(([key, value]) => data[key] === value)
+    !parsed.success ||
+    !(Object.keys(item) as (keyof Item)[]).every(key => parsed.output[key] === item[key])
   ) {
     throw new Error('Gravação não confirmada')
   }
-  return data
+  return parsed.output
 }
 
 const transactionPath = (id: string) => `/v1/transactions/${encodeURIComponent(id)}`
 
 export async function getTransaction(access: Access, id: string): Promise<Item> {
   const { data, status } = await request(transactionPath(id), access)
+  const parsed = v.safeParse(ItemSchema, data)
   if (
     status !== 200 ||
-    data?.id !== id ||
-    (data.kind !== 'expense' && data.kind !== 'income') ||
-    typeof data.description !== 'string' ||
-    typeof data.occurredOn !== 'string' ||
-    typeof data.categoryId !== 'string' ||
-    !Number.isSafeInteger(data.amountCents) ||
-    'field' in normalizeTransaction(draftFromItem(data), today())
+    !parsed.success ||
+    parsed.output.id !== id ||
+    'field' in normalizeTransaction(draftFromItem(parsed.output), today())
   ) {
     throw new Error('Lançamento inesperado')
   }
-  return data
+  return parsed.output
 }
 
 function requireReceipt({ status, data }: { status: number; data: unknown }, { id, operationId, method }: Operation) {
+  const parsed = v.safeParse(ReceiptSchema, data)
   if (
     status !== 200 ||
-    !data ||
-    typeof data !== 'object' ||
-    Object.keys(data).length !== 3 ||
-    !(
-      'id' in data &&
-      data.id === id &&
-      'operationId' in data &&
-      data.operationId === operationId &&
-      'method' in data &&
-      data.method === method
-    )
+    !parsed.success ||
+    parsed.output.id !== id ||
+    parsed.output.operationId !== operationId ||
+    parsed.output.method !== method
   ) {
     throw new Error('Operação não confirmada')
   }

@@ -1,7 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
+import * as v from 'valibot'
 
-const url = import.meta.env.VITE_SUPABASE_URL
-const publicKey = import.meta.env.VITE_SUPABASE_PUBLIC_KEY
+// O Vite tipa as variáveis VITE_* como any; aqui elas viram texto (vazio quando ausentes).
+const text = (value: unknown) => (typeof value === 'string' ? value : '')
+const url = text(import.meta.env.VITE_SUPABASE_URL)
+const publicKey = text(import.meta.env.VITE_SUPABASE_PUBLIC_KEY)
+const JwtPayloadSchema = v.object({ role: v.literal('anon') })
 export const storageKey = 'ez-finance-local-auth-v1'
 
 function configure() {
@@ -17,8 +21,8 @@ function configure() {
   // Reject privileged legacy JWT keys as well as modern secret keys.
   if (!publicKey.startsWith('sb_publishable_')) {
     try {
-      if (JSON.parse(atob(publicKey.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role !== 'anon')
-        throw new Error()
+      const payload: unknown = JSON.parse(atob((publicKey.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/')))
+      if (!v.is(JwtPayloadSchema, payload)) throw new Error()
     } catch {
       return { error: 'Use somente a chave pública (publishable ou anon) do Supabase local.' }
     }

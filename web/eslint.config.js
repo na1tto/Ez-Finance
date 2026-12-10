@@ -40,12 +40,6 @@ export default tseslint.config(
     rules: {
       // `const { id: _id, ...rest } = x` é o jeito idiomático de omitir um campo.
       '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
-      // Temporário (F2 → F3): respostas da API e do Auth ainda sem schema; viram erro com o valibot.
-      '@typescript-eslint/no-unsafe-argument': 'warn',
-      '@typescript-eslint/no-unsafe-assignment': 'warn',
-      '@typescript-eslint/no-unsafe-call': 'warn',
-      '@typescript-eslint/no-unsafe-member-access': 'warn',
-      '@typescript-eslint/no-unsafe-return': 'warn',
     },
   },
   {
