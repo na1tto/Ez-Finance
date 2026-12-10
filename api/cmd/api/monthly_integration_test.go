@@ -67,7 +67,7 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	defer cancel()
 	dsn := url.URL{
-		Scheme: "postgres", User: url.UserPassword(expenseProbeLogin, password),
+		Scheme: "postgres", User: url.UserPassword(probeLogin, password),
 		Host:     env.GetString("EZ_TEST_DB_HOST", "127.0.0.1:55322"),
 		Path:     "/postgres",
 		RawQuery: "sslmode=disable&connect_timeout=3",
@@ -77,7 +77,7 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 		t.Fatal("could not configure local monthly probe pool")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	assertExpenseProbeRole(t, ctx, pool)
+	assertProbeRole(t, ctx, pool)
 	t.Cleanup(func() { removeProbeRows(t, pool, accounts, ids) })
 	verifier, err := auth.New(env.GetString("EZ_TEST_AUTH_URL", "http://127.0.0.1:55321"), publicKey, 3*time.Second)
 	if err != nil {
@@ -125,7 +125,7 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 	t.Cleanup(server.Close)
 	client := server.Client()
 	client.Timeout = 10 * time.Second
-	payload := expenseProbePayload{
+	payload := probePayload{
 		ID: first.ID, Description: first.Description, AmountCents: int(first.AmountCents),
 		OccurredOn: first.OccurredOn, CategoryID: first.CategoryID,
 	}

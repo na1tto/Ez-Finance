@@ -49,7 +49,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
 	dsn := url.URL{
-		Scheme: "postgres", User: url.UserPassword(expenseProbeLogin, password),
+		Scheme: "postgres", User: url.UserPassword(probeLogin, password),
 		Host:     env.GetString("EZ_TEST_DB_HOST", "127.0.0.1:55322"),
 		Path:     "/postgres",
 		RawQuery: "sslmode=disable&connect_timeout=3",
@@ -59,7 +59,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		t.Fatal("could not configure local probe pool")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	assertExpenseProbeRole(t, ctx, pool)
+	assertProbeRole(t, ctx, pool)
 	t.Cleanup(func() { removeProbeRows(t, pool, accounts, ids) })
 	verifier, err := auth.New(env.GetString("EZ_TEST_AUTH_URL", "http://127.0.0.1:55321"), publicKey, 3*time.Second)
 	if err != nil {
@@ -83,10 +83,10 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 	client := testServer.Client()
 	client.Timeout = 8 * time.Second
 	type request struct{ method, path, opID, body string }
-	call := func(who probeAccount, r request) expenseProbeResponse {
+	call := func(who probeAccount, r request) probeResponse {
 		req, err := http.NewRequestWithContext(ctx, r.method, testServer.URL+r.path, strings.NewReader(r.body))
 		if err != nil {
-			return expenseProbeResponse{err: err}
+			return probeResponse{err: err}
 		}
 		req.Close = true
 		req.Header.Set("Authorization", "Bearer "+who.token)
@@ -98,11 +98,11 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		}
 		res, err := client.Do(req)
 		if err != nil {
-			return expenseProbeResponse{err: err}
+			return probeResponse{err: err}
 		}
 		defer res.Body.Close()
 		body, err := io.ReadAll(io.LimitReader(res.Body, 8192))
-		return expenseProbeResponse{status: res.StatusCode, body: body, err: err}
+		return probeResponse{status: res.StatusCode, body: body, err: err}
 	}
 	lose := func(t *testing.T, r request, status int) {
 		t.Helper()
@@ -143,10 +143,10 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		read := request{method: "GET", path: transactionProbePath + ids[0]}
 		assertTransactionProbeJSON(t, call(a, read), 200, body)
 		assertTransactionProbeJSON(t, call(a, create), 200, body)
-		assertExpenseProbeError(t, call(b, read), 404, "not_found")
-		assertExpenseProbeError(t, call(b, create), 409, "conflict")
+		assertProbeError(t, call(b, read), 404, "not_found")
+		assertProbeError(t, call(b, create), 409, "conflict")
 		create.body = strings.Replace(body, "4200", "4201", 1)
-		assertExpenseProbeError(t, call(a, create), 409, "conflict")
+		assertProbeError(t, call(a, create), 409, "conflict")
 	})
 
 	t.Run("foreign_and_missing_mutations_share_404", func(t *testing.T) {
@@ -154,12 +154,12 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		foreign := transactionProbePath + ids[1]
 		missing := transactionProbePath + "b1f06380-f98e-4cb1-90ab-acaed071673e"
 		for i, path := range []string{foreign, missing} {
-			assertExpenseProbeError(t, call(b, request{method: "GET", path: path}), 404, "not_found")
-			assertExpenseProbeError(t, call(b, request{method: "PUT", path: path, opID: opID(10 + i), body: replacement}),
+			assertProbeError(t, call(b, request{method: "GET", path: path}), 404, "not_found")
+			assertProbeError(t, call(b, request{method: "PUT", path: path, opID: opID(10 + i), body: replacement}),
 				404, "not_found")
-			assertExpenseProbeError(t, call(b, request{method: "DELETE", path: path, opID: opID(12 + i)}),
+			assertProbeError(t, call(b, request{method: "DELETE", path: path, opID: opID(12 + i)}),
 				404, "not_found")
-			assertExpenseProbeError(t, call(b, request{method: "GET", path: path, opID: opID(12 + i)}),
+			assertProbeError(t, call(b, request{method: "GET", path: path, opID: opID(12 + i)}),
 				404, "not_found")
 		}
 		assertTransactionProbeJSON(t, call(a, request{method: "GET", path: foreign}),
@@ -176,7 +176,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 			`"totals":{"incomeCents":4200,"expenseCents":0,"balanceCents":4200}}`
 		assertTransactionProbeJSON(t, call(a, oldMonth), 200, before)
 		readReceipt := request{method: "GET", path: path, opID: op}
-		assertExpenseProbeError(t, call(a, readReceipt), 404, "not_found") // A live row is not proof.
+		assertProbeError(t, call(a, readReceipt), 404, "not_found") // A live row is not proof.
 		createdAt := transactionCreatedAt(t, ctx, pool, a.id, id)
 		put := request{method: "PUT", path: path, opID: op, body: replacement}
 		lose(t, put, 200)
@@ -187,10 +187,10 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		}
 		receipt := fmt.Sprintf(`{"id":%q,"operationId":%q,"method":"PUT"}`, id, op)
 		assertTransactionProbeJSON(t, call(a, readReceipt), 200, receipt)
-		assertExpenseProbeError(t, call(b, readReceipt), 404, "not_found")
-		assertExpenseProbeError(t, call(a, request{method: "GET", path: transactionProbePath + ids[1], opID: op}), 404, "not_found")
-		assertExpenseProbeError(t, call(a, put), 409, "conflict")
-		assertExpenseProbeError(t, call(a, request{method: "DELETE", path: path, opID: op}), 409, "conflict")
+		assertProbeError(t, call(b, readReceipt), 404, "not_found")
+		assertProbeError(t, call(a, request{method: "GET", path: transactionProbePath + ids[1], opID: op}), 404, "not_found")
+		assertProbeError(t, call(a, put), 409, "conflict")
+		assertProbeError(t, call(a, request{method: "DELETE", path: path, opID: op}), 409, "conflict")
 		assertTransactionProbeJSON(t, call(a, readReceipt), 200, receipt)
 
 		const empty = `{"month":"2000-01","items":[],` +
@@ -206,13 +206,13 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		seedExpense(t, id)
 		path := transactionProbePath + id
 		lose(t, request{method: "DELETE", path: path, opID: op}, 200)
-		assertExpenseProbeError(t, call(a, request{method: "GET", path: path}), 404, "not_found")
+		assertProbeError(t, call(a, request{method: "GET", path: path}), 404, "not_found")
 		receipt := fmt.Sprintf(`{"id":%q,"operationId":%q,"method":"DELETE"}`, id, op)
 		lookup := request{method: "GET", path: path, opID: op}
 		assertTransactionProbeJSON(t, call(a, lookup), 200, receipt)
-		assertExpenseProbeError(t, call(b, lookup), 404, "not_found")
-		assertExpenseProbeError(t, call(a, request{method: "GET", path: path, opID: opID(31)}), 404, "not_found")
-		assertExpenseProbeError(t, call(a, request{method: "DELETE", path: path, opID: op}), 409, "conflict")
+		assertProbeError(t, call(b, lookup), 404, "not_found")
+		assertProbeError(t, call(a, request{method: "GET", path: path, opID: opID(31)}), 404, "not_found")
+		assertProbeError(t, call(a, request{method: "DELETE", path: path, opID: op}), 409, "conflict")
 
 		// A new store models process restart: it sees the same RLS state but has no receipt memory.
 		restarted := server.Routes(logger, verifier, db.NewStore(pool))
@@ -221,7 +221,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		req.Header.Set("X-Operation-Id", op)
 		res := httptest.NewRecorder()
 		restarted.ServeHTTP(res, req)
-		assertExpenseProbeError(t, expenseProbeResponse{status: res.Code, body: res.Body.Bytes()}, 404, "not_found")
+		assertProbeError(t, probeResponse{status: res.Code, body: res.Body.Bytes()}, 404, "not_found")
 	})
 }
 
@@ -237,7 +237,7 @@ func transactionCreatedAt(t *testing.T, ctx context.Context, pool *sql.DB, owner
 	return created
 }
 
-func assertTransactionProbeJSON(t *testing.T, res expenseProbeResponse, status int, want string) {
+func assertTransactionProbeJSON(t *testing.T, res probeResponse, status int, want string) {
 	t.Helper()
 	if res.err != nil || res.status != status {
 		t.Fatalf("got HTTP %d (transport/body error=%t), want %d", res.status, res.err != nil, status)
