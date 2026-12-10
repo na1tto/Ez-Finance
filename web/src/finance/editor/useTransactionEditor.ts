@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { ApiError, createTransaction, getTransaction, mutateTransaction, verifyOperation, type Operation } from '../api'
+import { ApiError, getTransaction } from '../api'
 import { today } from '../model/dates'
-import { draftFromItem, emptyTransaction, normalizeTransaction, type Draft, type Item, type Kind, type TransactionDraft, type TransactionFields } from '../model/transaction'
+import { draftFromItem, emptyTransaction, normalizeTransaction, type Draft, type Item, type Kind, type TransactionDraft } from '../model/transaction'
+import { busyLabel, describeFailure, newOperation, submitMutation, type Mutation, type Saved } from './mutation'
 
 type Editor = { mode: 'create' } | { mode: 'loading'; id: string } | { mode: 'error'; id: string; unavailable: boolean } | { mode: 'edit'; item: Item }
-type Mutation = { action: 'create'; item: Item } | { action: 'update'; operation: Operation; body: TransactionFields } | { action: 'delete'; operation: Operation }
-type Saved = { message: string; fields?: TransactionFields; highlightId?: string; returnId?: string }
 type FocusTarget = 'form' | 'result' | 'row' | 'trigger'
 export type Confirmation = { action: 'exit' | 'reset' | 'delete' } | { action: 'open'; id: string } | { action: 'leave'; navigate: () => void }
 
@@ -152,22 +151,11 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     if (flight.current || lifetime.aborted) return
     flight.current = true
     nextFocus.current = 'form'
-    setBusy(verify ? 'Verificando…' : mutation.action === 'delete' ? 'Excluindo…' : 'Salvando…')
+    setBusy(busyLabel(mutation, verify))
     setError(null)
     setSaved(null)
-    const access = { token, signal: lifetime }
     try {
-      let result: Saved
-      if (mutation.action === 'create') {
-        const item = await createTransaction(access, mutation.item)
-        result = { message: item.kind === 'expense' ? 'Despesa salva.' : 'Receita salva.', fields: item, highlightId: item.id }
-      } else {
-        if (verify) await verifyOperation(access, mutation.operation)
-        else await mutateTransaction(access, mutation.operation, mutation.action === 'update' ? mutation.body : undefined)
-        const id = originId.current ?? undefined
-        result = mutation.action === 'update' ? { message: 'Lançamento atualizado.', fields: mutation.body, highlightId: id, returnId: id }
-          : { message: 'Lançamento excluído.', returnId: id }
-      }
+      const result = await submitMutation({ token, signal: lifetime }, mutation, verify, () => originId.current ?? undefined)
       if (lifetime.aborted) return
       resetEditor(mutation.action === 'create' ? 'trigger' : 'form')
       setVisible(false)
@@ -179,18 +167,9 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
       const status = reason instanceof ApiError ? reason.status : 0
       if (status === 401) expire(token)
       if (lifetime.aborted) return
-      if (!verify && !pending && (status === 400 || status === 404 || status === 401)) {
-        setError({ message: status === 404 ? 'Lançamento não encontrado ou indisponível.'
-          : status === 401 ? 'A sessão mudou. Tente novamente.' : 'A API rejeitou os dados. Confira os campos antes de enviar novamente.' })
-      } else {
-        setPending(mutation)
-        const kind = mutation.action === 'create' && mutation.item.kind === 'expense' ? 'a despesa' : 'a receita'
-        setError({ message: mutation.action === 'create' ? status === 409
-          ? 'A API informou um conflito. Confira o resumo antes de lançar novamente. Esta tentativa mantém os mesmos dados.'
-          : `Não foi possível confirmar a gravação. Tente novamente com os mesmos dados para não duplicar ${kind}.`
-          : verify ? 'A operação continua sem confirmação. A consulta não comprovou a alteração.'
-          : 'Não foi possível confirmar a operação. Verifique o resultado antes de tentar outra alteração.' })
-      }
+      const failure = describeFailure(mutation, status, verify, Boolean(pending))
+      if (failure.pending) setPending(mutation)
+      setError({ message: failure.message })
     } finally {
       flight.current = false
       if (!lifetime.aborted) setBusy('')
@@ -217,8 +196,4 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
       proceed(confirmation)
     },
   }
-}
-
-function newOperation(id: string, method: Operation['method']): Operation {
-  return { id, operationId: crypto.randomUUID(), method }
 }
