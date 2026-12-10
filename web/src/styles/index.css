@@ -1,10 +1,11 @@
 @import "tailwindcss" source(none);
-@source "../index.html";
-@source "./**/*.tsx";
+@source "../../index.html";
+@source "../**/*.tsx";
+@source "../**/*.ts";
 
 @layer base {
   /* Retain the v3 pointer affordance on enabled native buttons. */
   button:enabled { cursor: pointer; }
 }
 
-body { font-family: Manrope, system-ui, sans-serif; background: #f5f9f7; color: #12392e; }
+body { font-family: Manrope, system-ui, sans-serif; }
