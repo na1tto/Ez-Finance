@@ -82,9 +82,12 @@ web:
 # Executar as verificações offline.
 check: ci-go ci-web ci-repo
 
-ci-go: format verify-go-modules test-api build-api
+ci-go: format verify-go-modules build-api
+	@$(PWSH) -NoLogo -NoProfile -File scripts/check-go-coverage.ps1 $(RACE)
+	go -C api vet ./...
 	go -C api vet -tags=integration ./...
 	go -C api test -tags=integration -run "^$$" ./...
+	go -C api tool golangci-lint run ./...
 
 ci-web: test-web-unit build-web
 

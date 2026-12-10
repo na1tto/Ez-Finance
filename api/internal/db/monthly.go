@@ -38,7 +38,8 @@ func readMonth(ctx context.Context, tx *sql.Tx, filter finance.MonthFilter, resu
 	if err != nil {
 		return fmt.Errorf("querying monthly transactions: %w", err)
 	}
-	defer rows.Close()
+	// Exhaustion errors are checked with rows.Err; early exits already carry an error.
+	defer func() { _ = rows.Close() }()
 
 	// Sum the rows we return, so a concurrent commit cannot change only the totals.
 	for rows.Next() {

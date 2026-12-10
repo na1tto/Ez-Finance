@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +28,8 @@ import (
 // TestLocalSignupConfirmation exercises the local GoTrue + Mailpit contract. It
 // deliberately uses a dedicated test stack and removes every auth user via the
 // admin API; it never reads or writes auth.users through SQL.
+//
+//nolint:gocyclo,funlen // One journey owns the user cleanup and follows the same accounts from creation through confirmation.
 func TestLocalSignupConfirmation(t *testing.T) {
 	authURL := strings.TrimRight(os.Getenv("EZ_SIGNUP_AUTH_URL"), "/")
 	authAPI := authURL + "/auth/v1"
@@ -59,7 +62,11 @@ func TestLocalSignupConfirmation(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not configure isolated database pool")
 	}
-	defer pool.Close()
+	defer func() {
+		if err := pool.Close(); err != nil {
+			t.Error("could not close fixture database pool")
+		}
+	}()
 	verifier, err := auth.New(authURL, publicKey, 3*time.Second)
 	if err != nil {
 		t.Fatal("could not configure isolated Auth verifier")
@@ -69,6 +76,7 @@ func TestLocalSignupConfirmation(t *testing.T) {
 	month := time.Now().Format("2006-01")
 	monthly := func(token string) signupResponse {
 		t.Helper()
+		//nolint:gosec // G704: api.URL points to the local httptest server created above.
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, api.URL+"/v1/monthly?month="+month, nil)
 		if err != nil {
 			t.Fatal("cannot prepare monthly request")
@@ -76,11 +84,12 @@ func TestLocalSignupConfirmation(t *testing.T) {
 		if token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
+		//nolint:gosec // G704: the monthly request stays on the httptest origin.
 		res, err := client.Do(req)
 		if err != nil {
 			t.Fatal("monthly API request failed")
 		}
-		defer res.Body.Close()
+		defer func() { _ = res.Body.Close() }()
 		body, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 		return signupResponse{StatusCode: res.StatusCode, Body: body}
 	}
@@ -129,7 +138,7 @@ func TestLocalSignupConfirmation(t *testing.T) {
 	}
 	confirmedTokens := make(map[string]string, len(pending))
 	for _, email := range pending {
-		message := waitSignupMail(t, ctx, client, mailURL, email)
+		message := waitSignupMail(ctx, t, client, mailURL, email)
 		href := extractSignupConfirmationLink(t, message, callback)
 		link, err := url.Parse(href)
 		if err != nil {
@@ -140,8 +149,8 @@ func TestLocalSignupConfirmation(t *testing.T) {
 		if hash == "" || kind != "email" {
 			t.Fatal("confirmation link lacked token_hash or type=email")
 		}
-		verifyBody, _ := json.Marshal(map[string]string{"token_hash": hash, "type": kind})
-		invalidBody, _ := json.Marshal(map[string]string{"token_hash": hash + "invalid", "type": kind})
+		verifyBody := signupJSON(map[string]any{"token_hash": hash, "type": kind})
+		invalidBody := signupJSON(map[string]any{"token_hash": hash + "invalid", "type": kind})
 		invalid := signupHTTP(ctx, client, http.MethodPost, authAPI+"/verify", invalidBody, publicKey)
 		if invalid.StatusCode < 400 {
 			t.Fatal("invalid confirmation token was accepted")
@@ -164,7 +173,7 @@ func TestLocalSignupConfirmation(t *testing.T) {
 	}
 
 	controlEmail, controlPassword := "control-"+signupEmailSuffix()+"@signup-b.test", "ControlPass8!"
-	controlRes := signupHTTP(ctx, client, http.MethodPost, authAPI+"/admin/users", jsonBody(map[string]any{"email": controlEmail, "password": controlPassword, "email_confirm": true}), adminKey)
+	controlRes := signupHTTP(ctx, client, http.MethodPost, authAPI+"/admin/users", signupJSON(map[string]any{"email": controlEmail, "password": controlPassword, "email_confirm": true}), adminKey)
 	if controlRes.StatusCode < 200 || controlRes.StatusCode >= 300 {
 		t.Fatalf("control account returned HTTP %d", controlRes.StatusCode)
 	}
@@ -175,7 +184,7 @@ func TestLocalSignupConfirmation(t *testing.T) {
 		t.Fatal("control account response lacked ID")
 	}
 	admin.ids = append(admin.ids, controlUser.ID)
-	controlLogin := signupHTTP(ctx, client, http.MethodPost, authAPI+"/token?grant_type=password", jsonBody(credentials(controlEmail, controlPassword)), publicKey)
+	controlLogin := signupHTTP(ctx, client, http.MethodPost, authAPI+"/token?grant_type=password", signupJSON(credentials(controlEmail, controlPassword)), publicKey)
 	var controlSession struct {
 		AccessToken string `json:"access_token"`
 	}
@@ -194,8 +203,10 @@ func TestLocalSignupConfirmation(t *testing.T) {
 	if err != nil {
 		t.Fatal("control transaction request failed")
 	}
-	io.Copy(io.Discard, created.Body)
-	created.Body.Close()
+	drainSignupResponse(t, created.Body)
+	if err := created.Body.Close(); err != nil {
+		t.Error("could not close fixture response")
+	}
 	if created.StatusCode != http.StatusCreated {
 		t.Fatalf("control transaction returned HTTP %d", created.StatusCode)
 	}
@@ -219,18 +230,34 @@ func TestLocalSignupConfirmation(t *testing.T) {
 	if err != nil {
 		t.Fatal("transaction fixture cleanup request failed")
 	}
-	io.Copy(io.Discard, deleted.Body)
-	deleted.Body.Close()
+	drainSignupResponse(t, deleted.Body)
+	if err := deleted.Body.Close(); err != nil {
+		t.Error("could not close fixture response")
+	}
 	if deleted.StatusCode != http.StatusOK {
 		t.Fatalf("transaction fixture cleanup returned HTTP %d", deleted.StatusCode)
 	}
 }
 
-func signupEmailSuffix() string { return fmt.Sprintf("%d", time.Now().UnixNano()) }
-func credentials(email, password string) map[string]string {
-	return map[string]string{"email": email, "password": password}
+func signupEmailSuffix() string { return strconv.FormatInt(time.Now().UnixNano(), 10) }
+func credentials(email, password string) map[string]any {
+	return map[string]any{"email": email, "password": password}
 }
-func jsonBody(value any) []byte { encoded, _ := json.Marshal(value); return encoded }
+func signupJSON(value map[string]any) []byte {
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		// All signup request bodies contain only fixture strings, booleans, and maps.
+		panic("cannot encode signup test fixture")
+	}
+	return encoded
+}
+
+func drainSignupResponse(t *testing.T, body io.Reader) {
+	t.Helper()
+	if _, err := io.Copy(io.Discard, body); err != nil {
+		t.Error("could not drain fixture response")
+	}
+}
 
 type signupResponse struct {
 	StatusCode int
@@ -258,14 +285,15 @@ func signupEmail(domain string) string {
 }
 
 func signupRequest(ctx context.Context, c *http.Client, base, key, email, password, callback string) signupResponse {
-	body, _ := json.Marshal(map[string]any{"email": email, "password": password, "options": map[string]any{"emailRedirectTo": callback}})
+	body := signupJSON(map[string]any{"email": email, "password": password, "options": map[string]any{"emailRedirectTo": callback}})
 	return signupHTTP(ctx, c, http.MethodPost, base+"/signup", body, key)
 }
 func signupLogin(ctx context.Context, c *http.Client, base, key, email, password string) signupResponse {
-	body, _ := json.Marshal(map[string]string{"email": email, "password": password})
+	body := signupJSON(credentials(email, password))
 	return signupHTTP(ctx, c, http.MethodPost, base+"/token?grant_type=password", body, key)
 }
 func signupHTTP(ctx context.Context, c *http.Client, method, endpoint string, body []byte, key string) signupResponse {
+	//nolint:gosec // G704: the dedicated integration runner supplies the isolated Auth and Mailpit origins.
 	req, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return signupResponse{}
@@ -275,11 +303,12 @@ func signupHTTP(ctx context.Context, c *http.Client, method, endpoint string, bo
 	if strings.Contains(req.URL.Path, "/admin/") {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
+	//nolint:gosec // G704: all callers use the isolated fixture origins and redirects are disabled.
 	res, err := c.Do(req)
 	if err != nil {
 		return signupResponse{}
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	data, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	return signupResponse{res.StatusCode, data}
 }
@@ -306,15 +335,17 @@ func (a *signupAdmin) cleanup() {
 			a.t.Error("could not delete signup auth user")
 			continue
 		}
-		_, _ = io.Copy(io.Discard, res.Body)
-		res.Body.Close()
+		drainSignupResponse(a.t, res.Body)
+		if err := res.Body.Close(); err != nil {
+			a.t.Error("could not close fixture response")
+		}
 		if res.StatusCode < 200 || res.StatusCode >= 300 {
 			a.t.Errorf("signup auth-user cleanup returned HTTP %d", res.StatusCode)
 		}
 	}
 }
 
-func waitSignupMail(t *testing.T, ctx context.Context, c *http.Client, base, recipient string) []byte {
+func waitSignupMail(ctx context.Context, t *testing.T, c *http.Client, base, recipient string) []byte {
 	t.Helper()
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
@@ -322,9 +353,11 @@ func waitSignupMail(t *testing.T, ctx context.Context, c *http.Client, base, rec
 		res := signupHTTP(ctx, c, http.MethodGet, base+"/api/v1/messages?limit=50", nil, "")
 		var inbox struct {
 			Messages []struct {
-				ID string
-				To []struct{ Address string }
-			}
+				ID string `json:"ID"`
+				To []struct {
+					Address string `json:"Address"`
+				} `json:"To"`
+			} `json:"messages"`
 		}
 		if res.StatusCode == http.StatusOK && json.Unmarshal(res.Body, &inbox) == nil {
 			for _, message := range inbox.Messages {
@@ -349,17 +382,17 @@ func waitSignupMail(t *testing.T, ctx context.Context, c *http.Client, base, rec
 func extractSignupConfirmationLink(t *testing.T, raw []byte, callback string) string {
 	t.Helper()
 	var msg struct {
-		HTML string
-		Text string
+		HTML string `json:"HTML"`
+		Text string `json:"Text"`
 	}
 	if json.Unmarshal(raw, &msg) != nil {
 		t.Fatal("invalid Mailpit message")
 	}
 	text := html.UnescapeString(msg.HTML + "\n" + msg.Text)
-	if !strings.Contains(text, callback) {
+	start := strings.Index(text, callback)
+	if start < 0 {
 		t.Fatal("confirmation email did not contain the configured callback")
 	}
-	start := strings.Index(text, callback)
 	candidate := text[start:]
 	if end := strings.IndexAny(candidate, `\"<> `); end >= 0 {
 		candidate = candidate[:end]

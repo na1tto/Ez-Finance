@@ -2,6 +2,7 @@ package receipts
 
 import (
 	"errors"
+	"net/http"
 	"sync"
 	"testing"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"ez-finance/api/internal/finance"
 )
 
+//nolint:gocyclo // The assertions track one receipt across failed and successful commits.
 func TestOperationReceiptsOnlyConfirmSuccessfulCommit(t *testing.T) {
 	t.Parallel()
 	clock := time.Now()
@@ -103,7 +105,7 @@ func TestOperationReceiptsReserveAcrossConcurrentRequests(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatalf("first mutation failed after release: %v", err)
 	}
-	if got, err := receipts.Lookup("owner", op); err != nil || got.Method != "PUT" || got.Operation != op {
+	if got, err := receipts.Lookup("owner", op); err != nil || got.Method != http.MethodPut || got.Operation != op {
 		t.Fatalf("original committed receipt = %+v, %v", got, err)
 	}
 }

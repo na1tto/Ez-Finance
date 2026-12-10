@@ -11,6 +11,7 @@ import (
 
 const transactionColumns = `id, kind, description, amount_cents, to_char(occurred_on, 'YYYY-MM-DD'), category_id`
 
+// GetTransaction reads a transaction visible to the subject.
 func (s *Store) GetTransaction(ctx context.Context, subject, id string) (finance.Transaction, error) {
 	var result finance.Transaction
 	err := s.withVerifiedIdentity(ctx, subject, func(tx *sql.Tx) error {
@@ -37,6 +38,7 @@ func readTransaction(ctx context.Context, tx *sql.Tx, id string) (finance.Transa
 	return result, nil
 }
 
+// ReplaceTransaction replaces a transaction and records the resulting receipt.
 func (s *Store) ReplaceTransaction(
 	ctx context.Context,
 	subject string,
@@ -68,6 +70,7 @@ func (s *Store) GetOperationReceipt(_ context.Context, subject string, op financ
 	return s.receipts.Lookup(subject, op)
 }
 
+// DeleteTransaction removes a transaction and records the resulting receipt.
 func (s *Store) DeleteTransaction(
 	ctx context.Context,
 	subject string,

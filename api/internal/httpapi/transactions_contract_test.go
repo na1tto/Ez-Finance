@@ -13,6 +13,7 @@ import (
 	"ez-finance/api/internal/finance"
 )
 
+//nolint:funlen // Keep the exact request and response matrix together so cases can be compared.
 func TestTransactionHTTPContract(t *testing.T) {
 	t.Parallel()
 	const subject = "94151700-0000-4000-8000-000000000001"
@@ -136,7 +137,7 @@ func TestTransactionHTTPContract(t *testing.T) {
 					return finance.OperationReceipt{Operation: op, Method: "DELETE"}, tc.storeErr
 				},
 			})
-			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+			req := httptest.NewRequestWithContext(t.Context(), tc.method, tc.path, strings.NewReader(tc.body))
 			for _, v := range tc.headers {
 				req.Header.Add(operationIDHeader, v)
 			}
@@ -148,7 +149,7 @@ func TestTransactionHTTPContract(t *testing.T) {
 			if res.Code != tc.status || res.Body.String() != tc.want+"\n" {
 				t.Errorf("HTTP %d %s; want %d %s", res.Code, res.Body, tc.status, tc.want)
 			}
-			if res.Header().Get("Content-Type") != "application/json" || res.Header().Get("Cache-Control") != "no-store" {
+			if res.Header().Get("Content-Type") != wantJSONContentType || res.Header().Get("Cache-Control") != wantNoStore {
 				t.Error("expected uncached JSON")
 			}
 		})

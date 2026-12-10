@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"time"
 	"unicode/utf8"
@@ -35,5 +36,5 @@ func decodeRequiredFields(body io.Reader, fields map[string]any) bool {
 		return false
 	}
 	_, err = decoder.Token()
-	return err == io.EOF
+	return errors.Is(err, io.EOF)
 }

@@ -1,0 +1,74 @@
+version: "2"
+
+run:
+  build-tags: [integration]
+
+linters:
+  default: none
+  # wrapcheck: os serviços já traduzem os erros nas fronteiras de domínio e HTTP.
+  # Wrappers adicionais nos adaptadores de baixo nível não acrescentam contexto útil.
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - ineffassign
+    - unused
+    - bodyclose
+    - sqlclosecheck
+    - rowserrcheck
+    - errorlint
+    - nilerr
+    - nilnil
+    - noctx
+    - contextcheck
+    - durationcheck
+    - makezero
+    - wastedassign
+    - forcetypeassert
+    - exhaustive
+    - musttag
+    - errchkjson
+    - gosec
+    - revive
+    - gocritic
+    - unparam
+    - unconvert
+    - usestdlibvars
+    - perfsprint
+    - prealloc
+    - misspell
+    - goconst
+    - gocyclo
+    - gocognit
+    - funlen
+    - nestif
+    - depguard
+  settings:
+    gocyclo:
+      min-complexity: 15
+    gocognit:
+      min-complexity: 20
+    funlen:
+      lines: 80
+      statements: 50
+    depguard:
+      rules:
+        httpapi:
+          files: ["**/internal/httpapi/*.go"]
+          deny:
+            - pkg: ez-finance/api/internal/db
+              desc: Use as interfaces dos serviços HTTP.
+        finance:
+          files: ["**/internal/finance/*.go"]
+          deny:
+            - pkg: net/http
+              desc: A camada de domínio não depende de HTTP.
+            - pkg: database/sql
+              desc: A persistência pertence ao adaptador de banco.
+            - pkg: github.com/lib/pq
+              desc: A persistência pertence ao adaptador de banco.
+  exclusions:
+    rules:
+      # As jornadas de teste mantêm a preparação e as asserções juntas.
+      - path: _test\.go$
+        linters: [gocognit]

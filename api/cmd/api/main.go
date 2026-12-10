@@ -26,7 +26,7 @@ const (
 
 func run(logger *slog.Logger) error {
 	sessions, err := loadSessionVerifier()
-	if err != nil {
+	if err != nil && !errors.Is(err, errAuthDisabled) {
 		return err
 	}
 	cfg, err := loadDBConfig()
@@ -42,7 +42,11 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return errors.New("DATABASE_URL: could not open database pool")
 	}
-	defer pool.Close()
+	defer func() {
+		if err := pool.Close(); err != nil {
+			logger.Warn("database pool close failed")
+		}
+	}()
 	store := db.NewStore(pool)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

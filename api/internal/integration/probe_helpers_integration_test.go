@@ -3,7 +3,6 @@
 package integration
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -48,14 +47,13 @@ func assertProbeError(t *testing.T, res probeResponse, wantStatus int, code stri
 		t.Fatalf("expense error: got HTTP %d (transport/body error=%t), want %d",
 			res.status, res.err != nil, wantStatus)
 	}
-	var body map[string]json.RawMessage
-	want, _ := json.Marshal(code)
-	if json.Unmarshal(res.body, &body) != nil || len(body) != 1 || !bytes.Equal(body["code"], want) {
+	var body map[string]string
+	if json.Unmarshal(res.body, &body) != nil || len(body) != 1 || body["code"] != code {
 		t.Fatal("expected only the public error code; response body withheld")
 	}
 }
 
-func assertProbeRole(t *testing.T, ctx context.Context, pool *sql.DB) {
+func assertProbeRole(ctx context.Context, t *testing.T, pool *sql.DB) {
 	t.Helper()
 	var safe bool
 	err := pool.QueryRowContext(ctx, `
@@ -99,7 +97,7 @@ func removeProbeRows(t *testing.T, pool *sql.DB, accounts [2]probeAccount, ids [
 			continue
 		}
 		for _, id := range ids {
-			assertExpenseProbeRow(t, ctx, pool, who, probePayload{ID: id, OccurredOn: "2000-01-01"}, 0)
+			assertExpenseProbeRow(ctx, t, pool, who, probePayload{ID: id, OccurredOn: "2000-01-01"}, 0)
 		}
 	}
 	t.Logf("checked fixture row cleanup under both owners for %d UUIDs", len(ids))

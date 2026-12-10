@@ -76,7 +76,7 @@ func TestGetMonthContract(t *testing.T) {
 					return finance.Month{Month: filter.Month}, tc.queryErr
 				},
 			})
-			req := httptest.NewRequest(http.MethodGet, "/v1/monthly?"+tc.query, nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/monthly?"+tc.query, nil)
 			req.Header.Set("Authorization", "Bearer fixture")
 			res := httptest.NewRecorder()
 			app.Routes().ServeHTTP(res, req)
@@ -86,10 +86,10 @@ func TestGetMonthContract(t *testing.T) {
 			if res.Code != tc.status || res.Body.String() != tc.body+"\n" {
 				t.Errorf("got HTTP %d %s; want %d %s", res.Code, res.Body, tc.status, tc.body)
 			}
-			if res.Header().Get("Content-Type") != "application/json" || res.Header().Get("Cache-Control") != "no-store" {
+			if res.Header().Get("Content-Type") != wantJSONContentType || res.Header().Get("Cache-Control") != wantNoStore {
 				t.Errorf("unexpected response headers: %v", res.Header())
 			}
-			if tc.status == http.StatusUnauthorized && res.Header().Get("WWW-Authenticate") != "Bearer" {
+			if tc.status == http.StatusUnauthorized && res.Header().Get("WWW-Authenticate") != wantBearerChallenge {
 				t.Error("missing Bearer challenge")
 			}
 		})

@@ -28,6 +28,7 @@ import (
 
 const transactionProbePath = "/v1/transactions/"
 
+//nolint:gocyclo,funlen // The ordered mutations prove receipt replay and isolation for the same fixture transactions.
 func TestLocalSupabaseTransactions(t *testing.T) {
 	accounts := probeAccountsFromEnvironment()
 	a, b := accounts[0], accounts[1]
@@ -59,7 +60,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		t.Fatal("could not configure local probe pool")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	assertProbeRole(t, ctx, pool)
+	assertProbeRole(ctx, t, pool)
 	t.Cleanup(func() { removeProbeRows(t, pool, accounts, ids) })
 	verifier, err := auth.New(env.GetString("EZ_TEST_AUTH_URL", "http://127.0.0.1:55321"), publicKey, 3*time.Second)
 	if err != nil {
@@ -100,7 +101,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		if err != nil {
 			return probeResponse{err: err}
 		}
-		defer res.Body.Close()
+		defer func() { _ = res.Body.Close() }()
 		body, err := io.ReadAll(io.LimitReader(res.Body, 8192))
 		return probeResponse{status: res.StatusCode, body: body, err: err}
 	}
@@ -177,12 +178,12 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		assertTransactionProbeJSON(t, call(a, oldMonth), 200, before)
 		readReceipt := request{method: "GET", path: path, opID: op}
 		assertProbeError(t, call(a, readReceipt), 404, "not_found") // A live row is not proof.
-		createdAt := transactionCreatedAt(t, ctx, pool, a.id, id)
+		createdAt := transactionCreatedAt(ctx, t, pool, a.id, id)
 		put := request{method: "PUT", path: path, opID: op, body: replacement}
 		lose(t, put, 200)
 		want := `{"id":"` + id + `",` + replacement[1:]
 		assertTransactionProbeJSON(t, call(a, request{method: "GET", path: path}), 200, want)
-		if after := transactionCreatedAt(t, ctx, pool, a.id, id); after != createdAt {
+		if after := transactionCreatedAt(ctx, t, pool, a.id, id); after != createdAt {
 			t.Fatal("replacement changed the creation timestamp")
 		}
 		receipt := fmt.Sprintf(`{"id":%q,"operationId":%q,"method":"PUT"}`, id, op)
@@ -216,7 +217,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 
 		// A new store models process restart: it sees the same RLS state but has no receipt memory.
 		restarted := server.Routes(logger, verifier, db.NewStore(pool))
-		req := httptest.NewRequest("GET", path, nil)
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil)
 		req.Header.Set("Authorization", "Bearer "+a.token)
 		req.Header.Set("X-Operation-Id", op)
 		res := httptest.NewRecorder()
@@ -225,7 +226,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 	})
 }
 
-func transactionCreatedAt(t *testing.T, ctx context.Context, pool *sql.DB, owner, id string) string {
+func transactionCreatedAt(ctx context.Context, t *testing.T, pool *sql.DB, owner, id string) string {
 	t.Helper()
 	var created string
 	err := db.WithIdentity(ctx, pool, owner, func(tx *sql.Tx) error {

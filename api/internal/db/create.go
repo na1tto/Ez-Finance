@@ -15,6 +15,7 @@ func (s *Store) CreateExpense(ctx context.Context, subject string, input finance
 	return s.createTransaction(ctx, subject, input)
 }
 
+// CreateIncome creates or replays an income for the authenticated subject.
 func (s *Store) CreateIncome(ctx context.Context, subject string, input finance.Transaction) (finance.Transaction, bool, error) {
 	input.Kind = finance.IncomeKind
 	return s.createTransaction(ctx, subject, input)

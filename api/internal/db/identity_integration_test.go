@@ -17,6 +17,7 @@ import (
 	"ez-finance/api/internal/env"
 )
 
+//nolint:gocyclo,funlen // The proof checks changes and rollbacks in order using one restricted connection pool.
 func TestIdentityIsolation(t *testing.T) {
 	const login = "ez_rls_probe"
 	const a = "94151700-0000-4000-8000-000000000001"
@@ -36,7 +37,11 @@ func TestIdentityIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
+	defer func() {
+		if err := pool.Close(); err != nil {
+			t.Error("could not close fixture database pool")
+		}
+	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	var pid int
@@ -113,11 +118,11 @@ func TestIdentityIsolation(t *testing.T) {
 			}
 			_, err = tx.ExecContext(ctx, `insert into public.transactions(user_id,kind,description,amount_cents,category_id,occurred_on) values ($1,`+fields+`)`, other)
 			if !errors.As(err, &denied) || denied.Code != "42501" || denied.Routine != "ExecWithCheckOptions" {
-				return fmt.Errorf("expected RLS WITH CHECK rejection, got %v", err)
+				return fmt.Errorf("expected RLS WITH CHECK rejection, got %w", err)
 			}
 			return denied
 		})
-		if denied == nil || err != denied {
+		if denied == nil || !errors.Is(err, denied) {
 			t.Fatalf("%s: %v", who, err)
 		}
 		t.Logf("%s: own read=1 foreign read/update=0 foreign insert rejected by RLS (%s)", who, denied.Code)

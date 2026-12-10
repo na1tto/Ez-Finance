@@ -30,6 +30,7 @@ import (
 
 const expenseProbePath = "/v1/expenses"
 
+//nolint:gocyclo,funlen // These ordered subtests share the same restricted probe accounts.
 func TestLocalSupabaseExpenses(t *testing.T) {
 	uuid := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	accounts := probeAccountsFromEnvironment()
@@ -69,7 +70,7 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 		t.Fatal("could not configure local probe pool")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	assertProbeRole(t, ctx, pool)
+	assertProbeRole(ctx, t, pool)
 	t.Cleanup(func() { removeProbeRows(t, pool, accounts, ids) })
 
 	verifier, err := auth.New(env.GetString("EZ_TEST_AUTH_URL", "http://127.0.0.1:55321"), publicKey, 3*time.Second)
@@ -131,18 +132,18 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 			t.Fatal("connection closed without reaching the discard point")
 		}
 		// A separate transaction must see the committed row before any retry.
-		assertExpenseProbeRow(t, ctx, pool, a, lost, 1)
+		assertExpenseProbeRow(ctx, t, pool, a, lost, 1)
 		res := postExpenseProbe(ctx, client, server.URL, a, lost)
 		assertExpenseProbeResponse(t, res, http.StatusOK, lost)
-		assertExpenseProbeRow(t, ctx, pool, a, lost, 1)
-		assertExpenseProbeRow(t, ctx, pool, b, lost, 0)
+		assertExpenseProbeRow(ctx, t, pool, a, lost, 1)
+		assertExpenseProbeRow(ctx, t, pool, b, lost, 0)
 	})
 
 	t.Run("simultaneous_same_uuid_creates_one_row", func(t *testing.T) {
 		payload := makePayload(ids[1], "expense probe: simultaneous")
-		runConcurrentExpenseProbes(t, ctx, pool, client, server.URL, a, payload)
-		assertExpenseProbeRow(t, ctx, pool, a, payload, 1)
-		assertExpenseProbeRow(t, ctx, pool, b, payload, 0)
+		runConcurrentExpenseProbes(ctx, t, pool, client, server.URL, a, payload)
+		assertExpenseProbeRow(ctx, t, pool, a, payload, 1)
+		assertExpenseProbeRow(ctx, t, pool, b, payload, 0)
 	})
 
 	t.Run("foreign_uuid_conflict_matches_own_divergent_conflict", func(t *testing.T) {
@@ -160,8 +161,8 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 		// Even an exact match is not an authorized replay for the other account.
 		assertProbeError(t,
 			postExpenseProbe(ctx, client, server.URL, b, owner), http.StatusConflict, "conflict")
-		assertExpenseProbeRow(t, ctx, pool, a, owner, 1)
-		assertExpenseProbeRow(t, ctx, pool, b, owner, 0)
+		assertExpenseProbeRow(ctx, t, pool, a, owner, 1)
+		assertExpenseProbeRow(ctx, t, pool, b, owner, 0)
 	})
 
 	t.Run("invalid_does_not_reserve_uuid_and_other_account_can_create", func(t *testing.T) {
@@ -170,11 +171,11 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 		invalid.AmountCents = 0
 		res := postExpenseProbe(ctx, client, server.URL, b, invalid)
 		assertProbeError(t, res, http.StatusBadRequest, "invalid_input")
-		assertExpenseProbeRow(t, ctx, pool, b, valid, 0)
+		assertExpenseProbeRow(ctx, t, pool, b, valid, 0)
 		res = postExpenseProbe(ctx, client, server.URL, b, valid)
 		assertExpenseProbeResponse(t, res, http.StatusCreated, valid)
-		assertExpenseProbeRow(t, ctx, pool, b, valid, 1)
-		assertExpenseProbeRow(t, ctx, pool, a, valid, 0)
+		assertExpenseProbeRow(ctx, t, pool, b, valid, 1)
+		assertExpenseProbeRow(ctx, t, pool, a, valid, 0)
 	})
 }
 
@@ -204,7 +205,7 @@ func postExpenseProbe(
 	if err != nil {
 		return probeResponse{err: err}
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	body, err = io.ReadAll(io.LimitReader(res.Body, 4096))
 	return probeResponse{status: res.StatusCode, body: body, err: err}
 }
@@ -230,8 +231,8 @@ func assertExpenseProbeResponse(
 }
 
 func assertExpenseProbeRow(
-	t *testing.T,
 	ctx context.Context,
+	t *testing.T,
 	pool *sql.DB,
 	who probeAccount,
 	p probePayload,
@@ -264,9 +265,10 @@ func assertExpenseProbeRow(
 	}
 }
 
+//nolint:gocyclo,funlen // The test coordinates two parallel requests and asserts both responses and persisted state.
 func runConcurrentExpenseProbes(
-	t *testing.T,
 	ctx context.Context,
+	t *testing.T,
 	pool *sql.DB,
 	client *http.Client,
 	base string,
@@ -358,7 +360,7 @@ func runConcurrentExpenseProbes(
 	if err := <-done; !errors.Is(err, rollback) {
 		t.Fatal("provisional insert did not roll back as expected")
 	}
-	var statuses []int
+	statuses := make([]int, 0, 2)
 	for range 2 {
 		res := <-results
 		if res.status != http.StatusCreated && res.status != http.StatusOK {
