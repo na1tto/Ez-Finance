@@ -18,7 +18,7 @@ func (s *Store) CheckReadiness(ctx context.Context) error {
 	const probeSubject = "00000000-0000-4000-8000-000000000000"
 	ctx, cancel := context.WithTimeout(ctx, readinessTimeout)
 	defer cancel()
-	return s.withTransactionIdentity(ctx, probeSubject, func(*sql.Tx) error { return nil })
+	return s.withVerifiedIdentity(ctx, probeSubject, func(*sql.Tx) error { return nil })
 }
 
 // FailureReason returns only fixed labels suitable for logs.

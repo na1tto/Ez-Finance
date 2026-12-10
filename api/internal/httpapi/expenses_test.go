@@ -115,7 +115,7 @@ func TestExpenseInput(t *testing.T) {
 			if tc.from != "" {
 				body = strings.Replace(body, tc.from, tc.to, 1)
 			}
-			in, err := decodeExpense(strings.NewReader(body), now)
+			in, err := decodeCreate(strings.NewReader(body), finance.ExpenseKind, now)
 			if (err == nil) != tc.valid {
 				t.Fatalf("valid=%t, got %v", tc.valid, err)
 			}

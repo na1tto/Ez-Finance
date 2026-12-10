@@ -11,16 +11,16 @@ var errUnsafeTransactionRole = errors.New("unsafe transaction database role or i
 
 // Readiness and individual transaction operations verify the effective role before work.
 // Monthly reads intentionally use WithIdentity without this additional check.
-func (s *Store) withTransactionIdentity(ctx context.Context, subject string, work func(*sql.Tx) error) error {
+func (s *Store) withVerifiedIdentity(ctx context.Context, subject string, work func(*sql.Tx) error) error {
 	return WithIdentity(ctx, s.pool, subject, func(tx *sql.Tx) error {
-		if err := checkTransactionRole(ctx, tx, subject); err != nil {
+		if err := verifyRuntimeRole(ctx, tx, subject); err != nil {
 			return err
 		}
 		return work(tx)
 	})
 }
 
-func checkTransactionRole(ctx context.Context, tx *sql.Tx, subject string) error {
+func verifyRuntimeRole(ctx context.Context, tx *sql.Tx, subject string) error {
 	const query = `SELECT current_user = 'authenticated' AND session_user <> current_user
    AND auth.uid() = $1::uuid
    AND (SELECT count(*) = 2 AND bool_and(NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication))
