@@ -74,7 +74,7 @@ try {
 CREATE ROLE ez_signup_probe LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '$(New-LocalScram $password)';
 GRANT authenticated TO ez_signup_probe;
 "@
-    $test = [Diagnostics.ProcessStartInfo]::new((Get-Command go -CommandType Application).Source)
+    $test = [Diagnostics.ProcessStartInfo]::new((Get-LocalCommandPath go))
     $test.WorkingDirectory = Join-Path $repo 'api'; $test.UseShellExecute = $false
     foreach ($arg in @('test','-tags=integration','-count=1','-v','-run','^TestLocalSignupConfirmation$','./internal/integration')) { $test.ArgumentList.Add($arg) }
     $test.Environment['EZ_SIGNUP_AUTH_URL'] = $auth; $test.Environment['EZ_SIGNUP_MAIL_URL'] = $mail
