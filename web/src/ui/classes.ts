@@ -16,5 +16,6 @@ export const textAction = `${button} control-motion underline underline-offset-4
 const message = 'rounded-xl p-3 text-sm [overflow-wrap:anywhere]'
 export const feedback = `${message} border-s-4 border-(--error-text) bg-(--error-paper) text-(--error-text)`
 export const notice = `${message} bg-(--wash) text-(--ink)`
+export const summaryAction = `${textAction} text-sm text-(--action-hover)`
 export const dialogActions = 'mt-3 flex flex-wrap gap-2'
 export const authTitle = 'font-(family-name:--display) text-2xl leading-tight font-bold tracking-[-.04em] text-(--balance) sm:text-[1.875rem]'
