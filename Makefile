@@ -119,7 +119,7 @@ build-web:
 	npm --prefix web run build
 
 # Provas locais
-.PHONY: test-sql integration test-rls test-expenses test-monthly test-transactions test-web test-web-stage2 test-web-stage2-pilot smoke
+.PHONY: test-sql integration test-rls test-expenses test-monthly test-transactions test-signup test-web test-web-stage2 test-web-stage2-pilot smoke
 
 # Executar os testes pgTAP.
 test-sql:
@@ -144,6 +144,10 @@ test-monthly:
 # Verificar as operações HTTP de transações.
 test-transactions:
 	@$(LOCAL) test-transactions
+
+# Provar o cadastro com confirmação em uma stack descartável.
+test-signup:
+	@$(LOCAL) test-signup
 
 # Executar a jornada no navegador.
 test-web:

@@ -1,6 +1,6 @@
 #requires -Version 7.2
 [CmdletBinding()]
-param([Parameter(Position=0)][ValidateSet('help','format','install-browser','doctor','db-start','db-stop','db-status','migration','test-sql','tools','test-helpers','api','web','supabase-start','supabase-stop','supabase-status','migrate-up','integration','test-rls','test-expenses','test-monthly','test-transactions','test-web','test-web-stage2','test-web-stage2-pilot','smoke')][string]$Task = 'help', [string]$Name)
+param([Parameter(Position=0)][ValidateSet('help','format','install-browser','doctor','db-start','db-stop','db-status','migration','test-sql','tools','test-helpers','api','web','supabase-start','supabase-stop','supabase-status','migrate-up','integration','test-rls','test-expenses','test-monthly','test-transactions','test-signup','test-web','test-web-stage2','test-web-stage2-pilot','smoke')][string]$Task = 'help', [string]$Name)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'local.ps1')
 $aliases = @{
@@ -38,6 +38,7 @@ make api / web             Run API / web in foreground (separate terminals)
 make check                 Offline format/helpers/Go/web tests and builds (RACE=-race optional)
 make test / build          Unit tests+vet / production builds
 make integration           RLS and HTTP expense/monthly/CRUD fixtures; stack must be running
+make test-signup           Real signup confirmation in an isolated local stack
 make test-web[-stage2]     Browser fixtures; stack must be running
 make test-web-stage2-pilot Stage 2 browser fixtures; require the Wallet pilot to pass
 make smoke                 HTTP login + expense + monthly summary; cleans fixtures
@@ -45,7 +46,7 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <task>
   help, tools, doctor, install-browser, format, test-helpers, api, web
   supabase-start, supabase-stop, supabase-status, db-start, db-stop, db-status
   migrate-up, migration -Name <name>, test-sql, integration
-  test-rls, test-expenses, test-monthly, test-transactions
+  test-rls, test-expenses, test-monthly, test-transactions, test-signup
   test-web, test-web-stage2, test-web-stage2-pilot, smoke
 '@
         }
@@ -121,6 +122,7 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <task>
         test-expenses { Test-Probe Expenses }
         test-monthly { Test-Probe Monthly }
         test-transactions { Test-Probe Transactions }
+        test-signup { & (Join-Path $PSScriptRoot 'integration/signup.ps1') }
         test-web { & (Join-Path $script:RepoRoot 'web/tests/stage1-local.ps1') }
         test-web-stage2 {
             $previous = $env:EZ_WEB_TEST_STAGE2
