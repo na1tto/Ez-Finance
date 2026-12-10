@@ -1,4 +1,4 @@
-import { createTransaction, mutateTransaction, verifyOperation, type Operation } from '../api'
+import { ApiError, createTransaction, mutateTransaction, verifyOperation, type Operation } from '../api'
 import type { Item, TransactionFields } from '../model/transaction'
 
 export type Mutation =
@@ -66,4 +66,16 @@ export function describeFailure(mutation: Mutation, status: number, verify: bool
           ? 'A operação continua sem confirmação. A consulta não comprovou a alteração.'
           : 'Não foi possível confirmar a operação. Verifique o resultado antes de tentar outra alteração.',
   }
+}
+
+// Relê o sinal: callbacks e awaits podem abortá-lo, o que a análise de fluxo do TypeScript não enxerga.
+export const isAborted = (signal: AbortSignal) => signal.aborted
+
+// Status HTTP da falha (0 sem resposta) e aviso de sessão expirada em 401.
+// null quando o sinal já encerrou a operação, antes ou por causa do aviso.
+export function failureStatus(reason: unknown, signal: AbortSignal, unauthorized: () => void) {
+  if (signal.aborted) return null
+  const status = reason instanceof ApiError ? reason.status : 0
+  if (status === 401) unauthorized()
+  return isAborted(signal) ? null : status
 }

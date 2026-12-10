@@ -1,25 +1,21 @@
-import { useEffect, useRef, useState } from 'react'
-import { ApiError, getTransaction } from '../api'
+import { useRef, useState } from 'react'
+import { getTransaction } from '../api'
 import { today } from '../model/dates'
+import { draftFromItem, emptyTransaction, normalizeTransaction, type Draft } from '../model/transaction'
 import {
-  draftFromItem,
-  emptyTransaction,
-  normalizeTransaction,
-  type Draft,
-  type Item,
-  type Kind,
-  type TransactionDraft,
-} from '../model/transaction'
-import { busyLabel, describeFailure, newOperation, submitMutation, type Mutation, type Saved } from './mutation'
-
-type Editor =
-  | { mode: 'create' }
-  | { mode: 'loading'; id: string }
-  | { mode: 'error'; id: string; unavailable: boolean }
-  | { mode: 'edit'; item: Item }
-type FocusTarget = 'form' | 'result' | 'row' | 'trigger'
-export type Confirmation =
-  { action: 'exit' | 'reset' | 'delete' } | { action: 'open'; id: string } | { action: 'leave'; navigate: () => void }
+  busyLabel,
+  describeFailure,
+  failureStatus,
+  isAborted,
+  newOperation,
+  submitMutation,
+  type Mutation,
+  type Saved,
+} from './mutation'
+import type { Confirmation, Editor } from './editorState'
+import { useEditorDraft } from './useEditorDraft'
+import { useEditorFocus, type FocusTarget } from './useEditorFocus'
+import { useUnloadGuard } from './useUnloadGuard'
 
 type Options = {
   token: string
@@ -32,59 +28,24 @@ type Options = {
 export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved }: Options) {
   const [editor, setEditor] = useState<Editor>({ mode: 'create' })
   const [visible, setVisible] = useState(false)
-  const [initial, setInitial] = useState(emptyTransaction)
-  const [draft, setDraft] = useState(initial)
   const [pending, setPending] = useState<Mutation | null>(null)
-  const [error, setError] = useState<{ field?: keyof Draft; message: string } | null>(null)
-  const [saved, setSaved] = useState<Saved | null>(null)
   const [busy, setBusy] = useState('')
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const flight = useRef(false)
   const reading = useRef<AbortController | null>(null)
-  const descriptionInput = useRef<HTMLInputElement>(null)
-  const formTitle = useRef<HTMLHeadingElement>(null)
-  const submitButton = useRef<HTMLButtonElement>(null)
-  const verifyButton = useRef<HTMLButtonElement>(null)
-  const nextFocus = useRef<FocusTarget | null>(null)
-  const createTrigger = useRef<HTMLButtonElement>(null)
-  const originId = useRef<string | null>(null)
-  const dirty = (Object.keys(draft) as (keyof TransactionDraft)[]).some(key => draft[key] !== initial[key])
+  const form = useEditorDraft()
+  const { draft, dirty, setError, setSaved } = form
   const protectedDraft = dirty || Boolean(pending) || Boolean(busy)
-
-  useEffect(() => {
-    if (!protectedDraft) return
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-      event.returnValue = true
-    }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [protectedDraft])
-
-  useEffect(() => {
-    if (busy || !nextFocus.current) return
-    const target = nextFocus.current
-    nextFocus.current = null
-    if (target === 'row') {
-      const row = originId.current && document.getElementById(`entry-${originId.current}`)?.closest('button')
-      if (row && !row.disabled) row.focus()
-      else (document.getElementById('ledger-title') ?? document.getElementById('monthly-title'))?.focus()
-    } else if (pending?.action === 'create') submitButton.current?.focus()
-    else if (pending) verifyButton.current?.focus()
-    else if (target === 'trigger')
-      (createTrigger.current?.isConnected ? createTrigger.current : document.getElementById('monthly-title'))?.focus()
-    else if (target === 'form' && descriptionInput.current) descriptionInput.current.focus()
-    else formTitle.current?.focus()
-  }, [busy, editor, pending])
+  useUnloadGuard(protectedDraft)
+  const focus = useEditorFocus({ busy, editor, pending })
+  const { descriptionInput, verifyButton, nextFocus, createTrigger, originId } = focus
 
   function resetEditor(focus: FocusTarget) {
     reading.current?.abort()
     reading.current = null
-    const next = emptyTransaction()
     nextFocus.current = focus
     setEditor({ mode: 'create' })
-    setInitial(next)
-    setDraft(next)
+    form.load(emptyTransaction())
     setPending(null)
     setError(null)
     setSaved(null)
@@ -102,16 +63,12 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     try {
       const item = await getTransaction({ token, signal }, id)
       if (signal.aborted) return
-      const baseline = draftFromItem(item)
       nextFocus.current = 'form'
-      setInitial(baseline)
-      setDraft(baseline)
+      form.load(draftFromItem(item))
       setEditor({ mode: 'edit', item })
     } catch (reason) {
-      if (signal.aborted) return
-      const status = reason instanceof ApiError ? reason.status : 0
-      if (status === 401) expire(token)
-      if (signal.aborted) return
+      const status = failureStatus(reason, signal, () => expire(token))
+      if (status === null) return
       setEditor({ mode: 'error', id, unavailable: status === 404 })
     } finally {
       if (reading.current === controller) reading.current = null
@@ -154,18 +111,6 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     }
   }
 
-  function change(fieldName: keyof Draft, value: string) {
-    setDraft(previous => ({ ...previous, [fieldName]: value }))
-    setError(null)
-    setSaved(null)
-  }
-
-  function changeKind(kind: Kind) {
-    setDraft(previous => ({ ...previous, kind, category: '' }))
-    setError(null)
-    setSaved(null)
-  }
-
   function save(): keyof Draft | undefined {
     if (flight.current || lifetime.aborted || (editor.mode !== 'create' && editor.mode !== 'edit')) return
     if (pending) {
@@ -196,23 +141,21 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
         verify,
         () => originId.current ?? undefined,
       )
-      if (lifetime.aborted) return
+      if (isAborted(lifetime)) return
       resetEditor(mutation.action === 'create' ? 'trigger' : 'form')
       setVisible(false)
       if (result.returnId) nextFocus.current = null
       setSaved(result)
       onSaved(result)
     } catch (reason) {
-      if (lifetime.aborted) return
-      const status = reason instanceof ApiError ? reason.status : 0
-      if (status === 401) expire(token)
-      if (lifetime.aborted) return
+      const status = failureStatus(reason, lifetime, () => expire(token))
+      if (status === null) return
       const failure = describeFailure(mutation, status, verify, Boolean(pending))
       if (failure.pending) setPending(mutation)
       setError({ message: failure.message })
     } finally {
       flight.current = false
-      if (!lifetime.aborted) setBusy('')
+      if (!isAborted(lifetime)) setBusy('')
     }
   }
 
@@ -220,13 +163,13 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     editor,
     draft,
     dirty,
-    saved,
-    error,
+    saved: form.saved,
+    error: form.error,
     busy,
     visible,
     pendingAction: pending?.action,
-    change,
-    changeKind,
+    change: form.change,
+    changeKind: form.changeKind,
     save,
     choose,
     openCreate: (target: HTMLButtonElement) => {
@@ -242,7 +185,7 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     verify: () => {
       if (pending && pending.action !== 'create') void run(pending, true)
     },
-    focus: { descriptionInput, formTitle, submitButton, verifyButton },
+    focus: { descriptionInput, formTitle: focus.formTitle, submitButton: focus.submitButton, verifyButton },
     confirmation,
     cancelConfirmation: () => setConfirmation(null),
     confirm: () => {

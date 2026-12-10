@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { destructive, dialogActions, panel, secondary, subtitle } from '../../ui/classes'
-import type { Confirmation } from './useTransactionEditor'
+import type { Confirmation } from './editorState'
 
 const sessionWarning = 'A operação pode já ter sido gravada. Confira o resumo antes de repetir.'
 
