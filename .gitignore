@@ -31,3 +31,6 @@ supabase/.temp/
 # Protótipos visuais locais e seus testes (não publicar)
 /prototypes/
 /web/tests/e2e/prototype-design-browser.mjs
+
+# Configuração pessoal do Claude Code (a do projeto, .claude/settings.json, é versionada).
+/.claude/settings.local.json
