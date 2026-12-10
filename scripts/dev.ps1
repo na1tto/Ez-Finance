@@ -3,6 +3,14 @@
 param([Parameter(Position=0)][ValidateSet('help','format','install-browser','doctor','db-start','db-stop','db-status','migration','test-sql','tools','test-helpers','api','web','supabase-start','supabase-stop','supabase-status','migrate-up','integration','test-rls','test-expenses','test-monthly','test-transactions','test-web','test-web-stage2','test-web-stage2-pilot','smoke')][string]$Task = 'help', [string]$Name)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'local.ps1')
+$aliases = @{
+    doctor = 'tools'
+    'db-start' = 'supabase-start'
+    'db-stop' = 'supabase-stop'
+    'db-status' = 'supabase-status'
+}
+if ($aliases.ContainsKey($Task)) { $Task = $aliases[$Task] }
+
 function In-Directory([string]$Directory, [scriptblock]$Action) {
     Push-Location -LiteralPath (Join-Path $script:RepoRoot $Directory)
     try { & $Action } finally { Pop-Location }
@@ -50,10 +58,6 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <task>
                 if ($unformatted.Count) { throw ('Run gofmt on: ' + ($unformatted -join ', ')) }
             }
         }
-        doctor { & (Join-Path $PSScriptRoot 'dev.ps1') tools }
-        db-start { & (Join-Path $PSScriptRoot 'dev.ps1') supabase-start }
-        db-stop { & (Join-Path $PSScriptRoot 'dev.ps1') supabase-stop }
-        db-status { & (Join-Path $PSScriptRoot 'dev.ps1') supabase-status }
         tools {
             $missing = @('go','gofmt','node','npm','pwsh','docker','make' | Where-Object { !(Get-Command $_ -CommandType Application -ErrorAction SilentlyContinue) })
             if ($missing.Count) { throw ('Missing prerequisites: ' + ($missing -join ', ')) }
