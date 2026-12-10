@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { authLink, isSignupRequested } from '../routes'
 import type { AuthResult } from './useSession'
 import { authTitle, field, label, primary } from '../ui/classes'
+import { ConfirmationSent } from './ConfirmationSent'
 import { passwordRequirements } from './passwordPolicy'
 
 const controlLayout = 'mt-5 grid min-w-0 gap-4 sm:mt-6 sm:gap-5'
@@ -76,31 +77,7 @@ export function AccessScreen({
     }
   }
 
-  if (confirmation)
-    return (
-      <section aria-labelledby="confirmation-sent-title">
-        <h1 id="confirmation-sent-title" className={authTitle}>
-          Verifique seu e-mail
-        </h1>
-        <p className="mt-5 text-sm text-(--body-ink)" role="status">
-          {signupNotice || (
-            <>
-              Se o cadastro puder ser concluído, enviaremos instruções
-              {confirmationEmail ? (
-                <>
-                  {' '}
-                  para <span className="[overflow-wrap:anywhere]">{confirmationEmail}</span>
-                </>
-              ) : null}
-              . Confirme pelo link recebido e volte para entrar.
-            </>
-          )}
-        </p>
-        <a className="mt-5 inline-flex min-h-11 items-center font-bold text-(--link)" href={authLink(false)}>
-          Voltar para entrar
-        </a>
-      </section>
-    )
+  if (confirmation) return <ConfirmationSent notice={signupNotice} email={confirmationEmail} />
 
   const passwordError =
     signup && password.length > 0 && !passwordRequirements(password)
