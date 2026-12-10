@@ -7,7 +7,7 @@ $coverageProfile = [IO.Path]::GetTempFileName()
 try {
     $arguments = @('-C', (Join-Path $script:RepoRoot 'api'))
     if ($env:GO_TEST_JUNIT) {
-        $arguments += @('tool', 'gotestsum', '--junitfile', $env:GO_TEST_JUNIT, '--format', 'pkgname', '--')
+        $arguments += @('tool', '-modfile=tools.mod', 'gotestsum', '--junitfile', $env:GO_TEST_JUNIT, '--format', 'pkgname', '--')
     } else {
         $arguments += 'test'
     }

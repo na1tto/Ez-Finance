@@ -13,7 +13,11 @@ O workflow [Check](../.github/workflows/check.yml) executa em `push`, `pull_requ
 | `security` | `make ci-security` roda govulncheck e o audit npm da web com limiar alto. |
 | `secrets` | Gitleaks verifica o histórico obtido no checkout e oculta valores sensíveis da saída. |
 
-O workflow lê a versão Go de `api/go.mod` (toolchain 1.26.12) e usa `api/go.sum` no cache. O Node 22.18.0 é fixado no workflow. O cache npm guarda downloads e cada job instala as dependências de que precisa. Go testa cobertura por pacote: 90% em `finance`, `receipts` e `httpapi`, 70% nos demais pacotes aplicáveis. `db` tem cobertura medida no job de integração com PostgreSQL.
+O workflow lê a versão Go de `api/go.mod` (toolchain 1.26.12). Os jobs Go e segurança incluem `api/go.sum` e `api/tools.sum` na chave do cache. O Node 22.18.0 é fixado no workflow. O cache npm guarda downloads e cada job instala as dependências de que precisa. Go testa cobertura por pacote: 90% em `finance`, `receipts` e `httpapi`, 70% nos demais pacotes aplicáveis. `db` tem cobertura medida no job de integração com PostgreSQL.
+
+O módulo `api/go.mod` resolve as dependências da aplicação. `api/tools.mod` fixa `golangci-lint` v2.11.4, `gotestsum` v1.13.0 e `govulncheck` v1.10.0 em um grafo separado. Os comandos `go tool -modfile=tools.mod` usam esse grafo para executar as ferramentas. Use `make ci-security-go` para verificar somente as vulnerabilidades da API.
+
+O atualizador Go do Dependabot lê `go.mod` e `go.sum`. Atualize `tools.mod` manualmente com `go -C api get -tool -modfile=tools.mod <pacote-do-comando>@<versão>`, rode `make ci-go` e `make ci-security-go` e versione `api/tools.mod` com `api/tools.sum`. [Implementação do atualizador Go](https://github.com/dependabot/dependabot-core/blob/main/go_modules/lib/dependabot/go_modules/file_fetcher.rb)
 
 `make check` executa `ci-go`, `ci-web` e `ci-repo`. Com dependências já instaladas e caches populados, o gate rápido roda sem Docker ou serviços externos. Caches vazios exigem acesso aos registros de dependências.
 
@@ -30,7 +34,7 @@ CGO_ENABLED=1 make check RACE=-race
 O commit de fundação `4c52a4d` versiona os insumos do fluxo local e do gate: `Makefile`, helpers em `scripts/`, manifests/lockfile da raiz, exemplos sem segredos, configuração/migrations/testes de `supabase/` e documentação, além das alterações Go e web. O workflow já estava em `08f1488`. O job usa somente esse conteúdo do checkout e as ferramentas/dependências documentadas. `AGENTS.md` continua ignorado por decisão do projeto e não é dependência do job. Nunca inclua `.env` privados.
 
 ```sh
-git ls-files -- .github Makefile README.md api/go.mod api/go.sum web/package.json web/package-lock.json scripts supabase package.json package-lock.json docs
+git ls-files -- .github Makefile README.md api/go.mod api/go.sum api/tools.mod api/tools.sum web/package.json web/package-lock.json scripts supabase package.json package-lock.json docs
 git ls-files --others --exclude-standard -- .github Makefile scripts supabase package.json package-lock.json docs
 ```
 
