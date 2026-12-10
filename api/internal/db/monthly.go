@@ -11,7 +11,7 @@ import (
 
 // GetMonth reads the full civil month under the verified identity.
 func (s *Store) GetMonth(ctx context.Context, subject string, filter finance.MonthFilter) (finance.Month, error) {
-	result := finance.Month{Month: filter.Month, Items: []finance.MonthItem{}}
+	result := finance.Month{Month: filter.Month, Items: []finance.Transaction{}}
 	err := WithIdentity(ctx, s.pool, subject, func(tx *sql.Tx) error {
 		return readMonth(ctx, tx, filter, &result)
 	})
@@ -23,7 +23,7 @@ func (s *Store) GetMonth(ctx context.Context, subject string, filter finance.Mon
 
 func readMonth(ctx context.Context, tx *sql.Tx, filter finance.MonthFilter, result *finance.Month) error {
 	// PostgreSQL can express the exclusive upper bound 10000-01-01 for 9999-12.
-	const query = `SELECT id, description, amount_cents, to_char(occurred_on, 'YYYY-MM-DD'), category_id, kind
+	const query = `SELECT ` + transactionColumns + `
 	  FROM public.transactions
 	  WHERE occurred_on >= $1::date AND occurred_on < ($1::date + interval '1 month')::date
 	    AND ($2::text = '' OR category_id = $2)
@@ -41,15 +41,8 @@ func readMonth(ctx context.Context, tx *sql.Tx, filter finance.MonthFilter, resu
 
 	// Sum the rows we return, so a concurrent commit cannot change only the totals.
 	for rows.Next() {
-		var item finance.MonthItem
-		if err := rows.Scan(
-			&item.ID,
-			&item.Description,
-			&item.AmountCents,
-			&item.OccurredOn,
-			&item.CategoryID,
-			&item.Kind,
-		); err != nil {
+		item, err := scanTransaction(rows)
+		if err != nil {
 			return fmt.Errorf("scanning monthly transaction: %w", err)
 		}
 		if !result.Totals.Add(item) {

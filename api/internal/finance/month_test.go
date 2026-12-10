@@ -13,10 +13,10 @@ func TestMonthTotalsContractRange(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var got MonthTotals
-			if !got.Add(MonthItem{Kind: tc.kind, AmountCents: maxMonthTotal}) || got != tc.want {
+			if !got.Add(Transaction{TransactionFields: TransactionFields{Kind: tc.kind, AmountCents: maxMonthTotal}}) || got != tc.want {
 				t.Fatalf("at the limit: got %+v, want %+v", got, tc.want)
 			}
-			if got.Add(MonthItem{Kind: tc.kind, AmountCents: 1}) || got != tc.want {
+			if got.Add(Transaction{TransactionFields: TransactionFields{Kind: tc.kind, AmountCents: 1}}) || got != tc.want {
 				t.Fatalf("over the limit: got %+v, want prior totals %+v", got, tc.want)
 			}
 		})

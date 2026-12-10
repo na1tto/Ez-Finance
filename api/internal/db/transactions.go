@@ -150,7 +150,12 @@ func mutationResult(row *sql.Row) error {
 	return nil
 }
 
-func scanTransaction(row *sql.Row) (finance.Transaction, error) {
+// rowScanner is satisfied by both *sql.Row and *sql.Rows.
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanTransaction(row rowScanner) (finance.Transaction, error) {
 	var txn finance.Transaction
 	err := row.Scan(
 		&txn.ID,

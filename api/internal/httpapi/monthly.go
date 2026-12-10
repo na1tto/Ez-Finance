@@ -39,7 +39,7 @@ func (app *Handler) getMonthHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]transactionResponse, 0, len(month.Items))
 	for _, item := range month.Items {
-		items = append(items, transactionResponse(item))
+		items = append(items, transactionDTO(item))
 	}
 	writeJSON(w, http.StatusOK, monthlyResponse{
 		Month: month.Month,

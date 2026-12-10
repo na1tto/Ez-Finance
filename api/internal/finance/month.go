@@ -13,18 +13,8 @@ type MonthFilter struct {
 // Month holds the authorized rows and the totals computed from those rows.
 type Month struct {
 	Month  string
-	Items  []MonthItem
+	Items  []Transaction
 	Totals MonthTotals
-}
-
-// MonthItem is a persisted income or expense in the monthly result.
-type MonthItem struct {
-	ID          string
-	Description string
-	AmountCents int64
-	OccurredOn  string
-	CategoryID  string
-	Kind        string
 }
 
 // MonthTotals holds integer cent amounts for a monthly result.
@@ -43,7 +33,7 @@ func ValidMonth(month string) bool {
 
 // Add folds a persisted row into the totals. It returns false if either sum
 // would exceed the range supported by the public monthly result.
-func (totals *MonthTotals) Add(item MonthItem) bool {
+func (totals *MonthTotals) Add(item Transaction) bool {
 	next := *totals
 	switch item.Kind {
 	case IncomeKind:
