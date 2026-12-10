@@ -54,7 +54,7 @@ export function AccessScreen({ signIn, signUp, message }: {
       } else setError(await signIn(String(data.get('email')), rawPassword))
     } catch {
       setError(signup ? 'Não foi possível concluir o cadastro. Tente novamente.' : 'O serviço de entrada está indisponível. Tente novamente.')
-    } finally { flight.current = false; setBusy(false) }
+    } finally { if (!signup) (form.elements.namedItem('password') as HTMLInputElement).value = ''; flight.current = false; setBusy(false) }
   }
 
   if (confirmation) return <section aria-labelledby="confirmation-sent-title">
