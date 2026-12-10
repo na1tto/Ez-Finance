@@ -118,6 +118,14 @@ build-api:
 build-web:
 	npm --prefix web run build
 
+# Gate web do CI (sem Docker): formatação, ESLint sem avisos, tipos, Vitest com cobertura e bundle.
+.PHONY: ci-web
+ci-web:
+	npm --prefix web run format:check
+	npm --prefix web run lint
+	npm --prefix web run test:coverage
+	npm --prefix web run build
+
 # Provas locais
 .PHONY: test-sql integration test-rls test-expenses test-monthly test-transactions test-signup test-web-signup test-web test-web-stage2 test-web-stage2-pilot smoke
 
