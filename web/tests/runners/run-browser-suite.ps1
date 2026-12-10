@@ -20,7 +20,7 @@ $runner.Environment['EZ_LOCAL_DB_CONTAINER'] = $stack.Database
 $runner.Environment['EZ_LOCAL_AUTH_URL'] = $script:LocalAuthUrl
 $runner.Environment['EZ_LOCAL_DB_HOST'] = "127.0.0.1:$script:LocalDbPort"
 $runner.Environment['EZ_WEB_TEST_SMOKE'] = if ($Smoke) { '1' } else { '0' }
-$runner.Environment['EZ_WEB_TEST_TMP'] = if ($env:EZ_WEB_TEST_TMP) { $env:EZ_WEB_TEST_TMP } elseif ($env:TMPDIR) { $env:TMPDIR } else { (Join-Path $env:LOCALAPPDATA 'EzFinance/tests') }
+$runner.Environment['EZ_WEB_TEST_TMP'] = if ($env:EZ_WEB_TEST_TMP) { $env:EZ_WEB_TEST_TMP } else { Get-LocalScratchDirectory 'EzFinance/tests' }
 $keys.Clear()
 $process = [Diagnostics.Process]::Start($runner)
 try {
