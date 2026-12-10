@@ -1,3 +1,5 @@
+# Grupos só com patch/minor: um major quebrado não trava as atualizações seguras
+# (ver PR #15). Cada major chega em PR próprio, para ser validado isoladamente.
 version: 2
 updates:
   - package-ecosystem: gomod
@@ -7,6 +9,8 @@ updates:
     groups:
       go:
         patterns: ['*']
+        update-types: [minor, patch]
+
   - package-ecosystem: npm
     directories: ['/', /web]
     schedule:
@@ -14,6 +18,13 @@ updates:
     groups:
       npm:
         patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # O CLI do Supabase é fixado de propósito: scripts/local.ps1 exige a versão exata.
+      # Um major muda as guardas e o fluxo local e deve ser atualizado à mão.
+      - dependency-name: supabase
+        update-types: ['version-update:semver-major']
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -21,3 +32,4 @@ updates:
     groups:
       actions:
         patterns: ['*']
+        update-types: [minor, patch]
