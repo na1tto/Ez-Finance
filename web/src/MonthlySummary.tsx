@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
 import { balanceSign, categories, dayLabel, expenseCategories, incomeCategories, money, monthLabel, moveMonth, today, type Category, type Item } from './finance'
-import { FinanceIcon } from './FinanceShell'
+import { Icon } from './ui/Icon'
 import { MonthlyChart } from './FinanceOverview'
 import { feedback, field, label, notice, panel, panelEdge, ReceiptArt, secondary, subtitle, textAction } from './finance-style'
 import type { useMonthly } from './use-monthly'
@@ -116,7 +116,7 @@ export function MonthlySummary({ monthly, open, locked, view, openCards, openCat
                 onClick={event => {
                   const details = event.currentTarget.closest('details')
                   if (details) details.classList.toggle('user-open', !details.open && matchMedia('(prefers-reduced-motion: no-preference)').matches)
-                }}>Como o saldo é calculado?<FinanceIcon name="chevronDown" className="balance-chevron size-4" /></summary>
+                }}>Como o saldo é calculado?<Icon name="chevronDown" className="balance-chevron size-4" /></summary>
               <p className="pb-3 text-(--body-ink)" onAnimationEnd={event => {
                 if (event.animationName === 'editorial-explanation') event.currentTarget.parentElement?.classList.remove('user-open')
               }}>O saldo é o total de receitas menos o total de despesas do mês e da categoria exibidos. Ao filtrar, só entram os lançamentos desse recorte.</p>
@@ -130,7 +130,7 @@ export function MonthlySummary({ monthly, open, locked, view, openCards, openCat
       {view !== 'analytics' ? <div className={`ledger mt-5 p-4 sm:p-6 ${panel}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><h2 id="ledger-title" tabIndex={-1} className={subtitle}>{wallet ? 'Lançamentos do período' : 'Histórico do período'}</h2><p className="mt-1 text-sm text-(--muted)">Selecione um lançamento para ver ou editar.</p></div>
-          {!wallet ? <span className="inline-flex items-center gap-1.5 rounded-lg border border-(--line) px-3 py-2 text-xs font-bold text-(--muted)"><FinanceIcon name="export" className="size-4" /> Exportação em breve</span> : null}
+          {!wallet ? <span className="inline-flex items-center gap-1.5 rounded-lg border border-(--line) px-3 py-2 text-xs font-bold text-(--muted)"><Icon name="export" className="size-4" /> Exportação em breve</span> : null}
         </div>
         {data.items.length ? <>
           <div aria-hidden="true" className={`mt-4 hidden grid-cols-[minmax(0,1fr)_7rem_9rem] gap-4 px-2 py-3 text-(--muted) lg:grid ${wallet ? 'border-b border-(--line) text-sm font-medium' : 'rounded-lg bg-(--canvas) text-xs font-bold uppercase tracking-wide'}`}>
@@ -183,7 +183,7 @@ function Balance({ cents, wallet, visual }: { cents: number; wallet: boolean; vi
       <span key={cents} ref={visual} aria-hidden="true">{money(cents)}</span>
     </dd>
     <dd data-balance-sign className={`flex items-center gap-1 text-xs font-semibold text-(--balance-label) ${wallet ? 'lg:col-start-2 lg:row-start-1 lg:justify-self-end' : ''}`}>
-      {cents !== 0 && <FinanceIcon name={cents > 0 ? 'arrowUp' : 'arrowDown'} className="size-3.5" />}
+      {cents !== 0 && <Icon name={cents > 0 ? 'arrowUp' : 'arrowDown'} className="size-3.5" />}
       {sign === 'positive' ? 'Positivo' : sign === 'negative' ? 'Negativo' : 'Zerado'}
     </dd>
   </div>
@@ -195,7 +195,7 @@ function Metric({ name, cents, wallet }: { name: string; cents: number; wallet: 
   const currencyEnd = amount.indexOf('\u00a0')
   if (wallet) return <div className="min-w-0 px-1 py-2 [overflow-wrap:anywhere]">
     <dt className="flex items-center gap-1 text-sm font-medium text-(--muted)">
-      <FinanceIcon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" />{name}
+      <Icon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" />{name}
     </dt>
     <dd className="mt-2 text-base font-bold lg:text-lg/7">
       <span className="whitespace-nowrap">{amount.slice(0, currencyEnd)}</span>{amount[currencyEnd]}<wbr />{amount.slice(currencyEnd + 1, decimal - 1)}<span className="whitespace-nowrap">{amount.slice(decimal - 1)}</span>
@@ -204,7 +204,7 @@ function Metric({ name, cents, wallet }: { name: string; cents: number; wallet: 
   return <div className={`${metric} bg-(--paper)`}>
     <dt className="flex items-center gap-2.5 text-sm font-bold text-(--muted)">
       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--wash) text-(--action)">
-        <FinanceIcon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" />
+        <Icon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" />
       </span>{name}
     </dt>
     <dd className="mt-3 text-2xl font-bold leading-tight">

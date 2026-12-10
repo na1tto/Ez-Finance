@@ -1,5 +1,5 @@
 import { money, type Monthly } from './finance'
-import { FinanceIcon } from './FinanceShell'
+import { Icon } from './ui/Icon'
 import { eyebrow, panel, secondary, subtitle } from './finance-style'
 
 export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean }) {
@@ -46,7 +46,7 @@ export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean 
           onClick={event => {
             const details = event.currentTarget.closest('details')
             if (details) details.classList.toggle('user-open', !details.open && matchMedia('(prefers-reduced-motion: no-preference)').matches)
-          }}>Ver valores do gráfico<FinanceIcon name="chevronDown" className="chart-chevron size-4" /></summary>
+          }}>Ver valores do gráfico<Icon name="chevronDown" className="chart-chevron size-4" /></summary>
         <table className="w-full table-fixed text-right tabular-nums [overflow-wrap:anywhere]" onAnimationEnd={event => {
           if (event.animationName === 'editorial-explanation') event.currentTarget.parentElement?.classList.remove('user-open')
         }}>
@@ -71,7 +71,7 @@ function CardPreview() {
     <p className="mt-2 text-sm text-(--body-ink)">Prévia visual</p>
     <div className="balance-surface relative mt-3 flex aspect-[1.6] max-w-[22.5rem] flex-col justify-between gap-3 overflow-hidden rounded-lg p-4 text-(--balance-ink) sm:p-6">
       <div aria-hidden="true" className="pointer-events-none absolute -top-1/2 -right-[14%] aspect-square w-3/4 rounded-full border-[20px] border-(--hover) opacity-10" />
-      <div className="relative flex items-center justify-between gap-2"><b className="font-(family-name:--display) text-2xl tracking-tight text-(--balance-accent)">EZ$</b><FinanceIcon name="cards" /></div>
+      <div className="relative flex items-center justify-between gap-2"><b className="font-(family-name:--display) text-2xl tracking-tight text-(--balance-accent)">EZ$</b><Icon name="cards" /></div>
       <div className="relative">
         <p className="font-bold">Cartão Ez Finance</p><p className="text-sm">Nenhum cartão conectado</p>
       </div>

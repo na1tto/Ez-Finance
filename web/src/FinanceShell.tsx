@@ -1,25 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Brand, primary, secondary, title as titleStyle } from './finance-style'
-
-const iconPaths = {
-  wallet: 'M3 6h16a2 2 0 0 1 2 2v11H5a2 2 0 0 1-2-2V6Zm0 0 13-3v3m5 5h-6v4h6m-3-2h.01',
-  cards: 'M3 5h18v14H3zM3 9h18M6 15h4m3 0h2',
-  analytics: 'M3 3v18h18M7 16l4-5 4 2 5-7m-4 0h4v4',
-  transactions: 'M4 7h15m-3-3 3 3-3 3m4 7H5m3-3-3 3 3 3',
-  settings: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42',
-  menu: 'M4 6h16M4 12h16M4 18h16',
-  close: 'm6 6 12 12M6 18 18 6',
-  plus: 'M12 5v14M5 12h14',
-  chevron: 'm9 6 6 6-6 6',
-  chevronDown: 'm6 9 6 6 6-6',
-  arrowUp: 'M7 17 17 7M7 7h10v10',
-  arrowDown: 'M7 7l10 10M7 17h10V7',
-  export: 'M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4',
-} as const
-
-export function FinanceIcon({ name, className = 'size-5' }: { name: keyof typeof iconPaths; className?: string }) {
-  return <svg aria-hidden="true" className={`shrink-0 ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={iconPaths[name]} /></svg>
-}
+import { Icon } from './ui/Icon'
 
 const destinations = {
   wallet: { label: 'Carteira', title: 'Resumo mensal' },
@@ -36,13 +17,13 @@ function Navigation({ view, email, select, close }: { view: FinanceView; email?:
   function item(id: FinanceView) {
     return <button key={id} type="button" aria-current={view === id ? 'page' : undefined} onClick={() => select(id)}
       className="control-motion group flex min-h-11 w-full items-center gap-3 rounded-xs border-s-3 border-transparent px-3 text-left text-sm font-bold hover:bg-(--rail-hover) aria-[current=page]:border-(--action) aria-[current=page]:bg-(--rail-hover) aria-[current=page]:text-(--rail-accent)">
-      <FinanceIcon name={id} className="size-7 rounded-full bg-(--wash) p-1 text-(--action-hover) group-aria-[current=page]:bg-(--action) group-aria-[current=page]:text-(--paper)" />{destinations[id].label}
+      <Icon name={id} className="size-7 rounded-full bg-(--wash) p-1 text-(--action-hover) group-aria-[current=page]:bg-(--action) group-aria-[current=page]:text-(--paper)" />{destinations[id].label}
     </button>
   }
   return <nav aria-label="Navegação financeira" className="flex min-h-full flex-col p-5">
     <div className="mb-8 flex items-center justify-between gap-2 px-2 pt-3">
       <Brand />
-      {close && <button type="button" autoFocus aria-label="Fechar navegação" onClick={close} className="grid size-11 place-items-center rounded-full bg-(--rail-hover)"><FinanceIcon name="close" /></button>}
+      {close && <button type="button" autoFocus aria-label="Fechar navegação" onClick={close} className="grid size-11 place-items-center rounded-full bg-(--rail-hover)"><Icon name="close" /></button>}
     </div>
     <p className="mb-2 px-3 text-xs font-bold uppercase tracking-widest text-(--rail-muted)">Finanças</p>
     <div className="grid gap-1">{mainViews.map(item)}</div>
@@ -99,12 +80,12 @@ export function FinanceShell({ view, email, busy, select, signOut, editor, onReg
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {editor && <button type="button" aria-haspopup="dialog" onClick={event => onRegister(event.currentTarget)} className={`inline-flex items-center gap-1.5 ${primary}`}>
-              <FinanceIcon name="plus" className="size-4" /> Registrar
+              <Icon name="plus" className="size-4" /> Registrar
             </button>}
             <button type="button" className={`${secondary} text-sm`} disabled={busy} onClick={signOut}>Sair</button>
             <button type="button" aria-haspopup="dialog" aria-expanded={menuOpen} aria-controls="finance-menu" aria-label="Abrir navegação"
               onClick={() => { dialog.current?.showModal(); setMenuOpen(true) }} className={`${secondary} grid w-11 place-items-center px-0! lg:hidden`}>
-              <FinanceIcon name="menu" />
+              <Icon name="menu" />
             </button>
           </div>
         </div>
