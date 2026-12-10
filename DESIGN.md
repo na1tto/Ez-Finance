@@ -151,7 +151,7 @@ components:
 
 ## Overview
 
-**Implementação React:** a branch editorial parte da `main` já migrada para Tailwind v4. A nota de 3.4 do briefing não provoca downgrade. O protótipo continua uma referência isolada e os tokens de produção são definidos em `web/src/stage.css`.
+**Implementação React:** a branch editorial parte da `main` já migrada para Tailwind v4. A nota de 3.4 do briefing não provoca downgrade. O protótipo continua uma referência isolada e os tokens de produção são definidos em `web/src/styles/theme.css`.
 
 **Referências e escopo.** O [design system no Figma](https://www.figma.com/design/ZECYkXctl5BbQy3Ae5W4Je/Ez-Finance-Design-System) define a identidade aprovada. O protótipo independente (`prototypes/ez-finance-extrato.html` e `prototypes/ez-finance-editorial.css`) usa dados fictícios e está no checkout de design local, não neste diff. Seus modos Verde editorial e Jade original não são configurações do produto.
 
@@ -177,7 +177,7 @@ O Ez-Finance já tem Jade por função, Manrope local, foco contextual, controle
 | Azul | Adotar `#005FB9` para apoio, diagnóstico e foco; sobre `#EAF4FF` em aviso. `#4B99E6` não substitui texto nem foco. |
 | Vermelho | Manter `#A42611` e `#FFF8F7` do Ez-Finance em erro e exclusão. `#DE2828` deixa pouca margem nesse fundo. Despesa é um tipo de movimentação, não falha. |
 
-Verificar combinações de uso: 4,5:1 para texto normal e 3:1 para elementos essenciais não textuais. Em eventual adoção, definir os valores em `web/src/stage.css` e cobrir novos pares em `npm --prefix web run test:contrast`.
+Verificar combinações de uso: 4,5:1 para texto normal e 3:1 para elementos essenciais não textuais. Em eventual adoção, definir os valores em `web/src/styles/theme.css` e cobrir novos pares em `npm --prefix web run test:contrast`.
 
 ## Typography
 

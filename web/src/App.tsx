@@ -7,7 +7,8 @@ import { CallbackScreen } from './auth/CallbackScreen'
 import { Brand } from './ui/Brand'
 import { dialogActions, feedback, panel, primary, secondary, title } from './ui/classes'
 import { clearArea, isAuthCallbackPath } from './routes'
-import './stage.css'
+import './styles/fonts.css'
+import './styles/theme.css'
 
 const entrance = `mx-auto mt-[clamp(1rem,7vh,5rem)] w-full max-w-md p-[clamp(1.125rem,4vw,2rem)] ${panel}`
 const intro = 'mb-6 mt-3 text-(--muted)'

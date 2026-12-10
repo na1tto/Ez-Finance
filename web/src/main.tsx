@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import './style.css'
+import './styles/index.css'
 import { DiagnosticsPage } from './diagnostics/DiagnosticsPage'
 import { isDiagnosticsPath } from './routes'
 
