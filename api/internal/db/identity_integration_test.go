@@ -32,7 +32,7 @@ func TestIdentityIsolation(t *testing.T) {
 		Path:     "/postgres",
 		RawQuery: "sslmode=disable&connect_timeout=3",
 	}
-	pool, err := New(dsn.String(), 1, 1, 0)
+	pool, err := OpenPool(dsn.String(), 1, 1, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

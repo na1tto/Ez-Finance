@@ -32,7 +32,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	pool, err := db.New(
+	pool, err := db.OpenPool(
 		cfg.dsn,
 		cfg.maxOpen,
 		cfg.maxIdle,

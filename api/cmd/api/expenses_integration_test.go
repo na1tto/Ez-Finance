@@ -76,7 +76,7 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 		Path:     "/postgres",
 		RawQuery: "sslmode=disable&connect_timeout=3",
 	}
-	pool, err := db.New(
+	pool, err := db.OpenPool(
 		dsn.String(),
 		4,
 		4,

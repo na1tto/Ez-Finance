@@ -162,7 +162,7 @@ func TestCreateExpenseErrors(t *testing.T) {
 				}
 			}
 			const dsn = "postgres://fixture:***@127.0.0.1:1/postgres?sslmode=disable&connect_timeout=1"
-			pool, err := db.New(dsn, 1, 1, time.Minute)
+			pool, err := db.OpenPool(dsn, 1, 1, time.Minute)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -53,7 +53,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		Path:     "/postgres",
 		RawQuery: "sslmode=disable&connect_timeout=3",
 	}
-	pool, err := db.New(dsn.String(), 4, 4, 0)
+	pool, err := db.OpenPool(dsn.String(), 4, 4, 0)
 	if err != nil {
 		t.Fatal("could not configure local probe pool")
 	}

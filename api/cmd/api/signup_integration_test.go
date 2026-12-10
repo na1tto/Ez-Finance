@@ -54,7 +54,7 @@ func TestLocalSignupConfirmation(t *testing.T) {
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	admin := signupAdmin{ctx: ctx, client: client, base: authAPI, key: adminKey, t: t}
 	defer admin.cleanup()
-	pool, err := db.New(databaseURL, 4, 4, 0)
+	pool, err := db.OpenPool(databaseURL, 4, 4, 0)
 	if err != nil {
 		t.Fatal("could not configure isolated database pool")
 	}
