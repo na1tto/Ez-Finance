@@ -20,8 +20,8 @@ type operationReceiptResponse struct {
 	Method      string `json:"method"`
 }
 
-func (app *Handler) getTransactionHandler(w http.ResponseWriter, r *http.Request) {
-	subject, ok := app.requireSession(w, r)
+func (h *Handler) getTransactionHandler(w http.ResponseWriter, r *http.Request) {
+	subject, ok := h.requireSession(w, r)
 	if !ok {
 		return
 	}
@@ -33,11 +33,11 @@ func (app *Handler) getTransactionHandler(w http.ResponseWriter, r *http.Request
 	ctx, cancel := context.WithTimeout(r.Context(), financialOperationTimeout)
 	defer cancel()
 	if op.OperationID != "" {
-		receipt, err := app.deps.GetOperationReceipt(ctx, subject, op)
+		receipt, err := h.deps.GetOperationReceipt(ctx, subject, op)
 		writeOperationReceipt(w, receipt, err)
 		return
 	}
-	row, err := app.deps.GetTransaction(ctx, subject, op.ID)
+	row, err := h.deps.GetTransaction(ctx, subject, op.ID)
 	if err != nil {
 		writeTransactionError(w, err)
 		return
@@ -45,8 +45,8 @@ func (app *Handler) getTransactionHandler(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, transactionDTO(row))
 }
 
-func (app *Handler) replaceTransactionHandler(w http.ResponseWriter, r *http.Request) {
-	subject, ok := app.requireSession(w, r)
+func (h *Handler) replaceTransactionHandler(w http.ResponseWriter, r *http.Request) {
+	subject, ok := h.requireSession(w, r)
 	if !ok {
 		return
 	}
@@ -62,12 +62,12 @@ func (app *Handler) replaceTransactionHandler(w http.ResponseWriter, r *http.Req
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), financialOperationTimeout)
 	defer cancel()
-	receipt, err := app.deps.ReplaceTransaction(ctx, subject, finance.Replacement{Operation: op, Fields: fields})
+	receipt, err := h.deps.ReplaceTransaction(ctx, subject, finance.Replacement{Operation: op, Fields: fields})
 	writeOperationReceipt(w, receipt, err)
 }
 
-func (app *Handler) deleteTransactionHandler(w http.ResponseWriter, r *http.Request) {
-	subject, ok := app.requireSession(w, r)
+func (h *Handler) deleteTransactionHandler(w http.ResponseWriter, r *http.Request) {
+	subject, ok := h.requireSession(w, r)
 	if !ok {
 		return
 	}
@@ -78,7 +78,7 @@ func (app *Handler) deleteTransactionHandler(w http.ResponseWriter, r *http.Requ
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), financialOperationTimeout)
 	defer cancel()
-	receipt, err := app.deps.DeleteTransaction(ctx, subject, op)
+	receipt, err := h.deps.DeleteTransaction(ctx, subject, op)
 	writeOperationReceipt(w, receipt, err)
 }
 

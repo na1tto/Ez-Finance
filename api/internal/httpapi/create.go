@@ -13,13 +13,13 @@ import (
 var errCreateInput = errors.New("invalid create input")
 
 // createHandler serves POST /v1/expenses and POST /v1/incomes.
-func (app *Handler) createHandler(kind string) http.HandlerFunc {
-	create := app.deps.CreateExpense
+func (h *Handler) createHandler(kind string) http.HandlerFunc {
+	create := h.deps.CreateExpense
 	if kind == finance.IncomeKind {
-		create = app.deps.CreateIncome
+		create = h.deps.CreateIncome
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		subject, ok := app.requireSession(w, r)
+		subject, ok := h.requireSession(w, r)
 		if !ok {
 			return
 		}

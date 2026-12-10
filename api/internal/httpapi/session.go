@@ -7,8 +7,8 @@ import (
 	"ez-finance/api/internal/auth"
 )
 
-func (app *Handler) requireSession(w http.ResponseWriter, r *http.Request) (string, bool) {
-	subject, err := app.deps.VerifySession(r.Context(), r.Header.Values("Authorization"))
+func (h *Handler) requireSession(w http.ResponseWriter, r *http.Request) (string, bool) {
+	subject, err := h.deps.VerifySession(r.Context(), r.Header.Values("Authorization"))
 	if errors.Is(err, auth.ErrInvalidSession) {
 		w.Header().Set("WWW-Authenticate", "Bearer")
 		writeError(w, http.StatusUnauthorized, "invalid_session")

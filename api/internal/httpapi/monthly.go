@@ -20,8 +20,8 @@ type monthlyTotalsResponse struct {
 	BalanceCents int64 `json:"balanceCents"`
 }
 
-func (app *Handler) getMonthHandler(w http.ResponseWriter, r *http.Request) {
-	subject, ok := app.requireSession(w, r)
+func (h *Handler) getMonthHandler(w http.ResponseWriter, r *http.Request) {
+	subject, ok := h.requireSession(w, r)
 	if !ok {
 		return
 	}
@@ -32,7 +32,7 @@ func (app *Handler) getMonthHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), financialOperationTimeout)
 	defer cancel()
-	month, err := app.deps.GetMonth(ctx, subject, filter)
+	month, err := h.deps.GetMonth(ctx, subject, filter)
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, "unavailable")
 		return
