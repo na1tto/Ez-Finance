@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ApiError, getMonthly } from '../api'
+import { ApiError, getMonthly } from './api'
 import type { Category } from './model/categories'
 import { monthLabel, today } from './model/dates'
 import type { Monthly, TransactionFields } from './model/transaction'

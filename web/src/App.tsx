@@ -1,4 +1,4 @@
-import { FinanceScreen } from './FinanceScreen'
+import { FinanceScreen } from './finance/FinanceScreen'
 import { configurationError } from './auth/client'
 import { useSession } from './auth/useSession'
 import { AccessScreen } from './auth/AccessScreen'
