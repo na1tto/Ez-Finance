@@ -105,7 +105,7 @@ test-api:
 
 # Executar os testes unitários web.
 test-web-unit:
-	node --experimental-strip-types --test web/tests/finance.test.mjs
+	node --experimental-strip-types --test web/tests/unit/finance.test.mjs web/tests/unit/categories-consistency.test.mjs
 
 # Compilar API e web.
 build: build-api build-web
@@ -119,7 +119,7 @@ build-web:
 	npm --prefix web run build
 
 # Provas locais
-.PHONY: test-sql integration test-rls test-expenses test-monthly test-transactions test-signup test-web test-web-stage2 test-web-stage2-pilot smoke
+.PHONY: test-sql integration test-rls test-expenses test-monthly test-transactions test-signup test-web-signup test-web test-web-stage2 test-web-stage2-pilot smoke
 
 # Executar os testes pgTAP.
 test-sql:
@@ -148,6 +148,11 @@ test-transactions:
 # Provar o cadastro com confirmação em uma stack descartável.
 test-signup:
 	@$(LOCAL) test-signup
+
+# Executar as jornadas de cadastro com Auth simulado.
+test-web-signup:
+	npm --prefix web run test:signup-mock
+	npm --prefix web run test:signup-zoom
 
 # Executar a jornada no navegador.
 test-web:

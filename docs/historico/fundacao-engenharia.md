@@ -1,5 +1,7 @@
 # Fundação de engenharia
 
+> Documento histórico; o estado atual está em [Desenvolvimento](../desenvolvimento.md).
+
 ## Proposta anterior à implementação
 
 Escopo: tornar um clone suficiente para desenvolver e verificar o Ez-Finance, sem alterar produto, contratos HTTP ou a separação bootstrap → handlers → operações → store/RLS. Executar somente a nova stack descartável isolada; não executar reset, deploy ou migração de bases existentes.
@@ -36,4 +38,4 @@ Referência estrutural: Go-Social `86481b9d9e86d25186263f4ff013363d793fe107`. A 
 
 ## Fontes oficiais consultadas para CI
 
-Consulta em 01/12/2026: releases oficiais de `actions/checkout`, `actions/setup-go` e `actions/setup-node`. O workflow deve fixar versões publicadas, usar `permissions: contents: read`, `persist-credentials: false` e nunca `pull_request_target` para executar código de PR. As versões efetivamente adotadas e as referências ficam no [guia de desenvolvimento](desenvolvimento.md).
+Consulta em 01/12/2026: releases oficiais de `actions/checkout`, `actions/setup-go` e `actions/setup-node`. O workflow deve fixar versões publicadas, usar `permissions: contents: read`, `persist-credentials: false` e nunca `pull_request_target` para executar código de PR. As versões efetivamente adotadas e as referências ficam no [guia de desenvolvimento](../desenvolvimento.md).

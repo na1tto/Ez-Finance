@@ -21,7 +21,7 @@ process.env.VITE_SUPABASE_URL = authUrl
 process.env.VITE_SUPABASE_PUBLIC_KEY = publicKey
 process.env.VITE_EZ_FINANCE_TEST_MODE = '1'
 process.env.EZ_API_TARGET = apiTarget
-const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), server: { host: '127.0.0.1', port: webPort, strictPort: true } })
+const server = await createServer({ root: fileURLToPath(new URL('../../', import.meta.url)), server: { host: '127.0.0.1', port: webPort, strictPort: true } })
 let browser
 const createdUsers = new Set()
 const inboxEmails = []

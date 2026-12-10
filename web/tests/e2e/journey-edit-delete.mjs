@@ -6,15 +6,15 @@ import { join } from 'node:path'
 const exact = { exact: true }
 const clean = value => value.trim().replace(/\s/g, ' ')
 
-export async function runWalletPilot(page, screenshots, expense, origin) {
+export async function runWalletPilotJourney(page, screenshots, expense, origin) {
   if (process.env.EZ_WEB_TEST_PILOT !== '1') return
-  const { browseWalletPilot } = await import('./piloto-browser.mjs')
+  const { browseWalletPilotJourney } = await import('./journey-wallet-pilot.mjs')
   console.log('E2 PILOT: START')
-  await browseWalletPilot(page, screenshots, expense, origin)
+  await browseWalletPilotJourney(page, screenshots, expense, origin)
   console.log('OK E2 PILOT: PASS')
 }
 
-export async function browseStage2(browser, [a, b], screenshots, origin) {
+export async function browseEditDeleteJourney(browser, [a, b], screenshots, origin) {
   const page = browser.pages()[0]
   page.setDefaultTimeout(8000)
   const exceptions = []
@@ -437,7 +437,7 @@ export async function browseStage2(browser, [a, b], screenshots, origin) {
   console.log('OK E2: aviso global de receita, barra regressiva de 2 s e expiração sem reaparecer ao navegar.')
   console.log('OK E2: despesa 201 e receita 201 com perda após commit, replay 200 com UUID/corpo idênticos, uma linha e totais.')
 
-  await runWalletPilot(page, screenshots, expense, origin)
+  await runWalletPilotJourney(page, screenshots, expense, origin)
   await button('Cartões').press('Enter')
   await text('Nenhum cartão conectado').waitFor()
   await recordBalanceCount()

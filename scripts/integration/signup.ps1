@@ -117,7 +117,7 @@ GRANT authenticated TO ez_signup_probe;
     $nodeInfo = [Diagnostics.ProcessStartInfo]::new('node')
     $nodeInfo.WorkingDirectory = Join-Path $repo 'web'; $nodeInfo.UseShellExecute = $false
     $nodeInfo.RedirectStandardOutput = $true; $nodeInfo.RedirectStandardError = $true
-    $nodeInfo.ArgumentList.Add('tests/signup-real-browser.mjs')
+    $nodeInfo.ArgumentList.Add('tests/e2e/signup-real-browser.mjs')
     $nodeInfo.Environment['EZ_SIGNUP_AUTH_URL'] = $auth
     $nodeInfo.Environment['EZ_SIGNUP_MAIL_URL'] = $mail
     $nodeInfo.Environment['EZ_SIGNUP_PUBLIC_KEY'] = $public

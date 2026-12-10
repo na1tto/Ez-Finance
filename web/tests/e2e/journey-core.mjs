@@ -7,7 +7,7 @@ const exact = { exact: true }
 const button = (page, name) => page.getByRole('button', { name, ...exact })
 const clean = text => text.trim().replace(/\s/g, ' ')
 
-export async function browseStage1(browser, [a, b], screenshots, origin) {
+export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   const page = browser.pages()[0]
   page.setDefaultTimeout(10000)
   const exceptions = []

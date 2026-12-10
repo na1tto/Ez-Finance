@@ -1,15 +1,15 @@
 #requires -Version 7.2
 param([switch]$Smoke)
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '../../scripts/local.ps1')
+. (Join-Path $PSScriptRoot '../../../scripts/local.ps1')
 $stack = Get-LocalStack -Gateway
 $keys = Get-LocalKeys
 if (!$keys.Admin) { throw 'Chave administrativa local de fixture ausente.' }
 $node = Get-Command node -CommandType Application | Select-Object -First 1
 $runner = [Diagnostics.ProcessStartInfo]::new($node.Source)
 $runner.UseShellExecute = $false
-$runner.ArgumentList.Add((Join-Path $PSScriptRoot 'stage1-local.mjs'))
-$runner.WorkingDirectory = (Split-Path $PSScriptRoot -Parent)
+$runner.ArgumentList.Add((Join-Path $PSScriptRoot 'run-browser-suite.mjs'))
+$runner.WorkingDirectory = (Join-Path $script:RepoRoot 'web')
 foreach ($name in @($runner.Environment.Keys)) {
     if ($name -match '^(PG.*|DATABASE_URL|GOFLAGS|SUPABASE_SERVICE_ROLE_KEY|EZ_AUTH_TEST_SERVICE_ROLE_KEY)$') { [void]$runner.Environment.Remove($name) }
 }

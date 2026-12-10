@@ -16,7 +16,7 @@
 6. Se houver divergência, escrever migration incremental e prova de preservação dos dados. Reproduzir na cópia restaurada; não editar retroativamente migrations já aplicadas. Não manter um segundo histórico golang-migrate junto ao Supabase.
 7. Validar login dedicado, `NOINHERIT`, membership apenas em `authenticated`, sem superuser/BYPASSRLS/grants diretos financeiros. A API continua definindo papel/claims locais dentro da transação. Credencial administrativa só serve ao provisionamento controlado, nunca à execução da aplicação.
 8. Executar provas com duas contas fictícias em ambiente isolado: visibilidade própria, isolamento cruzado, validações financeiras, replay de criação, edição/exclusão e reconciliação de comprovantes. Confirmar ausência de fixtures residuais e que o upgrade repetido não altera o banco.
-9. Registrar comandos sanitizados, versões, resultados reais, diferenças aprovadas, backup/restauração, plano de recuperação e responsável em [prova de engenharia](prova-fundacao-engenharia.md). Somente então autorizar a janela de adoção.
+9. Registrar comandos sanitizados, versões, resultados reais, diferenças aprovadas, backup/restauração, plano de recuperação e responsável. Consulte o [relatório histórico da fundação](historico/prova-fundacao-engenharia.md) como referência. Somente então autorize a janela de adoção.
 
 ## Segurança e recuperação
 
