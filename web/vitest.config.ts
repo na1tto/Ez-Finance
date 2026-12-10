@@ -6,7 +6,9 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['tests/unit/**/*.test.{ts,tsx}'],
     setupFiles: ['tests/unit/setup.ts'],
+    // Desde o Vitest 4, restoreMocks só restaura spies; mockReset zera também os vi.fn() entre os testes.
     restoreMocks: true,
+    mockReset: true,
     unstubGlobals: true,
     unstubEnvs: true,
     coverage: {
