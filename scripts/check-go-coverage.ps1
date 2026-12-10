@@ -5,7 +5,13 @@ $ErrorActionPreference = 'Stop'
 
 $profile = [IO.Path]::GetTempFileName()
 try {
-    $arguments = @('-C', (Join-Path $script:RepoRoot 'api'), 'test', "-coverprofile=$profile")
+    $arguments = @('-C', (Join-Path $script:RepoRoot 'api'))
+    if ($env:GO_TEST_JUNIT) {
+        $arguments += @('tool', 'gotestsum', '--junitfile', $env:GO_TEST_JUNIT, '--format', 'pkgname', '--')
+    } else {
+        $arguments += 'test'
+    }
+    $arguments += "-coverprofile=$profile"
     if ($Race) { $arguments += '-race' }
     Invoke-Checked go ($arguments + './...')
 

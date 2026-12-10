@@ -2,8 +2,15 @@
   "name": "ez-finance-local",
   "private": true,
   "version": "0.1.0",
-  "description": "Pinned local development tools for the Windows clone",
+  "description": "Pinned development and repository checks for Ez-Finance",
   "devDependencies": {
+    "@commitlint/cli": "20.4.4",
+    "@commitlint/config-conventional": "20.4.4",
+    "@stoplight/spectral-cli": "6.17.1",
     "supabase": "2.120.0"
+  },
+  "scripts": {
+    "lint:openapi": "spectral lint --ruleset scripts/spectral.yml --fail-severity warn contracts/openapi.yaml",
+    "lint:commits": "commitlint --config scripts/commitlint.config.cjs"
   }
 }

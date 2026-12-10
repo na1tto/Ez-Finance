@@ -2,25 +2,28 @@
 
 ## Gate de pull request
 
-O workflow [Check](../.github/workflows/check.yml) usa `ubuntu-24.04` nos eventos `push`, `pull_request` e `workflow_dispatch`. A execução mais nova cancela a anterior do mesmo workflow/ref. O token tem apenas `contents: read` e o checkout não persiste credenciais. Não há etapa de publicação, uso de secrets do repositório nem provisionamento de Supabase.
+O workflow [Check](../.github/workflows/check.yml) executa em `push`, `pull_request` e `workflow_dispatch`. A execução mais nova cancela a anterior do mesmo workflow/ref. O token tem `contents: read` e o checkout descarta as credenciais. O check `ci-ok` exige sucesso dos jobs Go, web, repositório, Windows, segurança e segredos.
 
-A referência é o [audit.yaml do Go-Social no commit `86481b9`](https://github.com/na1tto/go-social/blob/86481b9d9e86d25186263f4ff013363d793fe107/.github/workflows/audit.yaml): verificar dependências, compilar, rodar vet e testar com `-race`. No Ez-Finance essas verificações ficam no Makefile, junto ao gate web e dos helpers. Não foram copiados actions antigos, filtro só em `main` nem instalação de `staticcheck@latest`. Staticcheck, varredura de vulnerabilidades e limite de cobertura não fazem parte deste gate.
+| Job | Verificações |
+| --- | --- |
+| `go` | `make ci-go RACE=-race` verifica formatação, módulos, build, testes e vet. A tag `integration` entra no vet, na compilação dos testes e no golangci-lint. O job publica JUnit e um resumo dos resultados. |
+| `web` | Instala o lockfile de `web/` com `npm ci --prefix web` e executa `make ci-web`. |
+| `repo` | `make ci-repo` valida helpers, hashes Supabase e sintaxe dos módulos E2E. O job também roda actionlint, PSScriptAnalyzer (erros) e Spectral. Em PRs, oasdiff e Commitlint usam o merge-base com a branch de destino. |
+| `windows` | A matriz roda a formatação Go e os testes dos helpers no Windows. |
+| `security` | `make ci-security` roda govulncheck e o audit npm da web com limiar alto. |
+| `secrets` | Gitleaks verifica o histórico obtido no checkout e oculta valores sensíveis da saída. |
 
-### Ferramentas e dependências
+O workflow lê a versão Go de `api/go.mod` (toolchain 1.26.12) e usa `api/go.sum` no cache. O Node 22.18.0 é fixado no workflow. O cache npm guarda downloads e cada job instala as dependências de que precisa. Go testa cobertura por pacote: 90% em `finance`, `receipts` e `httpapi`, 70% nos demais pacotes aplicáveis. `db` e `env` ficam fora do limite unitário.
 
-- Go vem de `api/go.mod` (1.25.3); o cache de módulos e build usa `api/go.sum`. `make check` roda `go mod download` e `go mod verify` antes dos testes no fluxo sequencial. O cache não substitui a verificação.
-- Node 22.18.0 é fixado no workflow. `npm ci --prefix web` instala a árvore de `web/package-lock.json` em toda execução; a action restaura o cache de downloads npm, não `node_modules`. O lockfile da raiz fixa o CLI Supabase 2.120.0, que o gate rápido não instala. A dependência npm do Playwright está no lock web, mas o gate não instala nem inicia Chromium.
-- GNU Make, GCC e `pwsh` vêm da [imagem Ubuntu 24.04 do GitHub](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md). O job registra as versões e habilita CGO para `-race`. Os helpers exigem PowerShell 7.2+; nesse gate eles só validam formato, sintaxe e lógica com doubles, sem acionar o Docker.
-- O cache vazio requer acesso aos registros npm e Go. Não é um gate offline ponta a ponta. Nenhum cache deve carregar `.env`, DSNs, tokens de usuário ou estado do banco.
-
-Reprodução a partir da raiz, com as ferramentas no PATH (em Git Bash ou Bash no Ubuntu):
+`make check` executa `ci-go`, `ci-web` e `ci-repo`. Com dependências já instaladas e caches populados, o gate rápido roda sem Docker ou serviços externos. Caches vazios exigem acesso aos registros de dependências.
 
 ```sh
 npm ci --prefix web
+make check
+# Opcional, com GCC para o detector de corridas
 CGO_ENABLED=1 make check RACE=-race
 ```
 
-O alvo verifica formatação Go sem reescrever arquivos, integridade dos módulos, sintaxe e comportamento dos helpers, sintaxe do runner web, testes Go sem a tag `integration`, vet/build Go, testes da lógica financeira web, typecheck e bundle Vite. Não prova migrations, RLS real, login real, navegador, proxy publicado ou prontidão em produção.
 
 ### Insumos versionados no checkout
 
@@ -31,7 +34,7 @@ git ls-files -- .github Makefile README.md api/go.mod api/go.sum web/package.jso
 git ls-files --others --exclude-standard -- .github Makefile scripts supabase package.json package-lock.json docs
 ```
 
-### Evidência desta revisão
+### Evidência da fundação do CI
 
 Os resultados da fundação também estão registrados no [relatório histórico de prova](historico/prova-fundacao-engenharia.md).
 
@@ -46,7 +49,7 @@ Os resultados da fundação também estão registrados no [relatório histórico
 
 O gate passou, mas `npm --prefix web audit` online reportou três alertas nas dependências atuais: `postcss-selector-parser` (moderado), `source-map-js` e `vite` (altos). A reinstalação offline não valida advisories. Revisar os alertas separadamente antes de publicar; esta revisão não alterou lockfiles.
 
-### GitHub Actions executado
+### Primeira execução no GitHub Actions
 
 Em **2 de dezembro de 2026**, o push autorizado do commit `4c52a4ddfea98902deb0e6f0a2f012113ab8445c` para `main` disparou o workflow Check. A [execução 46801755069](https://github.com/na1tto/Ez-Finance/actions/runs/46801755069) terminou com **success**, assim como o job **Go e web sem banco** e todos os seus passos. O resultado foi lido pela API do GitHub para o SHA exato, e os logs do job também foram conferidos.
 
