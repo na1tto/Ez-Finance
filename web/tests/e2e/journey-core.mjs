@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-
 const exact = { exact: true }
 const button = (page, name) => page.getByRole('button', { name, ...exact })
 const clean = text => text.trim().replace(/\s/g, ' ')
@@ -20,7 +19,9 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
         window.holdNextMonthly = false
         // Use the real API, but deliberately deliver its old response even after the UI aborts.
         const response = await original(input, { ...init, signal: undefined })
-        await new Promise(resolve => { window.releaseOldMonthly = resolve })
+        await new Promise(resolve => {
+          window.releaseOldMonthly = resolve
+        })
         window.oldMonthlyReleased = true
         return response
       }
@@ -33,7 +34,10 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   const amount = () => page.getByLabel('Valor (R$)', exact)
   const rows = () => page.locator('.ledger li')
   async function totals(balance, income, expenses) {
-    assert.deepEqual((await page.locator('[data-balance-final], .totals > :not([data-balance]) dd').allTextContents()).map(clean), [balance, income, expenses])
+    assert.deepEqual(
+      (await page.locator('[data-balance-final], .totals > :not([data-balance]) dd').allTextContents()).map(clean),
+      [balance, income, expenses],
+    )
   }
   async function login(user, keyboard = false) {
     await heading('Entre na sua conta').waitFor()
@@ -47,7 +51,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => document.fonts.ready.then(() => null))
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-    const box = await button(page, await heading('Resumo mensal').isVisible() ? 'Registrar' : 'Entrar').boundingBox()
+    const box = await button(page, (await heading('Resumo mensal').isVisible()) ? 'Registrar' : 'Entrar').boundingBox()
     assert(box && box.x >= 0 && box.x + box.width <= width)
     if (screenshots) {
       await mkdir(screenshots, { recursive: true })
@@ -131,8 +135,12 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   const bodies = []
   const statuses = []
   let firstCommitted, releaseFirst
-  const committed = new Promise(resolve => { firstCommitted = resolve })
-  const postRelease = new Promise(resolve => { releaseFirst = resolve })
+  const committed = new Promise(resolve => {
+    firstCommitted = resolve
+  })
+  const postRelease = new Promise(resolve => {
+    releaseFirst = resolve
+  })
   await page.route('**/v1/expenses', async route => {
     bodies.push(route.request().postData())
     const response = await route.fetch({ maxRetries: 0 })
@@ -149,11 +157,19 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     await button(page, 'Salvando…').waitFor()
     assert(await button(page, 'Salvando…').isDisabled())
     assert(await button(page, 'Fechar').isDisabled())
-    await page.locator('.expense form').evaluate(form => { form.requestSubmit(); form.requestSubmit() })
-    await Promise.race([committed, new Promise((_, reject) => setTimeout(() => reject(new Error('POST não respondeu')), 7000).unref())])
+    await page.locator('.expense form').evaluate(form => {
+      form.requestSubmit()
+      form.requestSubmit()
+    })
+    await Promise.race([
+      committed,
+      new Promise((_, reject) => setTimeout(() => reject(new Error('POST não respondeu')), 7000).unref()),
+    ])
     assert.deepEqual(statuses, [201])
     assert.equal(bodies.length, 1)
-  } finally { releaseFirst() }
+  } finally {
+    releaseFirst()
+  }
   await page.getByRole('alert').filter({ hasText: 'Não foi possível confirmar a gravação.' }).waitFor()
   assert.equal(await amount().inputValue(), '35,90')
   assert.equal(await page.getByLabel('Descrição', exact).inputValue(), replayName)
@@ -166,7 +182,9 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   assert.equal(JSON.parse(bodies[0]).amountCents, 3590)
   assert.equal(await rows().count(), 1)
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
-  console.log('OK: nenhum POST duplicado durante envio; commit 201 descartado; replay 200, mesmo UUID/corpo e uma despesa.')
+  console.log(
+    'OK: nenhum POST duplicado durante envio; commit 201 descartado; replay 200, mesmo UUID/corpo e uma despesa.',
+  )
 
   await button(page, 'Mês atual').click()
   await text(expenseName).waitFor()
@@ -188,7 +206,13 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await drawer.getByRole('button', { name: 'Carteira', ...exact }).click()
   await heading('Resumo mensal').waitFor()
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
-  assert.equal(await page.getByRole('list', { name: 'Movimentação por faixa de dias' }).getByText(/despesas R\$\s35,90/).count(), 1)
+  assert.equal(
+    await page
+      .getByRole('list', { name: 'Movimentação por faixa de dias' })
+      .getByText(/despesas R\$\s35,90/)
+      .count(),
+    1,
+  )
   const entry = page.getByRole('button', { name: expenseName, ...exact })
   async function readableEntry() {
     const { lines, amountLines } = await entry.evaluate(node => {
@@ -209,24 +233,32 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await page.keyboard.press('Tab')
   assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), 'Ver valores do gráfico')
   await page.keyboard.press('Tab')
-  assert(await entry.evaluate(node => node === document.activeElement && getComputedStyle(node).outlineStyle !== 'none'))
+  assert(
+    await entry.evaluate(node => node === document.activeElement && getComputedStyle(node).outlineStyle !== 'none'),
+  )
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => document.activeElement.name === 'description')
   await button(page, 'Cancelar').press('Enter')
-  await entry.evaluate(node => { if (node !== document.activeElement) throw new Error('O foco não voltou ao lançamento.') })
+  await entry.evaluate(node => {
+    if (node !== document.activeElement) throw new Error('O foco não voltou ao lançamento.')
+  })
   await layout(1280, 900, 'resumo-1280.png')
   if (screenshots) {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.screenshot({ path: join(screenshots, 'carteira-1440.png') })
     await page.setViewportSize({ width: 1280, height: 900 })
   }
-  const worker = browser.serviceWorkers()[0] ?? await browser.waitForEvent('serviceworker', { timeout: 8000 })
-  const setZoom = zoom => worker.evaluate(async ({ url, zoom }) => {
-    const tabs = await chrome.tabs.query({})
-    const tab = tabs.find(tab => tab.url?.split('#')[0] === url)
-    await chrome.tabs.setZoom(tab.id, zoom)
-    return chrome.tabs.getZoom(tab.id)
-  }, { url: `${origin}/`, zoom })
+  const worker = browser.serviceWorkers()[0] ?? (await browser.waitForEvent('serviceworker', { timeout: 8000 }))
+  const setZoom = zoom =>
+    worker.evaluate(
+      async ({ url, zoom }) => {
+        const tabs = await chrome.tabs.query({})
+        const tab = tabs.find(tab => tab.url?.split('#')[0] === url)
+        await chrome.tabs.setZoom(tab.id, zoom)
+        return chrome.tabs.getZoom(tab.id)
+      },
+      { url: `${origin}/`, zoom },
+    )
   const previousWidth = await page.evaluate(() => innerWidth)
   assert.equal(await setZoom(2), 2)
   await page.waitForFunction(width => innerWidth === width / 2 && devicePixelRatio === 2, previousWidth)
@@ -254,20 +286,30 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   console.log('OK: 320×720 e 1280×900, foco/Tab/Enter e zoom real de navegador 200%, sem overflow horizontal.')
 
   let failRead, releaseRead
-  const readStarted = new Promise(resolve => { failRead = resolve })
-  const readReleased = new Promise(resolve => { releaseRead = resolve })
-  await page.route(getPattern, async route => {
-    failRead()
-    await readReleased
-    await route.abort('connectionreset')
-  }, { times: 1 })
+  const readStarted = new Promise(resolve => {
+    failRead = resolve
+  })
+  const readReleased = new Promise(resolve => {
+    releaseRead = resolve
+  })
+  await page.route(
+    getPattern,
+    async route => {
+      failRead()
+      await readReleased
+      await route.abort('connectionreset')
+    },
+    { times: 1 },
+  )
   await button(page, 'Próximo mês').click()
   await text('Carregando resumo…').waitFor()
   try {
     await readStarted
     assert.equal(await page.locator('.totals').count(), 0)
     if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-carregando.png'), fullPage: true })
-  } finally { releaseRead() }
+  } finally {
+    releaseRead()
+  }
   await text('Não foi possível carregar o resumo.').waitFor()
   assert.match(await page.locator('.report .state-box').innerText(), /^Exibindo dados anteriores:/)
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
@@ -313,7 +355,9 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await button(page, 'Sair').click()
   await login(a)
   await text(expenseName).waitFor()
-  await page.evaluate(() => { window.holdNextMonthly = true })
+  await page.evaluate(() => {
+    window.holdNextMonthly = true
+  })
   await page.getByLabel('Categoria do resumo').selectOption('expense-food')
   await page.waitForFunction(() => Boolean(window.releaseOldMonthly))
   await button(page, 'Sair').click()
@@ -333,26 +377,46 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   assert.equal(await heading('Resumo mensal').count(), 0)
   await otherTab.close()
   assert.deepEqual(exceptions, [])
-  console.log('OK: logout sem restauração e sincronizado entre abas, descarte de rascunho/filtro, segunda conta isolada e resposta real atrasada de A descartada em B.')
+  console.log(
+    'OK: logout sem restauração e sincronizado entre abas, descarte de rascunho/filtro, segunda conta isolada e resposta real atrasada de A descartada em B.',
+  )
 }
 
 export async function checkDiagnostics(browser, [healthy, degraded, broken]) {
   const page = await browser.newPage()
   for (const [port, expected, labels] of [
-    [healthy, [[200, 'ok'], [200, 'ready']], ['Disponível', 'Disponível']],
-    [degraded, [[200, 'ok'], [503, 'unavailable']], ['Disponível', 'Indisponível']],
+    [
+      healthy,
+      [
+        [200, 'ok'],
+        [200, 'ready'],
+      ],
+      ['Disponível', 'Disponível'],
+    ],
+    [
+      degraded,
+      [
+        [200, 'ok'],
+        [503, 'unavailable'],
+      ],
+      ['Disponível', 'Indisponível'],
+    ],
     [broken, null, ['Falha de conexão', 'Estado desconhecido']],
   ]) {
     const origin = `http://127.0.0.1:${port}`
-    const statuses = await Promise.all(['health', 'ready'].map(async path => {
-      const response = await page.request.get(`${origin}/v1/${path}`)
-      return [response.status(), (await response.json().catch(() => null))?.status ?? null]
-    }))
+    const statuses = await Promise.all(
+      ['health', 'ready'].map(async path => {
+        const response = await page.request.get(`${origin}/v1/${path}`)
+        return [response.status(), (await response.json().catch(() => null))?.status ?? null]
+      }),
+    )
     if (expected) assert.deepEqual(statuses, expected)
     else assert(statuses.every(([status, body]) => status >= 500 && body === null))
     await page.goto(`${origin}/diagnostico`)
     await button(page, 'Verificar novamente').click()
-    await page.waitForFunction(() => Array.from(document.querySelectorAll('dd')).every(node => node.textContent !== 'Verificando…'))
+    await page.waitForFunction(() =>
+      Array.from(document.querySelectorAll('dd')).every(node => node.textContent !== 'Verificando…'),
+    )
     assert.deepEqual(await page.locator('dd').allTextContents(), labels)
     console.log(`OK: diagnóstico ${port}: ${JSON.stringify(statuses)} → ${labels.join(' / ')}.`)
   }

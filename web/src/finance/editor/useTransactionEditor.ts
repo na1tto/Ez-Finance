@@ -1,14 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, getTransaction } from '../api'
 import { today } from '../model/dates'
-import { draftFromItem, emptyTransaction, normalizeTransaction, type Draft, type Item, type Kind, type TransactionDraft } from '../model/transaction'
+import {
+  draftFromItem,
+  emptyTransaction,
+  normalizeTransaction,
+  type Draft,
+  type Item,
+  type Kind,
+  type TransactionDraft,
+} from '../model/transaction'
 import { busyLabel, describeFailure, newOperation, submitMutation, type Mutation, type Saved } from './mutation'
 
-type Editor = { mode: 'create' } | { mode: 'loading'; id: string } | { mode: 'error'; id: string; unavailable: boolean } | { mode: 'edit'; item: Item }
+type Editor =
+  | { mode: 'create' }
+  | { mode: 'loading'; id: string }
+  | { mode: 'error'; id: string; unavailable: boolean }
+  | { mode: 'edit'; item: Item }
 type FocusTarget = 'form' | 'result' | 'row' | 'trigger'
-export type Confirmation = { action: 'exit' | 'reset' | 'delete' } | { action: 'open'; id: string } | { action: 'leave'; navigate: () => void }
+export type Confirmation =
+  { action: 'exit' | 'reset' | 'delete' } | { action: 'open'; id: string } | { action: 'leave'; navigate: () => void }
 
-type Options = { token: string; lifetime: AbortSignal; expire: (token: string) => void; signOut: () => void; onSaved: (result: Saved) => void }
+type Options = {
+  token: string
+  lifetime: AbortSignal
+  expire: (token: string) => void
+  signOut: () => void
+  onSaved: (result: Saved) => void
+}
 
 export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved }: Options) {
   const [editor, setEditor] = useState<Editor>({ mode: 'create' })
@@ -34,7 +53,10 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
 
   useEffect(() => {
     if (!protectedDraft) return
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true }
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = true
+    }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [protectedDraft])
@@ -49,7 +71,8 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
       else (document.getElementById('ledger-title') ?? document.getElementById('monthly-title'))?.focus()
     } else if (pending?.action === 'create') submitButton.current?.focus()
     else if (pending) verifyButton.current?.focus()
-    else if (target === 'trigger') (createTrigger.current?.isConnected ? createTrigger.current : document.getElementById('monthly-title'))?.focus()
+    else if (target === 'trigger')
+      (createTrigger.current?.isConnected ? createTrigger.current : document.getElementById('monthly-title'))?.focus()
     else if (target === 'form' && descriptionInput.current) descriptionInput.current.focus()
     else formTitle.current?.focus()
   }, [busy, editor, pending])
@@ -110,12 +133,24 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
   function proceed(action: Confirmation) {
     if (flight.current || lifetime.aborted) return
     switch (action.action) {
-      case 'exit': signOut(); break
-      case 'leave': resetEditor('form'); nextFocus.current = null; action.navigate(); break
-      case 'open': void open(action.id); break
-      case 'reset': resetEditor(editor.mode === 'create' ? 'trigger' : 'row'); setVisible(false); break
+      case 'exit':
+        signOut()
+        break
+      case 'leave':
+        resetEditor('form')
+        nextFocus.current = null
+        action.navigate()
+        break
+      case 'open':
+        void open(action.id)
+        break
+      case 'reset':
+        resetEditor(editor.mode === 'create' ? 'trigger' : 'row')
+        setVisible(false)
+        break
       case 'delete':
-        if (editor.mode === 'edit' && !pending) void run({ action: 'delete', operation: newOperation(editor.item.id, 'DELETE') })
+        if (editor.mode === 'edit' && !pending)
+          void run({ action: 'delete', operation: newOperation(editor.item.id, 'DELETE') })
     }
   }
 
@@ -155,7 +190,12 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     setError(null)
     setSaved(null)
     try {
-      const result = await submitMutation({ token, signal: lifetime }, mutation, verify, () => originId.current ?? undefined)
+      const result = await submitMutation(
+        { token, signal: lifetime },
+        mutation,
+        verify,
+        () => originId.current ?? undefined,
+      )
       if (lifetime.aborted) return
       resetEditor(mutation.action === 'create' ? 'trigger' : 'form')
       setVisible(false)
@@ -177,8 +217,18 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
   }
 
   return {
-    editor, draft, dirty, saved, error, busy, visible, pendingAction: pending?.action,
-    change, changeKind, save, choose,
+    editor,
+    draft,
+    dirty,
+    saved,
+    error,
+    busy,
+    visible,
+    pendingAction: pending?.action,
+    change,
+    changeKind,
+    save,
+    choose,
     openCreate: (target: HTMLButtonElement) => {
       if (flight.current || lifetime.aborted || visible) return
       createTrigger.current = target
@@ -186,10 +236,15 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
       resetEditor('form')
       setVisible(true)
     },
-    retryRead: () => { if (editor.mode === 'error' && !editor.unavailable) void open(editor.id) },
-    verify: () => { if (pending && pending.action !== 'create') void run(pending, true) },
+    retryRead: () => {
+      if (editor.mode === 'error' && !editor.unavailable) void open(editor.id)
+    },
+    verify: () => {
+      if (pending && pending.action !== 'create') void run(pending, true)
+    },
     focus: { descriptionInput, formTitle, submitButton, verifyButton },
-    confirmation, cancelConfirmation: () => setConfirmation(null),
+    confirmation,
+    cancelConfirmation: () => setConfirmation(null),
     confirm: () => {
       if (!confirmation) return
       setConfirmation(null)

@@ -6,8 +6,16 @@ import type { useMonthly } from './useMonthly'
 type Display = ReturnType<typeof useMonthly>['display']
 
 // Counts the balance from its previous value (or zero when entering a view), following DESIGN.md's motion matrix.
-export function useBalanceCount({ display, failed, view, visualRef }: {
-  display: Display; failed: boolean; view: FinanceView; visualRef: RefObject<HTMLSpanElement | null>
+export function useBalanceCount({
+  display,
+  failed,
+  view,
+  visualRef,
+}: {
+  display: Display
+  failed: boolean
+  view: FinanceView
+  visualRef: RefObject<HTMLSpanElement | null>
 }) {
   const balanceView = useRef<FinanceView | null>(null)
   const previousBalance = useRef<{ result: NonNullable<Display>; scope: string; cents: number } | null>(null)

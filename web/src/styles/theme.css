@@ -1,6 +1,18 @@
-@property --balance-fill-start { syntax: '<color>'; inherits: false; initial-value: transparent; }
-@property --balance-fill-end { syntax: '<color>'; inherits: false; initial-value: transparent; }
-@property --balance-label { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --balance-fill-start {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+@property --balance-fill-end {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+@property --balance-label {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
 
 .stage {
   --canvas: #f7f7f7;
@@ -46,66 +58,125 @@
   --auth-mint-ink: #00482f;
 }
 
-.stage .auth-frame { background: linear-gradient(155deg, var(--auth-mint), var(--paper) 72%); }
-.stage .auth-corner-top { height: 13.5rem; width: 13.5rem; border-radius: 0 0 3.875rem 0; }
-.stage .auth-logo { color: var(--auth-mint-ink); }
+.stage .auth-frame {
+  background: linear-gradient(155deg, var(--auth-mint), var(--paper) 72%);
+}
+.stage .auth-corner-top {
+  height: 13.5rem;
+  width: 13.5rem;
+  border-radius: 0 0 3.875rem 0;
+}
+.stage .auth-logo {
+  color: var(--auth-mint-ink);
+}
 
-.stage :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-.stage a { text-decoration: underline; text-underline-offset: .2em; }
-.stage a:hover { text-decoration-thickness: .15em; }
+.stage :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.stage a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.stage a:hover {
+  text-decoration-thickness: 0.15em;
+}
 .stage .balance-surface {
   --balance-fill-start: var(--balance);
   --balance-fill-end: var(--action-hover);
   --balance-label: var(--balance-accent);
   background: linear-gradient(112deg, var(--balance-fill-start), var(--balance-fill-end));
 }
-.stage .balance-surface:is([data-balance="negative"]:not([data-balance-tone]), [data-balance-tone="negative"]) {
+.stage .balance-surface:is([data-balance='negative']:not([data-balance-tone]), [data-balance-tone='negative']) {
   --balance-fill-start: var(--balance-negative-start);
   --balance-fill-end: var(--balance-negative-end);
   --balance-label: var(--balance-negative-label);
 }
-.stage .balance-surface:is([data-balance="zero"]:not([data-balance-tone]), [data-balance-tone="zero"]) {
+.stage .balance-surface:is([data-balance='zero']:not([data-balance-tone]), [data-balance-tone='zero']) {
   --balance-fill-start: var(--balance-zero-start);
   --balance-fill-end: var(--balance-zero-end);
   --balance-label: var(--balance-zero-label);
 }
-.stage :is(.balance-help[open] .balance-chevron, .chart-values[open] .chart-chevron) { transform: rotate(180deg); }
-.stage :is(.control-motion, .ledger button):not(:disabled):active { box-shadow: inset 0 0 0 2px currentColor; }
+.stage :is(.balance-help[open] .balance-chevron, .chart-values[open] .chart-chevron) {
+  transform: rotate(180deg);
+}
+.stage :is(.control-motion, .ledger button):not(:disabled):active {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  .stage { --ease-editorial: cubic-bezier(.2,.65,.3,1); }
+  .stage {
+    --ease-editorial: cubic-bezier(0.2, 0.65, 0.3, 1);
+  }
   .stage .balance-surface {
     --balance-tone-duration: 140ms;
   }
   .stage .balance-surface:not([data-balance-tone], [data-balance-crossing]) {
-    transition: --balance-fill-start var(--balance-tone-duration) ease-out, --balance-fill-end var(--balance-tone-duration) ease-out, --balance-label var(--balance-tone-duration) ease-out;
+    transition:
+      --balance-fill-start var(--balance-tone-duration) ease-out,
+      --balance-fill-end var(--balance-tone-duration) ease-out,
+      --balance-label var(--balance-tone-duration) ease-out;
   }
   .stage .balance-surface[data-balance-crossing] {
     animation: balance-crossing var(--balance-tone-duration) ease-out;
   }
-  .stage .balance-surface[data-balance-crossing="negative"] {
+  .stage .balance-surface[data-balance-crossing='negative'] {
     --balance-from-start: var(--balance-negative-start);
     --balance-from-end: var(--balance-negative-end);
     --balance-from-label: var(--balance-negative-label);
   }
-  .stage :is(.control-motion, .ledger button, details > summary) { transition: background-color 140ms ease-out, box-shadow 140ms ease-out; }
-  .stage .destructive-motion { transition: box-shadow 140ms ease-out; }
-  .stage dialog[open] { animation: editor-dialog-in 180ms var(--ease-editorial); }
-  .stage .expense[open] { animation-name: transaction-in; --transaction-offset: 8px; }
-  .stage #finance-menu[open] { animation: editor-menu-in 180ms var(--ease-editorial); }
-  .stage dialog[open]::backdrop { animation: editorial-backdrop 180ms ease-out; }
-  .stage :is(.balance-chevron, .chart-chevron) { transition: transform 180ms var(--ease-editorial); }
-  .stage :is(.balance-help.user-open[open] > p, .chart-values.user-open[open] > table) { animation: editorial-explanation 180ms var(--ease-editorial); }
-  .stage .confirmed-report { animation: editorial-reveal 150ms ease-out; }
-  .stage .saved-row { animation: editorial-saved 800ms ease-out; }
-  .stage .toast-countdown { animation-name: toast-countdown; animation-timing-function: linear; animation-fill-mode: forwards; }
+  .stage :is(.control-motion, .ledger button, details > summary) {
+    transition:
+      background-color 140ms ease-out,
+      box-shadow 140ms ease-out;
+  }
+  .stage .destructive-motion {
+    transition: box-shadow 140ms ease-out;
+  }
+  .stage dialog[open] {
+    animation: editor-dialog-in 180ms var(--ease-editorial);
+  }
+  .stage .expense[open] {
+    animation-name: transaction-in;
+    --transaction-offset: 8px;
+  }
+  .stage #finance-menu[open] {
+    animation: editor-menu-in 180ms var(--ease-editorial);
+  }
+  .stage dialog[open]::backdrop {
+    animation: editorial-backdrop 180ms ease-out;
+  }
+  .stage :is(.balance-chevron, .chart-chevron) {
+    transition: transform 180ms var(--ease-editorial);
+  }
+  .stage :is(.balance-help.user-open[open] > p, .chart-values.user-open[open] > table) {
+    animation: editorial-explanation 180ms var(--ease-editorial);
+  }
+  .stage .confirmed-report {
+    animation: editorial-reveal 150ms ease-out;
+  }
+  .stage .saved-row {
+    animation: editorial-saved 800ms ease-out;
+  }
+  .stage .toast-countdown {
+    animation-name: toast-countdown;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+  }
 }
 
 @media (min-width: 40rem) {
-  .stage .expense[open] { --transaction-offset: 4px; }
+  .stage .expense[open] {
+    --transaction-offset: 4px;
+  }
 }
 
-@keyframes editor-dialog-in { from { opacity: .9; transform: translateY(4px); } }
+@keyframes editor-dialog-in {
+  from {
+    opacity: 0.9;
+    transform: translateY(4px);
+  }
+}
 @keyframes balance-crossing {
   from {
     --balance-fill-start: var(--balance-from-start, var(--balance));
@@ -118,10 +189,40 @@
     --balance-label: var(--balance-zero-label);
   }
 }
-@keyframes transaction-in { from { transform: translateY(var(--transaction-offset)); } }
-@keyframes editor-menu-in { from { opacity: .9; transform: translateX(10px); } }
-@keyframes editorial-backdrop { from { opacity: 0; } }
-@keyframes editorial-explanation { from { opacity: .9; transform: translateY(-3px); } }
-@keyframes editorial-reveal { from { opacity: .92; } }
-@keyframes editorial-saved { from { background-color: var(--hover); } }
-@keyframes toast-countdown { to { transform: scaleX(0); } }
+@keyframes transaction-in {
+  from {
+    transform: translateY(var(--transaction-offset));
+  }
+}
+@keyframes editor-menu-in {
+  from {
+    opacity: 0.9;
+    transform: translateX(10px);
+  }
+}
+@keyframes editorial-backdrop {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes editorial-explanation {
+  from {
+    opacity: 0.9;
+    transform: translateY(-3px);
+  }
+}
+@keyframes editorial-reveal {
+  from {
+    opacity: 0.92;
+  }
+}
+@keyframes editorial-saved {
+  from {
+    background-color: var(--hover);
+  }
+}
+@keyframes toast-countdown {
+  to {
+    transform: scaleX(0);
+  }
+}

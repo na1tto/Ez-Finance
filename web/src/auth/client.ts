@@ -5,29 +5,55 @@ const publicKey = import.meta.env.VITE_SUPABASE_PUBLIC_KEY
 export const storageKey = 'ez-finance-local-auth-v1'
 
 function configure() {
-  const localTestAuth = import.meta.env.DEV && import.meta.env.VITE_EZ_FINANCE_TEST_MODE === '1' && url === 'http://127.0.0.1:57321'
-  if ((!['http://127.0.0.1:55321', 'http://localhost:55321'].includes(url) && !localTestAuth) || !publicKey || publicKey.startsWith('sb_secret_')) {
+  const localTestAuth =
+    import.meta.env.DEV && import.meta.env.VITE_EZ_FINANCE_TEST_MODE === '1' && url === 'http://127.0.0.1:57321'
+  if (
+    (!['http://127.0.0.1:55321', 'http://localhost:55321'].includes(url) && !localTestAuth) ||
+    !publicKey ||
+    publicKey.startsWith('sb_secret_')
+  ) {
     return { error: 'Configure a URL e a chave pública do Supabase local. Consulte o README.' }
   }
   // Reject privileged legacy JWT keys as well as modern secret keys.
   if (!publicKey.startsWith('sb_publishable_')) {
     try {
-      if (JSON.parse(atob(publicKey.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role !== 'anon') throw new Error()
-    } catch { return { error: 'Use somente a chave pública (publishable ou anon) do Supabase local.' } }
+      if (JSON.parse(atob(publicKey.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role !== 'anon')
+        throw new Error()
+    } catch {
+      return { error: 'Use somente a chave pública (publishable ou anon) do Supabase local.' }
+    }
   }
   try {
     localStorage.setItem(`${storageKey}-check`, '1')
     localStorage.removeItem(`${storageKey}-check`)
-    return { client: createClient(url, publicKey, {
-      auth: { storageKey, storage: localStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
-      global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(8000) }) },
-    }) }
-  } catch { return { error: 'O navegador bloqueou o armazenamento necessário para manter a sessão.' } }
+    return {
+      client: createClient(url, publicKey, {
+        auth: {
+          storageKey,
+          storage: localStorage,
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+        },
+        global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(8000) }) },
+      }),
+    }
+  } catch {
+    return { error: 'O navegador bloqueou o armazenamento necessário para manter a sessão.' }
+  }
 }
 
 const { client, error: configurationError } = configure()
-export const signupClient = client && url && publicKey ? createClient(url, publicKey, {
-  auth: { storageKey: `${storageKey}-signup`, persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(8000) }) },
-}) : null
+export const signupClient =
+  client && url && publicKey
+    ? createClient(url, publicKey, {
+        auth: {
+          storageKey: `${storageKey}-signup`,
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+        global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(8000) }) },
+      })
+    : null
 export { client, configurationError }

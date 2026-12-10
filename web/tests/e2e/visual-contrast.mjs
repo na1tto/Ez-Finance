@@ -40,10 +40,14 @@ try {
       })
       return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
-    return groups.flatMap(([inks, surfaces, minimum]) => inks.split(' ').flatMap(ink => surfaces.split(' ').map(surface => {
-      const [low, high] = [luminance(ink), luminance(surface)].sort((a, b) => a - b)
-      return { ink, surface, minimum, ratio: (high + 0.05) / (low + 0.05) }
-    })))
+    return groups.flatMap(([inks, surfaces, minimum]) =>
+      inks.split(' ').flatMap(ink =>
+        surfaces.split(' ').map(surface => {
+          const [low, high] = [luminance(ink), luminance(surface)].sort((a, b) => a - b)
+          return { ink, surface, minimum, ratio: (high + 0.05) / (low + 0.05) }
+        }),
+      ),
+    )
   }, groups)
   for (const { ink, surface, minimum, ratio } of rows) {
     console.log(`${ink}/${surface}: ${ratio.toFixed(2)}:1`)

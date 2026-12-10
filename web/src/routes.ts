@@ -22,11 +22,16 @@ export function authCallbackParams() {
 
 // Remove the single-use token from the address bar without adding a history entry.
 export function clearAuthCallbackParams() {
-  if (window.location.search || window.location.hash) window.history.replaceState(window.history.state, '', currentPath())
+  if (window.location.search || window.location.hash)
+    window.history.replaceState(window.history.state, '', currentPath())
 }
 
 export const areaByView: Record<FinanceView, string> = {
-  wallet: '', cards: 'cartoes', analytics: 'analises', transactions: 'lancamentos', settings: 'configuracoes',
+  wallet: '',
+  cards: 'cartoes',
+  analytics: 'analises',
+  transactions: 'lancamentos',
+  settings: 'configuracoes',
 }
 
 export function viewFromUrl(): FinanceView {

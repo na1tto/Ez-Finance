@@ -43,16 +43,32 @@ try {
     const request = route.request()
     const url = new URL(request.url())
     if (url.origin === origin && !url.pathname.startsWith('/v1/')) return route.continue()
-    if (url.origin === authOrigin && request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: {
-      'access-control-allow-origin': origin, 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    } })
+    if (url.origin === authOrigin && request.method() === 'OPTIONS')
+      return route.fulfill({
+        status: 204,
+        headers: {
+          'access-control-allow-origin': origin,
+          'access-control-allow-headers': '*',
+          'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+        },
+      })
     const key = `${request.method()} ${url.pathname}`
-    const loggedCall = { phase, endpoint: key, page: request.frame()?.url()?.split('?')[0] ?? 'unknown', requestOrigin: url.origin }
+    const loggedCall = {
+      phase,
+      endpoint: key,
+      page: request.frame()?.url()?.split('?')[0] ?? 'unknown',
+      requestOrigin: url.origin,
+    }
     if (url.origin === origin && key === 'GET /v1/monthly') {
       const authorization = await request.headerValue('authorization')
-      const identity = authorization === `Bearer ${accountBToken}` ? accountBId
-        : authorization === `Bearer ${accountAToken}` ? accountAId
-        : authorization === 'Bearer fixture-signup-session' ? 'unexpected-signup-user' : 'not-account-b'
+      const identity =
+        authorization === `Bearer ${accountBToken}`
+          ? accountBId
+          : authorization === `Bearer ${accountAToken}`
+            ? accountAId
+            : authorization === 'Bearer fixture-signup-session'
+              ? 'unexpected-signup-user'
+              : 'not-account-b'
       Object.assign(loggedCall, { identity, authorized: Boolean(authorization) })
     }
     log.calls.push(loggedCall)
@@ -63,24 +79,67 @@ try {
       assert.equal(new URL(request.url()).searchParams.get('redirect_to'), callbackUrl)
       callbacks.push(new URL(request.url()).searchParams.get('redirect_to'))
       if (signupMode === 'network') return route.abort('connectionreset')
-      if (signupMode === 'auth-error') return route.fulfill({ status: 422, json: { code: 422, error_code: 'weak_password', msg: 'Weak password' } })
+      if (signupMode === 'auth-error')
+        return route.fulfill({ status: 422, json: { code: 422, error_code: 'weak_password', msg: 'Weak password' } })
       if (signupMode === 'delayed') await new Promise(resolve => setTimeout(resolve, 250))
-      if (signupMode === 'repeat') return route.fulfill({ json: { user: { id: 'existing-user', email: address, identities: [] }, session: null } })
-      if (signupMode === 'unexpected-session') return route.fulfill({ json: { user: { id: 'unexpected-signup-user', email: address }, access_token: 'fixture-signup-session', refresh_token: 'fixture-signup-refresh', token_type: 'bearer', expires_in: 3600 } })
+      if (signupMode === 'repeat')
+        return route.fulfill({ json: { user: { id: 'existing-user', email: address, identities: [] }, session: null } })
+      if (signupMode === 'unexpected-session')
+        return route.fulfill({
+          json: {
+            user: { id: 'unexpected-signup-user', email: address },
+            access_token: 'fixture-signup-session',
+            refresh_token: 'fixture-signup-refresh',
+            token_type: 'bearer',
+            expires_in: 3600,
+          },
+        })
       return route.fulfill({ json: { user: { id: 'test-user', email: address }, session: null } })
     }
     if (url.origin === authOrigin && key === 'POST /auth/v1/verify') {
       if (verifyMode === 'network') return route.abort('connectionreset')
-      if (verifyMode === 'invalid' || verifyMode === 'reused') return route.fulfill({ status: 403, json: { code: 403, error_code: verifyMode === 'reused' ? 'otp_already_used' : 'otp_expired', msg: 'Token expired or already used' } })
+      if (verifyMode === 'invalid' || verifyMode === 'reused')
+        return route.fulfill({
+          status: 403,
+          json: {
+            code: 403,
+            error_code: verifyMode === 'reused' ? 'otp_already_used' : 'otp_expired',
+            msg: 'Token expired or already used',
+          },
+        })
       const payload = request.postDataJSON()
       assert.equal(payload.type, 'email')
       assert.equal(payload.token_hash, accountATokenHash)
-      return route.fulfill({ json: { user: { id: accountAId, email: address }, access_token: accountAToken, refresh_token: 'fixture-account-a-refresh', token_type: 'bearer', expires_in: 3600 } })
+      return route.fulfill({
+        json: {
+          user: { id: accountAId, email: address },
+          access_token: accountAToken,
+          refresh_token: 'fixture-account-a-refresh',
+          token_type: 'bearer',
+          expires_in: 3600,
+        },
+      })
     }
     if (url.origin === authOrigin && key === 'POST /auth/v1/logout') return route.fulfill({ status: 204 })
-    if (url.origin === authOrigin && key === 'POST /auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
-      if (loginMode === 'account-b') return route.fulfill({ json: { access_token: accountBToken, refresh_token: 'fixture-account-b-refresh', token_type: 'bearer', expires_in: 3600, user: { id: accountBId, email: 'account-b@example.test' } } })
-      return route.fulfill({ status: 400, json: { error_code: 'invalid_credentials', msg: 'Invalid login credentials' } })
+    if (
+      url.origin === authOrigin &&
+      key === 'POST /auth/v1/token' &&
+      url.searchParams.get('grant_type') === 'password'
+    ) {
+      if (loginMode === 'account-b')
+        return route.fulfill({
+          json: {
+            access_token: accountBToken,
+            refresh_token: 'fixture-account-b-refresh',
+            token_type: 'bearer',
+            expires_in: 3600,
+            user: { id: accountBId, email: 'account-b@example.test' },
+          },
+        })
+      return route.fulfill({
+        status: 400,
+        json: { error_code: 'invalid_credentials', msg: 'Invalid login credentials' },
+      })
     }
     if (url.origin === authOrigin && key === 'GET /auth/v1/user') {
       const authorization = await request.headerValue('authorization')
@@ -112,7 +171,10 @@ try {
   }
 
   const layout = async pageToCheck => {
-    for (const [width, height] of [[320, 740], [1280, 900]]) {
+    for (const [width, height] of [
+      [320, 740],
+      [1280, 900],
+    ]) {
       await pageToCheck.setViewportSize({ width, height })
       await pageToCheck.evaluate(() => document.fonts.ready.then(() => window.scrollTo(0, 0)))
       assert(await pageToCheck.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -158,7 +220,11 @@ try {
   await page.getByRole('button', { name: 'Criando conta…' }).waitFor()
   await page.locator('form').evaluate(form => form.requestSubmit())
   await page.getByRole('heading', { name: 'Verifique seu e-mail' }).waitFor()
-  assert.equal(log.calls.filter(call => call.phase === 'signup' && call.endpoint === 'POST /auth/v1/signup').length, 1, 'Concurrent submission must issue one signup request.')
+  assert.equal(
+    log.calls.filter(call => call.phase === 'signup' && call.endpoint === 'POST /auth/v1/signup').length,
+    1,
+    'Concurrent submission must issue one signup request.',
+  )
   signupMode = 'success'
   assert.deepEqual(callbacks, [callbackUrl])
   await layout(page)
@@ -171,23 +237,42 @@ try {
   await callback.goto(`${origin}/auth/callback?token_hash=${accountATokenHash}&type=email`)
   await callback.getByRole('heading', { name: 'Confirme seu e-mail' }).waitFor()
   await layout(callback)
-  assert.equal(log.calls.filter(call => call.phase === 'callback' && call.endpoint === 'POST /auth/v1/verify').length, 0, 'Ao abrir o link, a confirmação não pode ser consumida antes de ação explícita.')
-  assert.equal(await callback.getByRole('heading', { name: 'Confirme seu e-mail' }).evaluate(el => el === document.activeElement), true)
+  assert.equal(
+    log.calls.filter(call => call.phase === 'callback' && call.endpoint === 'POST /auth/v1/verify').length,
+    0,
+    'Ao abrir o link, a confirmação não pode ser consumida antes de ação explícita.',
+  )
+  assert.equal(
+    await callback.getByRole('heading', { name: 'Confirme seu e-mail' }).evaluate(el => el === document.activeElement),
+    true,
+  )
   await callback.getByRole('button', { name: 'Confirmar e-mail' }).press('Enter')
   await callback.getByRole('heading', { name: 'E-mail confirmado' }).waitFor()
   assert.equal(new URL(callback.url()).search, '')
-  assert.equal(log.calls.filter(call => call.phase === 'callback' && call.endpoint === 'POST /auth/v1/verify').length, 1)
+  assert.equal(
+    log.calls.filter(call => call.phase === 'callback' && call.endpoint === 'POST /auth/v1/verify').length,
+    1,
+  )
   await callback.getByRole('link', { name: 'Ir para entrada' }).press('Enter')
   assert.equal(new URL(callback.url()).pathname, '/')
   await callback.getByRole('heading', { name: 'Resumo mensal' }).waitFor()
-  await waitForCalls(() => log.calls.some(call => call.phase === 'callback' && call.endpoint === 'GET /v1/monthly'), 'monthly read after identity verification')
+  await waitForCalls(
+    () => log.calls.some(call => call.phase === 'callback' && call.endpoint === 'GET /v1/monthly'),
+    'monthly read after identity verification',
+  )
   const callbackCalls = log.calls.filter(call => call.phase === 'callback')
-  const identityCheckIndex = callbackCalls.findIndex(call => call.endpoint === 'IDENTITY_CHECK' && call.identity === accountAId)
+  const identityCheckIndex = callbackCalls.findIndex(
+    call => call.endpoint === 'IDENTITY_CHECK' && call.identity === accountAId,
+  )
   const monthlyIndex = callbackCalls.findIndex(call => call.endpoint === 'GET /v1/monthly')
   console.log('TRACE callback requests', JSON.stringify(callbackCalls))
   assert(identityCheckIndex >= 0, 'A identidade de A deve ser confirmada.')
   assert(monthlyIndex > identityCheckIndex, 'A confirmação de identidade deve preceder a primeira leitura mensal.')
-  assert.equal(callbackCalls[monthlyIndex].identity, accountAId, 'A primeira leitura mensal deve usar a identidade confirmada.')
+  assert.equal(
+    callbackCalls[monthlyIndex].identity,
+    accountAId,
+    'A primeira leitura mensal deve usar a identidade confirmada.',
+  )
   if (output) {
     await mkdir(output, { recursive: true })
     await callback.setViewportSize({ width: 320, height: 740 })
@@ -202,29 +287,54 @@ try {
     try {
       await failedContext.route('**/*', route => routeAuth(route, 'callback-failure'))
       const failedPage = await failedContext.newPage()
-      const verifyCountBefore = log.calls.filter(call => call.phase === 'callback-failure' && call.endpoint === 'POST /auth/v1/verify').length
+      const verifyCountBefore = log.calls.filter(
+        call => call.phase === 'callback-failure' && call.endpoint === 'POST /auth/v1/verify',
+      ).length
       await failedPage.goto(`${origin}/auth/callback?token_hash=${accountATokenHash}&type=email#private-fragment`)
       await failedPage.getByRole('heading', { name: 'Confirme seu e-mail' }).waitFor()
       await failedPage.waitForFunction(() => location.search === '' && location.hash === '', null, { timeout: 5000 })
       assert.equal(new URL(failedPage.url()).search === '' && new URL(failedPage.url()).hash === '', true)
-      assert.equal(log.calls.filter(call => call.phase === 'callback-failure' && call.endpoint === 'POST /auth/v1/verify').length, verifyCountBefore, 'Nenhum verify antes do clique explícito.')
+      assert.equal(
+        log.calls.filter(call => call.phase === 'callback-failure' && call.endpoint === 'POST /auth/v1/verify').length,
+        verifyCountBefore,
+        'Nenhum verify antes do clique explícito.',
+      )
       await failedPage.getByRole('button', { name: 'Confirmar e-mail' }).press('Enter')
       await failedPage.getByRole('alert').waitFor()
-      assert.equal(log.calls.filter(call => call.phase === 'callback-failure' && call.endpoint === 'POST /auth/v1/verify').length, verifyCountBefore + 1, 'O clique explícito deve emitir exatamente um verify.')
+      assert.equal(
+        log.calls.filter(call => call.phase === 'callback-failure' && call.endpoint === 'POST /auth/v1/verify').length,
+        verifyCountBefore + 1,
+        'O clique explícito deve emitir exatamente um verify.',
+      )
       assert.equal(await failedPage.getByRole('heading', { name: 'Confirme seu e-mail' }).count(), 1)
-    } finally { verifyMode = 'success'; await failedContext.close() }
+    } finally {
+      verifyMode = 'success'
+      await failedContext.close()
+    }
   }
   const unexpectedTypeContext = await browser.newContext({ viewport: { width: 320, height: 740 } })
   try {
     await unexpectedTypeContext.route('**/*', route => routeAuth(route, 'callback-unexpected-type'))
     const unexpectedTypePage = await unexpectedTypeContext.newPage()
-    await unexpectedTypePage.goto(`${origin}/auth/callback?token_hash=${accountATokenHash}&type=recovery#private-fragment`)
+    await unexpectedTypePage.goto(
+      `${origin}/auth/callback?token_hash=${accountATokenHash}&type=recovery#private-fragment`,
+    )
     await unexpectedTypePage.getByRole('heading', { name: 'Confirme seu e-mail' }).waitFor()
-    await unexpectedTypePage.waitForFunction(() => location.search === '' && location.hash === '', null, { timeout: 5000 })
+    await unexpectedTypePage.waitForFunction(() => location.search === '' && location.hash === '', null, {
+      timeout: 5000,
+    })
     assert.equal(await unexpectedTypePage.getByRole('button', { name: 'Confirmar e-mail' }).isDisabled(), true)
-    assert.equal(await unexpectedTypePage.getByRole('status').innerText(), 'Link inválido. Solicite um novo e-mail de confirmação.')
-    assert.equal(log.calls.some(call => call.phase === 'callback-unexpected-type' && call.endpoint === 'POST /auth/v1/verify'), false)
-  } finally { await unexpectedTypeContext.close() }
+    assert.equal(
+      await unexpectedTypePage.getByRole('status').innerText(),
+      'Link inválido. Solicite um novo e-mail de confirmação.',
+    )
+    assert.equal(
+      log.calls.some(call => call.phase === 'callback-unexpected-type' && call.endpoint === 'POST /auth/v1/verify'),
+      false,
+    )
+  } finally {
+    await unexpectedTypeContext.close()
+  }
 
   loginMode = 'account-b'
   const priorContext = await browser.newContext()
@@ -235,30 +345,65 @@ try {
     await priorPage.goto(origin)
     await priorPage.getByRole('heading', { name: 'Entre na sua conta' }).waitFor()
     for (const authorization of [null, 'Bearer fixture-unknown-token']) {
-      const status = await priorPage.evaluate(async ({ authOrigin, publicKey, authorization }) => {
-        const headers = { apikey: publicKey }
-        if (authorization) headers.authorization = authorization
-        return (await fetch(`${authOrigin}/auth/v1/user`, { headers })).status
-      }, { authOrigin, publicKey: process.env.VITE_SUPABASE_PUBLIC_KEY, authorization })
+      const status = await priorPage.evaluate(
+        async ({ authOrigin, publicKey, authorization }) => {
+          const headers = { apikey: publicKey }
+          if (authorization) headers.authorization = authorization
+          return (await fetch(`${authOrigin}/auth/v1/user`, { headers })).status
+        },
+        { authOrigin, publicKey: process.env.VITE_SUPABASE_PUBLIC_KEY, authorization },
+      )
       assert.equal(status, 401, 'The Auth mock must reject missing or unknown bearer credentials.')
     }
     await priorPage.getByLabel('Email', { exact: true }).fill('account-b@example.test')
     await priorPage.getByLabel('Senha', { exact: true }).fill('FixtureAccountB9!')
     await priorPage.getByRole('button', { name: 'Entrar', exact: true }).click()
     await priorPage.getByRole('heading', { name: 'Resumo mensal' }).waitFor()
-    await waitForCalls(() => log.calls.slice(bRequestsStart).some(call => call.phase === 'prior-session' && call.endpoint === 'GET /v1/monthly'), 'account B monthly read')
+    await waitForCalls(
+      () =>
+        log.calls
+          .slice(bRequestsStart)
+          .some(call => call.phase === 'prior-session' && call.endpoint === 'GET /v1/monthly'),
+      'account B monthly read',
+    )
     const authenticatedRequests = log.calls.slice(bRequestsStart)
-    const bIdentityChecks = authenticatedRequests.filter(call => call.phase === 'prior-session' && call.endpoint === 'GET /auth/v1/user')
+    const bIdentityChecks = authenticatedRequests.filter(
+      call => call.phase === 'prior-session' && call.endpoint === 'GET /auth/v1/user',
+    )
     assert(bIdentityChecks.length > 0)
-    const bIdentityResults = authenticatedRequests.filter(call => call.phase === 'prior-session' && call.endpoint === 'IDENTITY_CHECK')
-    assert(bIdentityResults.some(call => call.identity === accountBId), 'The intercepted GET /auth/v1/user must authenticate account B.')
-    const bMonthlyBeforeCallback = authenticatedRequests.filter(call => call.phase === 'prior-session' && call.endpoint === 'GET /v1/monthly')
+    const bIdentityResults = authenticatedRequests.filter(
+      call => call.phase === 'prior-session' && call.endpoint === 'IDENTITY_CHECK',
+    )
+    assert(
+      bIdentityResults.some(call => call.identity === accountBId),
+      'The intercepted GET /auth/v1/user must authenticate account B.',
+    )
+    const bMonthlyBeforeCallback = authenticatedRequests.filter(
+      call => call.phase === 'prior-session' && call.endpoint === 'GET /v1/monthly',
+    )
     assert(bMonthlyBeforeCallback.length > 0)
-    assert(authenticatedRequests.findIndex(call => call.endpoint === 'GET /v1/monthly') > authenticatedRequests.findIndex(call => call.endpoint === 'IDENTITY_CHECK' && call.identity === accountBId))
-    console.log('TRACE prior account checks', JSON.stringify({ identity: bIdentityChecks.map(call => call.phase), monthly: bMonthlyBeforeCallback.map(({ phase, page, requestOrigin, identity, authorized }) => ({ phase, page, requestOrigin, identity, authorized })) }))
+    assert(
+      authenticatedRequests.findIndex(call => call.endpoint === 'GET /v1/monthly') >
+        authenticatedRequests.findIndex(call => call.endpoint === 'IDENTITY_CHECK' && call.identity === accountBId),
+    )
+    console.log(
+      'TRACE prior account checks',
+      JSON.stringify({
+        identity: bIdentityChecks.map(call => call.phase),
+        monthly: bMonthlyBeforeCallback.map(({ phase, page, requestOrigin, identity, authorized }) => ({
+          phase,
+          page,
+          requestOrigin,
+          identity,
+          authorized,
+        })),
+      }),
+    )
     assert(bMonthlyBeforeCallback.every(call => call.identity === accountBId))
 
-    const verifiesBeforeCallback = log.calls.filter(call => call.phase === 'prior-session' && call.endpoint === 'POST /auth/v1/verify').length
+    const verifiesBeforeCallback = log.calls.filter(
+      call => call.phase === 'prior-session' && call.endpoint === 'POST /auth/v1/verify',
+    ).length
     assert.equal(verifiesBeforeCallback, 0)
     const monthlyBeforeCallback = bMonthlyBeforeCallback.length
     await priorPage.goto(`${origin}/auth/callback?token_hash=${accountATokenHash}&type=email#redacted`)
@@ -268,15 +413,31 @@ try {
     await priorPage.getByRole('button', { name: 'Confirmar e-mail' }).click()
     await priorPage.getByRole('alert').waitFor()
     assert.match(await priorPage.getByRole('alert').innerText(), /Saia da conta atual/)
-    assert.equal(log.calls.filter(call => call.phase === 'prior-session' && call.endpoint === 'POST /auth/v1/verify').length, verifiesBeforeCallback)
+    assert.equal(
+      log.calls.filter(call => call.phase === 'prior-session' && call.endpoint === 'POST /auth/v1/verify').length,
+      verifiesBeforeCallback,
+    )
 
     await priorPage.goto(origin)
     await priorPage.getByRole('heading', { name: 'Resumo mensal' }).waitFor()
-    assert.equal(log.calls.filter(call => call.phase === 'prior-session' && call.endpoint === 'POST /auth/v1/verify').length, verifiesBeforeCallback)
-    await waitForCalls(() => log.calls.filter(call => call.phase === 'prior-session' && call.endpoint === 'GET /v1/monthly').length > monthlyBeforeCallback, 'account B monthly read after callback')
-    const bMonthlyAfterCallback = log.calls.filter(call => call.phase === 'prior-session' && call.endpoint === 'GET /v1/monthly').slice(monthlyBeforeCallback)
+    assert.equal(
+      log.calls.filter(call => call.phase === 'prior-session' && call.endpoint === 'POST /auth/v1/verify').length,
+      verifiesBeforeCallback,
+    )
+    await waitForCalls(
+      () =>
+        log.calls.filter(call => call.phase === 'prior-session' && call.endpoint === 'GET /v1/monthly').length >
+        monthlyBeforeCallback,
+      'account B monthly read after callback',
+    )
+    const bMonthlyAfterCallback = log.calls
+      .filter(call => call.phase === 'prior-session' && call.endpoint === 'GET /v1/monthly')
+      .slice(monthlyBeforeCallback)
     assert(bMonthlyAfterCallback.length > 0)
-    assert(bMonthlyAfterCallback.every(call => call.identity === accountBId), 'The prior account remains the only identity used by financial requests.')
+    assert(
+      bMonthlyAfterCallback.every(call => call.identity === accountBId),
+      'The prior account remains the only identity used by financial requests.',
+    )
 
     await priorPage.evaluate(() => {
       const url = new URL(location.href)
@@ -306,7 +467,11 @@ try {
     assert.equal(new URL(priorPage.url()).searchParams.get('preserve'), 'fixture')
     await priorPage.reload()
     await priorPage.getByRole('heading', { name: 'Configurações', level: 1 }).waitFor()
-    assert.equal(new URL(priorPage.url()).searchParams.get('area'), 'configuracoes', 'Reload during an authenticated session must keep the selected view.')
+    assert.equal(
+      new URL(priorPage.url()).searchParams.get('area'),
+      'configuracoes',
+      'Reload during an authenticated session must keep the selected view.',
+    )
 
     await priorPage.evaluate(() => {
       window.__financeTitlesAfterLogout = []
@@ -319,9 +484,17 @@ try {
     const appTimeOrigin = await priorPage.evaluate(() => performance.timeOrigin)
     await priorPage.getByRole('button', { name: 'Sair', exact: true }).click()
     await priorPage.getByRole('heading', { name: 'Entre na sua conta' }).waitFor()
-    assert.equal(new URL(priorPage.url()).searchParams.has('area'), false, 'Effective logout must remove only the saved area.')
+    assert.equal(
+      new URL(priorPage.url()).searchParams.has('area'),
+      false,
+      'Effective logout must remove only the saved area.',
+    )
     assert.equal(new URL(priorPage.url()).searchParams.get('preserve'), 'fixture')
-    assert.equal(await priorPage.evaluate(() => performance.timeOrigin), appTimeOrigin, 'Logout must not reload the document.')
+    assert.equal(
+      await priorPage.evaluate(() => performance.timeOrigin),
+      appTimeOrigin,
+      'Logout must not reload the document.',
+    )
     const reloginRequestStart = log.calls.length
     await priorPage.getByLabel('Email', { exact: true }).fill('account-b@example.test')
     await priorPage.getByLabel('Senha', { exact: true }).fill('FixtureAccountB9!')
@@ -334,14 +507,30 @@ try {
       window.__financeTitleObserver.disconnect()
       return window.__financeTitlesAfterLogout
     })
-    assert(!titlesAfterLogout.includes('Configurações'), 'The new authenticated session must not flash the previous view.')
-    await waitForCalls(() => log.calls.slice(reloginRequestStart).some(call => call.phase === 'prior-session' && call.endpoint === 'GET /v1/monthly'), 'wallet monthly read after logout and login')
+    assert(
+      !titlesAfterLogout.includes('Configurações'),
+      'The new authenticated session must not flash the previous view.',
+    )
+    await waitForCalls(
+      () =>
+        log.calls
+          .slice(reloginRequestStart)
+          .some(call => call.phase === 'prior-session' && call.endpoint === 'GET /v1/monthly'),
+      'wallet monthly read after logout and login',
+    )
     const reloginChecks = log.calls.slice(reloginRequestStart)
     assert(reloginChecks.some(call => call.endpoint === 'IDENTITY_CHECK' && call.identity === accountBId))
-    assert(reloginChecks.filter(call => call.endpoint === 'GET /v1/monthly').every(call => call.identity === accountBId))
-    console.log('OK logout navigation: cancel preserves view and URL, authenticated reload keeps settings, confirmed logout returns to wallet without a settings flash.')
+    assert(
+      reloginChecks.filter(call => call.endpoint === 'GET /v1/monthly').every(call => call.identity === accountBId),
+    )
+    console.log(
+      'OK logout navigation: cancel preserves view and URL, authenticated reload keeps settings, confirmed logout returns to wallet without a settings flash.',
+    )
     console.log('OK prior-session fixture: account B authenticated, callback blocked without verify, B preserved.')
-  } finally { loginMode = 'failure'; await priorContext.close() }
+  } finally {
+    loginMode = 'failure'
+    await priorContext.close()
+  }
   signupMode = 'unexpected-session'
   const unexpectedContext = await browser.newContext()
   try {
@@ -354,13 +543,26 @@ try {
     await unexpectedPage.getByRole('button', { name: 'Criar conta', exact: true }).click()
     await unexpectedPage.getByRole('alert').waitFor()
     assert.equal(await unexpectedPage.getByRole('heading', { name: 'Resumo mensal' }).count(), 0)
-    assert.equal(await unexpectedPage.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null), true, 'Unexpected signup session must not persist.')
-    assert.equal(log.calls.some(call => call.phase === 'unexpected-signup' && call.endpoint === 'GET /v1/monthly'), false)
+    assert.equal(
+      await unexpectedPage.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null),
+      true,
+      'Unexpected signup session must not persist.',
+    )
+    assert.equal(
+      log.calls.some(call => call.phase === 'unexpected-signup' && call.endpoint === 'GET /v1/monthly'),
+      false,
+    )
     await unexpectedPage.reload()
     assert.equal(await unexpectedPage.getByRole('heading', { name: 'Resumo mensal' }).count(), 0)
     assert.equal(await unexpectedPage.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null), true)
-    assert.equal(log.calls.some(call => call.phase === 'unexpected-signup' && call.endpoint === 'GET /v1/monthly'), false)
-  } finally { signupMode = 'success'; await unexpectedContext.close() }
+    assert.equal(
+      log.calls.some(call => call.phase === 'unexpected-signup' && call.endpoint === 'GET /v1/monthly'),
+      false,
+    )
+  } finally {
+    signupMode = 'success'
+    await unexpectedContext.close()
+  }
 
   for (const mode of ['repeat', 'network', 'auth-error']) {
     signupMode = mode
@@ -377,7 +579,6 @@ try {
   }
   assert.deepEqual(log.unexpected, [])
   console.log('OK signup-browser: functional intercepted flow (no zoom evidence).', JSON.stringify(log.calls))
-
 } finally {
   await callbackContext?.close()
   await context?.close()
