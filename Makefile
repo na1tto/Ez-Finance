@@ -77,10 +77,19 @@ web:
 	@$(LOCAL) web
 
 # Gate
-.PHONY: check format test-helpers verify-go-modules test test-api test-web-unit build build-api build-web
+.PHONY: check ci-go ci-web ci-repo format test-helpers verify-go-modules test test-api test-web-unit build build-api build-web
 
 # Executar as verificações offline.
-check: format test-helpers verify-go-modules test build
+check: ci-go ci-web ci-repo
+
+ci-go: format verify-go-modules test-api build-api
+	go -C api vet -tags=integration ./...
+	go -C api test -tags=integration -run "^$$" ./...
+
+ci-web: test-web-unit build-web
+
+ci-repo: test-helpers
+	@$(PWSH) -NoLogo -NoProfile -File scripts/check-repo.ps1
 
 # Conferir a formatação Go.
 format:

@@ -1,30 +1,34 @@
 #requires -Version 7.2
 [CmdletBinding()]
 param([Parameter(Position=0)][ValidateSet('help','format','install-browser','doctor','db-start','db-stop','db-status','migration','test-sql','tools','test-helpers','api','web','supabase-start','supabase-stop','supabase-status','migrate-up','integration','test-rls','test-expenses','test-monthly','test-transactions','test-signup','test-web','test-web-stage2','test-web-stage2-pilot','smoke')][string]$Task = 'help', [string]$Name)
-$ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'local.ps1')
-$aliases = @{
-    doctor = 'tools'
-    'db-start' = 'supabase-start'
-    'db-stop' = 'supabase-stop'
-    'db-status' = 'supabase-status'
-}
-if ($aliases.ContainsKey($Task)) { $Task = $aliases[$Task] }
 
+function Invoke-DevScript([string]$Path, [hashtable]$Parameters = @{}) {
+    & $Path @Parameters
+}
 function In-Directory([string]$Directory, [scriptblock]$Action) {
     Push-Location -LiteralPath (Join-Path $script:RepoRoot $Directory)
     try { & $Action } finally { Pop-Location }
 }
 function Test-Probe([string]$Mode) {
-    $args = @('-NoLogo', '-NoProfile', '-File', (Join-Path $PSScriptRoot 'integration/run.ps1'))
-    if ($Mode) { $args += "-$Mode" }
-    Invoke-Checked pwsh $args
+    $arguments = @('-NoLogo', '-NoProfile', '-File', (Join-Path $PSScriptRoot 'integration/run.ps1'))
+    if ($Mode) { $arguments += "-$Mode" }
+    Invoke-Checked pwsh $arguments
 }
-Push-Location -LiteralPath $script:RepoRoot
-try {
-    switch ($Task) {
-        help {
-            Write-Host @'
+
+function Invoke-DevTask([string]$Task, [string]$Name) {
+    $aliases = @{
+        doctor = 'tools'
+        'db-start' = 'supabase-start'
+        'db-stop' = 'supabase-stop'
+        'db-status' = 'supabase-status'
+    }
+    if ($aliases.ContainsKey($Task)) { $Task = $aliases[$Task] }
+
+    Push-Location -LiteralPath $script:RepoRoot
+    try {
+        switch ($Task) {
+            help {
+                Write-Host @'
 make setup                 Install pinned CLI, Go modules, web deps, Chromium (BROWSER=0 skips it)
 make doctor / tools        Print prerequisite versions
 make supabase-start        Start only this clone's local stack
@@ -49,98 +53,105 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <task>
   test-rls, test-expenses, test-monthly, test-transactions, test-signup
   test-web, test-web-stage2, test-web-stage2-pilot, smoke
 '@
-        }
-        install-browser {
-            In-Directory web { Invoke-Checked node @('node_modules/playwright/cli.js', 'install', 'chromium') }
-        }
-        format {
-            In-Directory api {
-                $unformatted = @(Invoke-Checked gofmt @('-l', '.'))
-                if ($unformatted.Count) { throw ('Run gofmt on: ' + ($unformatted -join ', ')) }
             }
-        }
-        tools {
-            $missing = @('go','gofmt','node','npm','pwsh','docker','make' | Where-Object { !(Get-Command $_ -CommandType Application -ErrorAction SilentlyContinue) })
-            if ($missing.Count) { throw ('Missing prerequisites: ' + ($missing -join ', ')) }
-            Invoke-Checked pwsh @('-NoProfile', '-Command', '$PSVersionTable.PSVersion.ToString()')
-            Invoke-Checked go @('version')
-            Invoke-Checked node @('--version')
-            Invoke-Checked npm @('--version')
-            Invoke-Checked docker @('--version')
-            Invoke-Checked make @('--version')
-            if (Test-Path -LiteralPath (Join-Path $script:RepoRoot 'node_modules/supabase/dist/supabase.js')) {
-                Invoke-LocalSupabase @('--version')
-            } else { Write-Host 'Supabase CLI local ausente; instale com make setup.' }
-        }
-        test-helpers { & (Join-Path $PSScriptRoot 'test-helpers.ps1') }
-        api { & (Join-Path $PSScriptRoot 'api-local.ps1') }
-        web {
-            $null = Get-LocalStack -Gateway
-            $keys = Get-LocalKeys
-            $previous = @{ VITE_SUPABASE_URL = $env:VITE_SUPABASE_URL; VITE_SUPABASE_PUBLIC_KEY = $env:VITE_SUPABASE_PUBLIC_KEY; EZ_API_TARGET = $env:EZ_API_TARGET }
-            try {
-                $env:VITE_SUPABASE_URL = $script:LocalAuthUrl
-                $env:VITE_SUPABASE_PUBLIC_KEY = $keys.Public
-                $keys.Clear()
-                $env:EZ_API_TARGET = "http://$script:LocalApiAddr"
-                In-Directory web { Invoke-Checked npm @('run', 'dev', '--', '--host', '127.0.0.1', '--strictPort') }
-            } finally { foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') } }
-        }
-        supabase-start {
-            $null = Get-LocalDockerEndpoint
-            # Capture stdout: the CLI prints keys and credential-bearing URLs there.
-            # Keep stderr attached for image downloads and startup progress.
-            $output = @(Invoke-LocalSupabase @('start'))
-            $output = $null
-            $null = Get-LocalStack -Gateway
-            Write-Host "Supabase $script:LocalProject iniciado. API local: $script:LocalAuthUrl"
-        }
-        supabase-stop {
-            $null = Get-LocalStack
-            Invoke-LocalSupabase @('stop', '--project-id', $script:LocalProject)
-        }
-        supabase-status {
-            $null = Get-LocalStack -Gateway
-            $keys = Get-LocalKeys
-            $keys.Clear()
-            Write-Host "Project: $script:LocalProject; Auth: $script:LocalAuthUrl; DB: $script:LocalDbHost; Studio: http://127.0.0.1:$script:LocalStudioPort"
-        }
-        migrate-up {
-            $null = Get-LocalStack
-            Invoke-LocalSupabase @('migration', 'up', '--local')
-        }
-        migration {
-            if ($Name -cnotmatch '^[a-z][a-z0-9_]{0,79}$') { throw 'Usage: make migration name=describe_change (lowercase snake_case).' }
-            Invoke-LocalSupabase @('migration', 'new', $Name)
-        }
-        test-sql {
-            $null = Get-LocalStack
-            Invoke-LocalSupabase @( 'db', '--local')
-        }
-        integration { foreach ($mode in '', 'Expenses', 'Monthly', 'Transactions') { Test-Probe $mode } }
-        test-rls { Test-Probe '' }
-        test-expenses { Test-Probe Expenses }
-        test-monthly { Test-Probe Monthly }
-        test-transactions { Test-Probe Transactions }
-        test-signup { & (Join-Path $PSScriptRoot 'integration/signup.ps1') }
-        test-web { & (Join-Path $script:RepoRoot 'web/tests/runners/run-browser-suite.ps1') }
-        test-web-stage2 {
-            $previous = $env:EZ_WEB_TEST_STAGE2
-            try { $env:EZ_WEB_TEST_STAGE2 = '1'; & (Join-Path $script:RepoRoot 'web/tests/runners/run-browser-suite.ps1') } finally { $env:EZ_WEB_TEST_STAGE2 = $previous }
-        }
-        test-web-stage2-pilot {
-            $previous = $env:EZ_WEB_TEST_PILOT
-            try {
-                $env:EZ_WEB_TEST_PILOT = '1'
-                $pilotCompleted = $false
-                # The Node runner inherits stdout from the child PowerShell process.
-                Invoke-Checked pwsh @('-NoLogo', '-NoProfile', '-File', $PSCommandPath, 'test-web-stage2') | ForEach-Object {
-                    if ($_ -ceq 'OK E2 PILOT: PASS') { $pilotCompleted = $true }
-                    Write-Output $_
+            install-browser {
+                In-Directory web { Invoke-Checked node @('node_modules/playwright/cli.js', 'install', 'chromium') }
+            }
+            format {
+                In-Directory api {
+                    $unformatted = @(Invoke-Checked gofmt @('-l', '.'))
+                    if ($unformatted.Count) { throw ('Run gofmt on: ' + ($unformatted -join ', ')) }
                 }
-                if (!$pilotCompleted) { throw 'Required Wallet pilot did not complete: missing OK E2 PILOT: PASS.' }
-            } finally { $env:EZ_WEB_TEST_PILOT = $previous }
+            }
+            tools {
+                $missing = @('go','gofmt','node','npm','pwsh','docker','make' | Where-Object { !(Get-Command $_ -CommandType Application -ErrorAction SilentlyContinue) })
+                if ($missing.Count) { throw ('Missing prerequisites: ' + ($missing -join ', ')) }
+                Invoke-Checked pwsh @('-NoProfile', '-Command', '$PSVersionTable.PSVersion.ToString()')
+                Invoke-Checked go @('version')
+                Invoke-Checked node @('--version')
+                Invoke-Checked npm @('--version')
+                Invoke-Checked docker @('--version')
+                Invoke-Checked make @('--version')
+                if (Test-Path -LiteralPath (Join-Path $script:RepoRoot 'node_modules/supabase/dist/supabase.js')) {
+                    Invoke-LocalSupabase @('--version')
+                } else { Write-Host 'Supabase CLI local ausente; instale com make setup.' }
+            }
+            test-helpers { Invoke-DevScript (Join-Path $PSScriptRoot 'test-helpers.ps1') }
+            api { Invoke-DevScript (Join-Path $PSScriptRoot 'api-local.ps1') }
+            web {
+                $null = Get-LocalStack -Gateway
+                $keys = Get-LocalKeys
+                $previous = @{ VITE_SUPABASE_URL = $env:VITE_SUPABASE_URL; VITE_SUPABASE_PUBLIC_KEY = $env:VITE_SUPABASE_PUBLIC_KEY; EZ_API_TARGET = $env:EZ_API_TARGET }
+                try {
+                    $env:VITE_SUPABASE_URL = $script:LocalAuthUrl
+                    $env:VITE_SUPABASE_PUBLIC_KEY = $keys.Public
+                    $keys.Clear()
+                    $env:EZ_API_TARGET = "http://$script:LocalApiAddr"
+                    In-Directory web { Invoke-Checked npm @('run', 'dev', '--', '--host', '127.0.0.1', '--strictPort') }
+                } finally { foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') } }
+            }
+            supabase-start {
+                $null = Get-LocalDockerEndpoint
+                # Capture stdout: the CLI prints keys and credential-bearing URLs there.
+                # Keep stderr attached for image downloads and startup progress.
+                $output = @(Invoke-LocalSupabase @('start'))
+                $output = $null
+                $null = Get-LocalStack -Gateway
+                Write-Host "Supabase $script:LocalProject iniciado. API local: $script:LocalAuthUrl"
+            }
+            supabase-stop {
+                $null = Get-LocalStack
+                Invoke-LocalSupabase @('stop', '--project-id', $script:LocalProject)
+            }
+            supabase-status {
+                $null = Get-LocalStack -Gateway
+                $keys = Get-LocalKeys
+                $keys.Clear()
+                Write-Host "Project: $script:LocalProject; Auth: $script:LocalAuthUrl; DB: $script:LocalDbHost; Studio: http://127.0.0.1:$script:LocalStudioPort"
+            }
+            migrate-up {
+                $null = Get-LocalStack
+                Invoke-LocalSupabase @('migration', 'up', '--local')
+            }
+            migration {
+                if ($Name -cnotmatch '^[a-z][a-z0-9_]{0,79}$') { throw 'Usage: make migration name=describe_change (lowercase snake_case).' }
+                Invoke-LocalSupabase @('migration', 'new', $Name)
+            }
+            test-sql {
+                $null = Get-LocalStack
+                Invoke-LocalSupabase @('test', 'db', '--local')
+            }
+            integration { foreach ($mode in '', 'Expenses', 'Monthly', 'Transactions') { Test-Probe $mode } }
+            test-rls { Test-Probe '' }
+            test-expenses { Test-Probe Expenses }
+            test-monthly { Test-Probe Monthly }
+            test-transactions { Test-Probe Transactions }
+            test-signup { Invoke-DevScript (Join-Path $PSScriptRoot 'integration/signup.ps1') }
+            test-web { Invoke-DevScript (Join-Path $script:RepoRoot 'web/tests/runners/run-browser-suite.ps1') }
+            test-web-stage2 {
+                $previous = $env:EZ_WEB_TEST_STAGE2
+                try { $env:EZ_WEB_TEST_STAGE2 = '1'; Invoke-DevScript (Join-Path $script:RepoRoot 'web/tests/runners/run-browser-suite.ps1') } finally { $env:EZ_WEB_TEST_STAGE2 = $previous }
+            }
+            test-web-stage2-pilot {
+                $previous = $env:EZ_WEB_TEST_PILOT
+                try {
+                    $env:EZ_WEB_TEST_PILOT = '1'
+                    $pilotCompleted = $false
+                    # The Node runner inherits stdout from the child PowerShell process.
+                    Invoke-Checked pwsh @('-NoLogo', '-NoProfile', '-File', (Join-Path $PSScriptRoot 'dev.ps1'), 'test-web-stage2') | ForEach-Object {
+                        if ($_ -ceq 'OK E2 PILOT: PASS') { $pilotCompleted = $true }
+                        Write-Output $_
+                    }
+                    if (!$pilotCompleted) { throw 'Required Wallet pilot did not complete: missing OK E2 PILOT: PASS.' }
+                } finally { $env:EZ_WEB_TEST_PILOT = $previous }
+            }
+            smoke { Invoke-DevScript (Join-Path $script:RepoRoot 'web/tests/runners/run-browser-suite.ps1') @{ Smoke = $true } }
         }
-        smoke { & (Join-Path $script:RepoRoot 'web/tests/runners/run-browser-suite.ps1') -Smoke }
-    }
-} finally { Pop-Location }
+    } finally { Pop-Location }
+}
+
+if ($MyInvocation.InvocationName -ne '.') {
+    $ErrorActionPreference = 'Stop'
+    . (Join-Path $PSScriptRoot 'local.ps1')
+    Invoke-DevTask $Task $Name
+}

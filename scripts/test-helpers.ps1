@@ -76,8 +76,76 @@ try {
     $script:mockStatus = @(('API_URL="{0}"' -f $script:LocalAuthUrl))
     Assert-Throws { Get-LocalKeys } 'Must reject missing public key.'
 } finally { foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') } }
+& {
+    . (Join-Path $PSScriptRoot 'dev.ps1')
+    $calls = [Collections.Generic.List[string]]::new()
+    function Invoke-Checked([string]$Command, [string[]]$Arguments) {
+        $calls.Add(($Command, ($Arguments -join '|') -join '|'))
+        if ($Command -eq 'pwsh' -and $Arguments[-1] -eq 'test-web-stage2') {
+            'OK E2 PILOT: PASS'
+        }
+    }
+    function Invoke-LocalSupabase([string[]]$Arguments) { $calls.Add((('supabase') + '|' + ($Arguments -join '|'))) }
+    function Invoke-DevScript([string]$Path, [hashtable]$Parameters = @{}) {
+        $call = "script|$Path"
+        if ($Parameters.Smoke) { $call += '|Smoke' }
+        if ($env:EZ_WEB_TEST_STAGE2 -eq '1') { $call += '|Stage2' }
+        $calls.Add($call)
+    }
+    function Get-LocalDockerEndpoint { return 'fixture-endpoint' }
+    function Get-LocalStack([switch]$Gateway) { }
+    function Get-LocalKeys { return @{ Public = 'fixture-public' } }
+    function Get-Command { return $true }
+    function Test-Path { return $true }
+
+    $probe = 'pwsh|-NoLogo|-NoProfile|-File|' + (Join-Path $PSScriptRoot 'integration/run.ps1')
+    $browser = 'script|' + (Join-Path $script:RepoRoot 'web/tests/runners/run-browser-suite.ps1')
+    $tools = @(
+        'pwsh|-NoProfile|-Command|$PSVersionTable.PSVersion.ToString()'
+        'go|version', 'node|--version', 'npm|--version', 'docker|--version', 'make|--version', 'supabase|--version'
+    )
+    $cases = [ordered]@{
+        help = @()
+        format = @('gofmt|-l|.')
+        'install-browser' = @('node|node_modules/playwright/cli.js|install|chromium')
+        tools = $tools
+        doctor = $tools
+        'supabase-start' = @('supabase|start')
+        'db-start' = @('supabase|start')
+        'supabase-stop' = @("supabase|stop|--project-id|$script:LocalProject")
+        'db-stop' = @("supabase|stop|--project-id|$script:LocalProject")
+        'supabase-status' = @()
+        'db-status' = @()
+        'migrate-up' = @('supabase|migration|up|--local')
+        migration = @('supabase|migration|new|fixture_change')
+        'test-sql' = @('supabase|test|db|--local')
+        integration = @($probe, "$probe|-Expenses", "$probe|-Monthly", "$probe|-Transactions")
+        'test-rls' = @($probe)
+        'test-expenses' = @("$probe|-Expenses")
+        'test-monthly' = @("$probe|-Monthly")
+        'test-transactions' = @("$probe|-Transactions")
+        'test-helpers' = @('script|' + (Join-Path $PSScriptRoot 'test-helpers.ps1'))
+        'test-signup' = @('script|' + (Join-Path $PSScriptRoot 'integration/signup.ps1'))
+        api = @('script|' + (Join-Path $PSScriptRoot 'api-local.ps1'))
+        web = @('npm|run|dev|--|--host|127.0.0.1|--strictPort')
+        'test-web' = @($browser)
+        'test-web-stage2' = @("$browser|Stage2")
+        'test-web-stage2-pilot' = @('pwsh|-NoLogo|-NoProfile|-File|' + (Join-Path $PSScriptRoot 'dev.ps1') + '|test-web-stage2')
+        smoke = @("$browser|Smoke")
+    }
+    $priorStage = $env:EZ_WEB_TEST_STAGE2
+    try {
+        $env:EZ_WEB_TEST_STAGE2 = $null
+        foreach ($entry in $cases.GetEnumerator()) {
+            $calls.Clear()
+            $null = Invoke-DevTask $entry.Key 'fixture_change' 6>$null
+            $actual = $calls -join "`n"
+            $expected = $entry.Value -join "`n"
+            Assert-True ($actual -ceq $expected) "dev.ps1 $($entry.Key): expected [$expected], got [$actual]"
+        }
+        Assert-Throws { Invoke-DevTask migration 'invalid name' } 'Migration must reject an invalid name before calling the CLI.'
+    } finally { $env:EZ_WEB_TEST_STAGE2 = $priorStage }
+}
 Write-Host "OK: $script:passed PowerShell helper assertions (offline; no stack changes)."
 & node --test (Join-Path $PSScriptRoot 'smoke-http.test.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Node helper tests failed.' }
-& node --check (Join-Path $script:RepoRoot 'web/tests/runners/run-browser-suite.mjs')
-if ($LASTEXITCODE -ne 0) { throw 'Browser runner syntax check failed.' }
