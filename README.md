@@ -69,7 +69,12 @@ Abra `http://127.0.0.1:5173`, entre com a conta fictícia e crie um lançamento 
 | `api/internal/httpapi/` | Contrato JSON, sessão, handlers e tradução de erros. |
 | `api/internal/finance/` | Regras de valor, data, categoria e resumo, sem dependência de HTTP ou SQL. |
 | `api/internal/db/` | Consultas, transações e identidade PostgreSQL para RLS. |
+| `api/internal/receipts/` | Registro em memória dos comprovantes de PUT e DELETE. |
+| `api/internal/integration/` | Provas HTTP contra o Supabase local, separadas do bootstrap. |
 | `web/` | React 19, TypeScript, Vite e Tailwind CSS 4.3. |
+| `web/src/` | `auth/` (acesso e sessão), `finance/` (tela, editor, resumo e modelo), `ui/` (classes e componentes compartilhados), `styles/` (tema e CSS global) e `diagnostics/`. |
+| `web/tests/` | `unit/` sem navegador, `e2e/` com Chromium e `runners/` para orquestrar a suíte. |
+| `scripts/` | Launchers PowerShell da stack local e runners de integração. |
 | `contracts/` | Especificação OpenAPI. |
 
 Para entender como as camadas se encaixam, consulte o [panorama da arquitetura na base da refatoração](ARCHITECTURE.md). Para acompanhar o fluxo atual de uma requisição, consulte o [índice de rotas, handlers, stores e testes da API](docs/arquitetura-api.md#composição-e-rotas).
@@ -132,6 +137,8 @@ make check
 O gate verifica formato e módulos Go, roda testes dos helpers sem Docker, `go test`, `go vet`, build Go, testes web sem navegador, typecheck e build web. A [CI](.github/workflows/check.yml) executa `make check RACE=-race`, sem banco nem credenciais de produção. Para reproduzi-la, instale as dependências com `npm ci --prefix web` e execute `make check RACE=-race` com Go, Node, Make, PowerShell e um compilador C no PATH.
 
 Com a stack local já iniciada, as provas explícitas são `make test-sql`, `make integration` e `make test-web` (Chromium precisa ser instalado uma vez). Os runners usam contas fictícias e removem suas próprias fixtures. Não execute contra uma base com dados sem revisão.
+
+> **Observação:** o teste visual de autenticação `web/tests/e2e/auth-visual.mjs` ainda não está no repositório. Ele será atualizado em breve para refletir o cadastro habilitado e o layout atual do cartão de acesso.
 
 - [Guia de desenvolvimento e comandos](docs/desenvolvimento.md)
 - [Gate de CI, integração e contrato de deploy](docs/ci-cd.md)

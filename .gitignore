@@ -28,3 +28,7 @@ supabase/.temp/
 /REFACTOR_BATCHES.md
 /REFACTOR_REPORT_*.md
 /CLAUDE.md
+
+# Protótipos visuais locais e seus testes (não publicar)
+/prototypes/
+/web/tests/e2e/prototype-design-browser.mjs
