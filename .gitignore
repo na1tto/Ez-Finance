@@ -14,9 +14,17 @@ supabase/.temp/
 # Documentos internos permanecem locais; liberar apenas engenharia para o clone.
 /docs/*
 !/docs/arquitetura-api.md
-!/docs/fundacao-engenharia.md
 !/docs/desenvolvimento.md
 !/docs/ci-cd.md
 !/docs/plano-de-deployment.md
 !/docs/adocao-base-existente.md
-!/docs/prova-fundacao-engenharia.md
+!/docs/historico/
+/docs/historico/*
+!/docs/historico/fundacao-engenharia.md
+!/docs/historico/prova-fundacao-engenharia.md
+
+# Planejamento local da refatoração (não publicar)
+/REFACTOR_PLAN.md
+/REFACTOR_BATCHES.md
+/REFACTOR_REPORT_*.md
+/CLAUDE.md

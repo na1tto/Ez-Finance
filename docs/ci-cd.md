@@ -33,6 +33,8 @@ git ls-files --others --exclude-standard -- .github Makefile scripts supabase pa
 
 ### Evidência desta revisão
 
+Os resultados da fundação também estão registrados no [relatório histórico de prova](historico/prova-fundacao-engenharia.md).
+
 | Ambiente / comando | Resultado |
 | --- | --- |
 | Ubuntu 24.04 local (WSL x86-64), cópia isolada dos arquivos rastreados mais os candidatos necessários, sem `.env` ou `node_modules` | Go 1.25.3, Node 22.18.0/npm 10.9.3, PowerShell 7.6.10, Make 4.3 e GCC 13.3.0. `npm ci --prefix web` e `CGO_ENABLED=1 make check RACE=-race` passaram com caches vazios; `npm ci --prefix web --offline` reinstalou do cache local e o gate passou de novo. |
@@ -66,7 +68,7 @@ Veja o [plano de deployment](plano-de-deployment.md) para a topologia proposta, 
 
 **O bundle não substitui um servidor de borda.** A web usa caminhos relativos `/v1`. Hoje o Vite usa `EZ_API_TARGET` no proxy de desenvolvimento; em produção, o host HTTPS da web deve servir `web/dist` e encaminhar `/v1/*` à API Go antes do fallback da SPA. Preservar caminho, query, método, status e os headers `Authorization` e `X-Operation-Id`; não cachear tráfego financeiro autenticado. Uma API em outra origem exigiria contrato explícito de URL e CORS — não é o comportamento atual. O navegador acessa o Supabase Auth diretamente; o Go verifica a sessão no mesmo projeto e usa PostgreSQL com RLS.
 
-**Bloqueio de login publicado:** `web/src/session.ts` recusa Auth fora de `127.0.0.1:55321` ou `localhost:55321`. Só definir `VITE_SUPABASE_URL` remota não basta. Antes do primeiro deploy, acordar e testar a validação de uma origem HTTPS autorizada, preservando a rejeição de chaves privilegiadas e a proteção do fluxo local. Configurar o projeto Auth e confirmar o login real em staging. Este trabalho não altera a guarda.
+**Bloqueio de login publicado:** `web/src/auth/client.ts` recusa Auth fora de `127.0.0.1:55321` ou `localhost:55321`. Só definir `VITE_SUPABASE_URL` remota não basta. Antes do primeiro deploy, acordar e testar a validação de uma origem HTTPS autorizada, preservando a rejeição de chaves privilegiadas e a proteção do fluxo local. Configurar o projeto Auth e confirmar o login real em staging. Este trabalho não altera a guarda.
 
 | Classe | Valores e responsabilidade |
 | --- | --- |

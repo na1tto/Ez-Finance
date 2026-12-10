@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLoadDBConfigFallsBackToDotEnv(t *testing.T) {
@@ -107,4 +108,32 @@ func TestRunNamesInvalidConfigWithoutValues(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestBootstrapTimeouts(t *testing.T) {
+	if sessionVerificationTimeout != 2*time.Second || readHeaderTimeout != 5*time.Second || writeTimeout != 10*time.Second || idleTimeout != 60*time.Second || shutdownTimeout != 5*time.Second {
+		t.Fatal("bootstrap timeouts differ from the operating contract")
+	}
+}
+
+func TestLoadSessionVerifier(t *testing.T) {
+	t.Run("configured", func(t *testing.T) {
+		t.Setenv("SUPABASE_URL", "https://example.test")
+		t.Setenv("SUPABASE_PUBLIC_KEY", "fixture")
+		if _, err := loadSessionVerifier(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("degraded", func(t *testing.T) {
+		for _, key := range []string{"SUPABASE_URL", "SUPABASE_PUBLIC_KEY"} {
+			t.Setenv(key, "")
+			if err := os.Unsetenv(key); err != nil {
+				t.Fatal(err)
+			}
+		}
+		sessions, err := loadSessionVerifier()
+		if err != nil || sessions != nil {
+			t.Fatalf("degraded config: verifier=%v err=%v", sessions, err)
+		}
+	})
 }

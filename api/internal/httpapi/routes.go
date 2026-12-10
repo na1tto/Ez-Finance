@@ -37,19 +37,19 @@ func New(deps Dependencies) *Handler {
 }
 
 // Routes mounts the public probes and authenticated financial operations.
-func (app *Handler) Routes() http.Handler {
+func (h *Handler) Routes() http.Handler {
 	r := chi.NewRouter()
-	r.Use(app.requestLoggerMiddleware)
+	r.Use(h.requestLoggerMiddleware)
 
 	r.Route("/v1", func(r chi.Router) {
-		r.Get("/health", app.healthCheckHandler)
-		r.Get("/ready", app.readinessCheckHandler)
-		r.Post("/expenses", app.createExpenseHandler)
-		r.Post("/incomes", app.createIncomeHandler)
-		r.Get("/transactions/{id}", app.getTransactionHandler)
-		r.Put("/transactions/{id}", app.replaceTransactionHandler)
-		r.Delete("/transactions/{id}", app.deleteTransactionHandler)
-		r.Get("/monthly", app.getMonthHandler)
+		r.Get("/health", h.healthCheckHandler)
+		r.Get("/ready", h.readinessCheckHandler)
+		r.Post("/expenses", h.createHandler(finance.ExpenseKind))
+		r.Post("/incomes", h.createHandler(finance.IncomeKind))
+		r.Get("/transactions/{id}", h.getTransactionHandler)
+		r.Put("/transactions/{id}", h.replaceTransactionHandler)
+		r.Delete("/transactions/{id}", h.deleteTransactionHandler)
+		r.Get("/monthly", h.getMonthHandler)
 	})
 
 	return r

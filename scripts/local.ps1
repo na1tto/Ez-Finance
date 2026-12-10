@@ -2,8 +2,12 @@
 # Shared local-only primitives. Dot-source; never reads .env files.
 $script:RepoRoot = Split-Path $PSScriptRoot -Parent
 $script:LocalProject = 'ez-finance-go'
-$script:LocalAuthUrl = 'http://127.0.0.1:55321'
+$script:LocalAuthPort = '55321'
+$script:LocalAuthUrl = "http://127.0.0.1:$script:LocalAuthPort"
 $script:LocalDbPort = '55322'
+$script:LocalDbHost = "127.0.0.1:$script:LocalDbPort"
+$script:LocalStudioPort = '55323'
+$script:LocalApiAddr = '127.0.0.1:8080'
 
 function Invoke-Checked([string]$Command, [string[]]$Arguments) {
     & $Command @Arguments
@@ -11,8 +15,11 @@ function Invoke-Checked([string]$Command, [string[]]$Arguments) {
 }
 
 function Assert-LocalConfig([string]$Config) {
-    if ($Config -cnotmatch '(?m)^project_id\s*=\s*"ez-finance-go"\s*(?:#.*)?$') { throw 'Expected clone-local project_id ez-finance-go.' }
-    foreach ($entry in @{ api = 55321; db = 55322; studio = 55323 }.GetEnumerator()) {
+    $project = [regex]::Escape($script:LocalProject)
+    $projectPattern = '(?m)^project_id\s*=\s*"' + $project + '"\s*(?:#.*)?$'
+    if ($Config -cnotmatch $projectPattern) { throw "Expected clone-local project_id $script:LocalProject." }
+    $ports = @{ api = $script:LocalAuthPort; db = $script:LocalDbPort; studio = $script:LocalStudioPort }
+    foreach ($entry in $ports.GetEnumerator()) {
         $pattern = '(?ms)^\[' + $entry.Key + '\]\s*\r?\n(?:(?!^\[).)*?^port\s*=\s*' + $entry.Value + '\s*(?:#[^\r\n]*)?$'
         if ($Config -cnotmatch $pattern) { throw "Unexpected local port for $($entry.Key)." }
     }
@@ -55,7 +62,7 @@ function Get-LocalContainer([string]$Endpoint, [string]$Service, [string]$Contai
 function Get-LocalStack([switch]$Gateway) {
     $endpoint = Get-LocalDockerEndpoint
     $db = Get-LocalContainer $endpoint db '5432/tcp' $script:LocalDbPort
-    if ($Gateway) { $null = Get-LocalContainer $endpoint kong '8000/tcp' '55321' }
+    if ($Gateway) { $null = Get-LocalContainer $endpoint kong '8000/tcp' $script:LocalAuthPort }
     return @{ Endpoint = $endpoint; Database = $db }
 }
 
@@ -65,7 +72,7 @@ function Get-LocalKeys {
         $entry = [regex]::Match($_, '^(API_URL|PUBLISHABLE_KEY|ANON_KEY|SERVICE_ROLE_KEY)="([^"\r\n]+)"$')
         if ($entry.Success) { $keys[$entry.Groups[1].Value] = $entry.Groups[2].Value }
     }
-    if ($keys.API_URL -cnotin $script:LocalAuthUrl,'http://localhost:55321') { throw 'Expected clone-local Supabase Auth on port 55321.' }
+    if ($keys.API_URL -cnotin $script:LocalAuthUrl,"http://localhost:$script:LocalAuthPort") { throw "Expected clone-local Supabase Auth on port $script:LocalAuthPort." }
     $public = if ($keys.PUBLISHABLE_KEY) { $keys.PUBLISHABLE_KEY } else { $keys.ANON_KEY }
     if (!$public) { throw 'Missing local Supabase public key.' }
     return @{ Public = $public; Admin = $keys.SERVICE_ROLE_KEY }

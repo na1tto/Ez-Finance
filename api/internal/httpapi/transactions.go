@@ -14,22 +14,14 @@ import (
 
 const operationIDHeader = "X-Operation-Id"
 
-type transactionFieldsRequest struct {
-	Kind        string
-	Description string
-	AmountCents int64
-	OccurredOn  string
-	CategoryID  string
-}
-
 type operationReceiptResponse struct {
 	OperationID string `json:"operationId"`
 	ID          string `json:"id"`
 	Method      string `json:"method"`
 }
 
-func (app *Handler) getTransactionHandler(w http.ResponseWriter, r *http.Request) {
-	subject, ok := app.requireSession(w, r)
+func (h *Handler) getTransactionHandler(w http.ResponseWriter, r *http.Request) {
+	subject, ok := h.requireSession(w, r)
 	if !ok {
 		return
 	}
@@ -41,11 +33,11 @@ func (app *Handler) getTransactionHandler(w http.ResponseWriter, r *http.Request
 	ctx, cancel := context.WithTimeout(r.Context(), financialOperationTimeout)
 	defer cancel()
 	if op.OperationID != "" {
-		receipt, err := app.deps.GetOperationReceipt(ctx, subject, op)
+		receipt, err := h.deps.GetOperationReceipt(ctx, subject, op)
 		writeOperationReceipt(w, receipt, err)
 		return
 	}
-	row, err := app.deps.GetTransaction(ctx, subject, op.ID)
+	row, err := h.deps.GetTransaction(ctx, subject, op.ID)
 	if err != nil {
 		writeTransactionError(w, err)
 		return
@@ -53,8 +45,8 @@ func (app *Handler) getTransactionHandler(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, transactionDTO(row))
 }
 
-func (app *Handler) replaceTransactionHandler(w http.ResponseWriter, r *http.Request) {
-	subject, ok := app.requireSession(w, r)
+func (h *Handler) replaceTransactionHandler(w http.ResponseWriter, r *http.Request) {
+	subject, ok := h.requireSession(w, r)
 	if !ok {
 		return
 	}
@@ -63,19 +55,19 @@ func (app *Handler) replaceTransactionHandler(w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	fields, ok := decodeTransactionFields(http.MaxBytesReader(w, r.Body, maxTransactionBody), nil)
+	fields, ok := decodeTransactionFields(http.MaxBytesReader(w, r.Body, maxTransactionBody))
 	if !ok {
 		writeError(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), financialOperationTimeout)
 	defer cancel()
-	receipt, err := app.deps.ReplaceTransaction(ctx, subject, finance.Replacement{Operation: op, Fields: fields})
+	receipt, err := h.deps.ReplaceTransaction(ctx, subject, finance.Replacement{Operation: op, Fields: fields})
 	writeOperationReceipt(w, receipt, err)
 }
 
-func (app *Handler) deleteTransactionHandler(w http.ResponseWriter, r *http.Request) {
-	subject, ok := app.requireSession(w, r)
+func (h *Handler) deleteTransactionHandler(w http.ResponseWriter, r *http.Request) {
+	subject, ok := h.requireSession(w, r)
 	if !ok {
 		return
 	}
@@ -86,25 +78,23 @@ func (app *Handler) deleteTransactionHandler(w http.ResponseWriter, r *http.Requ
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), financialOperationTimeout)
 	defer cancel()
-	receipt, err := app.deps.DeleteTransaction(ctx, subject, op)
+	receipt, err := h.deps.DeleteTransaction(ctx, subject, op)
 	writeOperationReceipt(w, receipt, err)
 }
 
-func decodeTransactionFields(body io.Reader, id *string) (finance.TransactionFields, bool) {
-	var input transactionFieldsRequest
+func decodeTransactionFields(body io.Reader) (finance.TransactionFields, bool) {
+	var kind, description, occurredOn, categoryID string
+	var amountCents int64
 	fields := map[string]any{
-		"kind": &input.Kind, "description": &input.Description, "amountCents": &input.AmountCents,
-		"occurredOn": &input.OccurredOn, "categoryId": &input.CategoryID,
-	}
-	if id != nil {
-		fields["id"] = id
+		"kind": &kind, "description": &description, "amountCents": &amountCents,
+		"occurredOn": &occurredOn, "categoryId": &categoryID,
 	}
 	if !decodeRequiredFields(body, fields) {
 		return finance.TransactionFields{}, false
 	}
 	return finance.NormalizeTransactionFields(finance.TransactionFields{
-		Kind: input.Kind, Description: input.Description, AmountCents: input.AmountCents,
-		OccurredOn: input.OccurredOn, CategoryID: input.CategoryID,
+		Kind: kind, Description: description, AmountCents: amountCents,
+		OccurredOn: occurredOn, CategoryID: categoryID,
 	}, time.Now())
 }
 

@@ -43,7 +43,7 @@ func TestNormalizeTransactionFields(t *testing.T) {
 		{"unknown kind", func(f *TransactionFields) { f.Kind = "other" }, false, ""},
 		{"income rejects expense category", func(f *TransactionFields) { f.Kind = IncomeKind }, false, ""},
 		{"expense rejects income category", func(f *TransactionFields) { f.CategoryID = "income-salary" }, false, ""},
-		{"income", func(f *TransactionFields) { f.Kind = IncomeKind; f.CategoryID = "income-salary" }, true, "Almoço"},
+		{"income category", func(f *TransactionFields) { f.Kind = IncomeKind; f.CategoryID = "income-salary" }, true, "Almoço"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			in := base

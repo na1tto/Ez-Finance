@@ -65,14 +65,14 @@ Abra `http://127.0.0.1:5173`, entre com a conta fictícia e crie um lançamento 
 
 | Diretório | Responsabilidade |
 | --- | --- |
-| `api/cmd/api/` | Configuração, pool PostgreSQL e injeção das operações nas rotas Chi. |
+| `api/cmd/api/` | Bootstrap da API, com inicialização, configuração e encerramento. A composição das rotas e da prontidão fica em `api/internal/server/`. |
 | `api/internal/httpapi/` | Contrato JSON, sessão, handlers e tradução de erros. |
 | `api/internal/finance/` | Regras de valor, data, categoria e resumo, sem dependência de HTTP ou SQL. |
 | `api/internal/db/` | Consultas, transações e identidade PostgreSQL para RLS. |
-| `web/` | React 19, TypeScript, Vite e Tailwind CSS 3.4. |
+| `web/` | React 19, TypeScript, Vite e Tailwind CSS 4.3. |
 | `contracts/` | Especificação OpenAPI. |
 
-Consulte o [índice de rotas, handlers, stores e testes da API](docs/arquitetura-api.md#composição-e-rotas) para acompanhar o fluxo de uma requisição.
+Para entender como as camadas se encaixam, consulte o [panorama da arquitetura na base da refatoração](ARCHITECTURE.md). Para acompanhar o fluxo atual de uma requisição, consulte o [índice de rotas, handlers, stores e testes da API](docs/arquitetura-api.md#composição-e-rotas).
 
 ## 03 · Configuração
 
@@ -114,7 +114,8 @@ curl.exe -i http://127.0.0.1:5173/v1/ready
 
 ## 06 · Limitações
 
-- O login usa e-mail e senha de uma conta existente. Não há cadastro, OAuth, recuperação de senha, tela de conta ou gráficos.
+- O login usa e-mail e senha. O cadastro é um piloto local com confirmação por e-mail no Mailpit. OAuth, recuperação de senha e tela de conta seguem fora do escopo. Veja o [guia do cadastro local](docs/desenvolvimento.md#cadastro-local-com-confirmação-real).
+- O resumo mensal inclui um gráfico de fluxo de caixa.
 - A consulta mensal não pagina. Lista e totais vêm do mesmo recorte autorizado.
 - Rascunhos não sobrevivem a recarregamento. Comprovantes de PUT e DELETE ficam no processo por dez minutos, com limite de 4.096 operações; reinício ou expiração podem deixar a confirmação inconclusiva.
 
@@ -134,7 +135,8 @@ Com a stack local já iniciada, as provas explícitas são `make test-sql`, `mak
 
 - [Guia de desenvolvimento e comandos](docs/desenvolvimento.md)
 - [Gate de CI, integração e contrato de deploy](docs/ci-cd.md)
+- [Panorama da arquitetura na base da refatoração](ARCHITECTURE.md)
 - [Arquitetura e fronteiras da API](docs/arquitetura-api.md)
-- [Proposta e comparação com Go-Social](docs/fundacao-engenharia.md)
+- [Proposta e comparação com Go-Social](docs/historico/fundacao-engenharia.md)
 - [Adoção segura de bases existentes](docs/adocao-base-existente.md)
-- [Relatório de prova — resultados reais e pendências](docs/prova-fundacao-engenharia.md)
+- [Relatório histórico de prova da fundação](docs/historico/prova-fundacao-engenharia.md)

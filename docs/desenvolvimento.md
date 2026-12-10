@@ -8,7 +8,7 @@ O projeto Supabase é `ez-finance-go`: Auth/API 55321, PostgreSQL 55322, Studio 
 
 ## Comandos
 
-A interface abaixo é o contrato dos helpers; confira `make help` no clone. Resultados reais e limites das provas ficam no [relatório](prova-fundacao-engenharia.md).
+A interface abaixo é o contrato dos helpers; confira `make help` no clone. Os resultados e limites das provas da fundação estão no [relatório histórico](historico/prova-fundacao-engenharia.md).
 
 | Comando | Responsabilidade / efeito |
 | --- | --- |
@@ -18,19 +18,25 @@ A interface abaixo é o contrato dos helpers; confira `make help` no clone. Resu
 | `make db-status` | Conferir identidade e URLs locais; o helper não imprime chaves. O status bruto do CLI continua sensível. |
 | `make migrate-up` | Aplicar migrations locais pendentes, sem reset e sem usar projeto remoto vinculado. |
 | `make migration name=nome_da_mudanca` | Criar SQL versionado em `supabase/migrations/`; revisar antes de aplicar. |
-| `make api` | Executar launcher da API, provisionando login local dedicado. Processo de longa duração. |
+| `make api` | Executar `scripts/api-local.ps1`, provisionando login local dedicado. Processo de longa duração. |
 | `make web` | Executar Vite em 127.0.0.1:5173. Processo de longa duração. |
 | `make check` | Helpers offline; Go: formato, verificação dos módulos, build, vet e unitários; web: testes sem navegador, typecheck e build. `RACE=-race` ativa o detector de corridas e exige compilador C. Não requer banco/segredos. |
 | `make integration` | Provar operações HTTP/RLS contra Supabase local com fixtures descartáveis. Requer stack já iniciada. |
+| `make test-signup` | Provar o cadastro com confirmação em uma stack Supabase descartável. |
 | `make test-sql` | Validar invariantes SQL/RLS locais; não substituir por testes unitários. Requer stack já iniciada. |
 | `make test-web` | Executar runner Playwright local com contas fictícias e limpeza própria. Requer stack e Chromium instalado. |
 | `make test-web-stage2` | Incluir edição/exclusão, perda de resposta, comprovantes e isolamento cruzado no navegador. |
 | `make test-web-stage2-pilot` | Rodar a Etapa 2 e exigir a conclusão das provas do piloto da Carteira. Requer a mesma stack e Chromium. |
+| `make test-web-signup` | Validar o cadastro com Auth simulado e o layout com zoom real de 200%. Requer Chromium e roda sem Supabase. |
 | `make smoke` | Login real, despesa e resumo exato por HTTP na API temporária 8084, com limpeza; sem iniciar Chromium. |
+
+Os testes web ficam em [`web/tests/unit/`](../web/tests/unit/), as jornadas Playwright em [`web/tests/e2e/`](../web/tests/e2e/) e os orquestradores em [`web/tests/runners/`](../web/tests/runners/).
+
+Para executar as provas de cadastro separadamente, use `npm --prefix web run test:signup-mock` ou `npm --prefix web run test:signup-zoom`.
 
 ## Cadastro local com confirmação real
 
-`pwsh -NoProfile -File api/testdata/signup.ps1` executa a prova completa em um projeto Supabase descartável, com portas próprias (Auth `57321`, Mailpit `57324`, Go API `58384` e Vite `58385`). O runner verifica Docker e portas antes de iniciar; não usa nem reinicia a stack `ez-finance-go`. Ele roda a integração Go já existente e depois a jornada Playwright com Auth, Mailpit e API reais. A configuração temporária reduz a expiração do OTP para 30 segundos para provar expiração; não altera `supabase/config.toml` nem o comportamento da stack local normal.
+`make test-signup` executa a prova completa pelo runner `scripts/integration/signup.ps1` em um projeto Supabase descartável, com portas próprias (Auth `57321`, Mailpit `57324`, Go API `58384` e Vite `58385`). O runner verifica Docker e portas antes de iniciar; não usa nem reinicia a stack `ez-finance-go`. Ele roda a integração Go em `api/internal/integration` e depois a jornada Playwright com Auth, Mailpit e API reais. A configuração temporária reduz a expiração do OTP para 30 segundos para provar expiração; não altera `supabase/config.toml` nem o comportamento da stack local normal.
 
 O harness passa apenas a chave pública ao Vite. A chave administrativa fica no processo descartável e só apaga usuários de fixture; não entra no bundle nem nos logs. A confirmação chega somente ao Mailpit local, sem entrega externa. O runner confirma a jornada válida, replay e expiração, depois encerra apenas a stack com o ID aleatório da execução e verifica a remoção dos recursos. Se o processo for interrompido, confira o marcador `Verified no isolated resources remain` antes de repetir; não use comandos de parada global.
 
@@ -70,4 +76,4 @@ Preserve as fronteiras do [desenho da API](arquitetura-api.md): bootstrap compõ
 
 `/v1/health` prova processo; `/v1/ready` verifica banco e papel. Prontidão com papel inseguro exige login dedicado, não desabilitar RLS. Falha por porta ocupada: verificar que todos os helpers e a web apontam para **55321/55322**, sem reaproveitar ambiente antigo. Preserve o UUID original em criação cujo resultado se perdeu; PUT/DELETE usam comprovante por `X-Operation-Id`, não replay cego.
 
-Para rastreabilidade da decisão e itens adiados (Compose paralelo, Dev Container, releases), consulte [fundação de engenharia](fundacao-engenharia.md).
+Para rastreabilidade da decisão e itens adiados (Compose paralelo, Dev Container, releases), consulte [fundação de engenharia](historico/fundacao-engenharia.md).

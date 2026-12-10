@@ -1,5 +1,5 @@
 // Package db persists financial operations in PostgreSQL under transaction-local RLS identity.
-// It also owns the process-local registry of mutation receipts.
+// Mutation receipts live in package receipts; Store only delegates to them.
 package db
 
 import (
@@ -9,7 +9,7 @@ import (
 	_ "github.com/lib/pq"
 )
 
-func New(dsn string, open, idle int, idleTime time.Duration) (*sql.DB, error) {
+func OpenPool(dsn string, open, idle int, idleTime time.Duration) (*sql.DB, error) {
 	pool, err := sql.Open("postgres", dsn)
 	if err != nil {
 		return nil, err
