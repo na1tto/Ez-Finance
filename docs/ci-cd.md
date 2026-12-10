@@ -69,6 +69,10 @@ Cada job do GitHub tem seu próprio daemon local. O wrapper exige ausência de c
 Para reproduzir as provas numa stack local que já está rodando, use `make test-sql`, `make integration`, `make smoke` e `make test-web-stage2-pilot` sequencialmente. A prova `make test-signup` usa um projeto descartável independente. O runner verifica o status do CLI sem imprimir as chaves e entrega a chave administrativa só ao provisionador de fixtures. Confira as portas e veja o [guia local](desenvolvimento.md).
 
 
+Na validação local, Windows e Ubuntu 24.04 no WSL passaram os 63 testes pgTAP e as quatro suítes Go. No WSL também passaram o smoke HTTP e as jornadas Chromium principal, Stage 2 e piloto Wallet, incluindo o zoom de 200%. Uma página de teste separada confirmou a geração do screenshot e do arquivo de trace. As provas limparam as fixtures e mantiveram a stack compartilhada saudável.
+
+Ainda falta observar a primeira execução dos jobs em runners descartáveis do GitHub. Essa execução cobre a subida e a parada pelo wrapper de CI, o cadastro real em projeto separado e o upload dos artefatos em falha.
+
 ## Contrato do futuro deploy
 
 Veja o [plano de deployment](plano-de-deployment.md) para a topologia proposta, os gates da primeira publicação e o roteiro de reversão.
