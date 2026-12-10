@@ -18,7 +18,7 @@ $role = "ez_api_local_$id"
 $marker = "ez-finance-dev-api:$id"
 Push-Location -LiteralPath (Join-Path $script:RepoRoot 'api')
 try {
-    $env:API_ADDR = '127.0.0.1:8080'
+    $env:API_ADDR = $script:LocalApiAddr
     $env:SUPABASE_URL = $script:LocalAuthUrl
     $env:SUPABASE_PUBLIC_KEY = $keys.Public
     $keys.Clear()
@@ -36,7 +36,7 @@ COMMENT ON ROLE $role IS '$marker';
 COMMIT;
 "@
     $created = $true
-    $env:DATABASE_URL = "postgres://${role}:${password}@127.0.0.1:55322/postgres?sslmode=disable&connect_timeout=2"
+    $env:DATABASE_URL = "postgres://${role}:${password}@$script:LocalDbHost/postgres?sslmode=disable&connect_timeout=2"
     Write-Host "Login dedicado desta execução: $role"
     # Run the built executable directly: go run can leave its child alive on Windows.
     $scratch = if ($env:TMPDIR) { $env:TMPDIR } else { Join-Path $env:LOCALAPPDATA 'EzFinance/api' }

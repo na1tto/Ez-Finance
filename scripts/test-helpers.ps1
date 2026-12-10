@@ -23,18 +23,10 @@ foreach ($file in $files) {
     $null = [Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors)
     Assert-True (!$errors.Count) "Parse errors in ${file}: $errors"
 }
-$config = @'
-project_id = "ez-finance-go"
-[api]
-port = 55321
-[db]
-port = 55322
-[studio]
-port = 55323
-'@
+$config = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'supabase/config.toml')
 Assert-LocalConfig $config
-Assert-Throws { Assert-LocalConfig ($config.Replace('ez-finance-go', 'ez-finance')) } 'Must refuse another project.'
-foreach ($port in '55321','55322','55323') {
+Assert-Throws { Assert-LocalConfig ($config.Replace($script:LocalProject, 'ez-finance')) } 'Must refuse another project.'
+foreach ($port in $script:LocalAuthPort,$script:LocalDbPort,$script:LocalStudioPort) {
     Assert-Throws { Assert-LocalConfig ($config.Replace($port, '54322')) } "Must refuse unexpected port $port."
 }
 $verifier = New-LocalScram 'fixture-only-password'
@@ -43,10 +35,10 @@ Assert-True ($verifier -cne (New-LocalScram 'fixture-only-password')) 'SCRAM sal
 # Fixture responses below are explicit unit-test doubles, never live stack evidence.
 $script:mockEndpoint = 'npipe:////./pipe/docker_engine'
 $script:mockInfo = @{
-    Id = ('a' * 64); Name = '/supabase_db_ez-finance-go'; State = @{ Running = $true }
-    NetworkSettings = @{ Ports = @{ '5432/tcp' = @(@{ HostIp = '127.0.0.1'; HostPort = '55322' }) } }
+    Id = ('a' * 64); Name = "/supabase_db_$script:LocalProject"; State = @{ Running = $true }
+    NetworkSettings = @{ Ports = @{ '5432/tcp' = @(@{ HostIp = '127.0.0.1'; HostPort = $script:LocalDbPort }) } }
 }
-$script:mockStatus = @('API_URL="http://127.0.0.1:55321"', 'ANON_KEY="fixture-public"', 'SERVICE_ROLE_KEY="fixture-admin"')
+$script:mockStatus = @(('API_URL="{0}"' -f $script:LocalAuthUrl), 'ANON_KEY="fixture-public"', 'SERVICE_ROLE_KEY="fixture-admin"')
 function Invoke-Checked([string]$Command, [string[]]$Arguments) {
     if ($Command -ne 'docker') { throw 'Unexpected mocked command.' }
     if ($Arguments[0] -eq 'context' -and $Arguments[1] -eq 'show') { return 'desktop-linux' }
@@ -70,10 +62,10 @@ try {
     $script:mockEndpoint = 'ssh://remote'
     Assert-Throws { Get-LocalDockerEndpoint } 'Must reject remote Docker.'
     $script:mockEndpoint = 'npipe:////./pipe/docker_engine'
-    Assert-True ((Get-LocalContainer $script:mockEndpoint db '5432/tcp' '55322') -ceq ('a' * 64)) 'Must pin immutable ID.'
+    Assert-True ((Get-LocalContainer $script:mockEndpoint db '5432/tcp' $script:LocalDbPort) -ceq ('a' * 64)) 'Must pin immutable ID.'
     $script:mockInfo.Name = '/supabase_db_other'
     Assert-Throws { Get-LocalStack } 'Must reject another stack.'
-    $script:mockInfo.Name = '/supabase_db_ez-finance-go'
+    $script:mockInfo.Name = "/supabase_db_$script:LocalProject"
     $script:mockInfo.State.Running = $false
     Assert-Throws { Get-LocalStack } 'Must reject stopped database.'
     $script:mockInfo.State.Running = $true
@@ -84,7 +76,7 @@ try {
     Assert-True ($keys.Public -ceq 'fixture-public' -and $keys.Admin -ceq 'fixture-admin') 'Must parse local CLI status.'
     $script:mockStatus[0] = 'API_URL="https://remote.example"'
     Assert-Throws { Get-LocalKeys } 'Must reject remote Auth status.'
-    $script:mockStatus = @('API_URL="http://127.0.0.1:55321"')
+    $script:mockStatus = @(('API_URL="{0}"' -f $script:LocalAuthUrl))
     Assert-Throws { Get-LocalKeys } 'Must reject missing public key.'
 } finally { foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') } }
 Write-Host "OK: $script:passed PowerShell helper assertions (offline; no stack changes)."

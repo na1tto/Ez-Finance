@@ -111,7 +111,7 @@ COMMIT;
             [void]$start.Environment.Remove($name)
         }
     }
-    $start.Environment['EZ_TEST_DB_HOST'] = '127.0.0.1:55322'
+    $start.Environment['EZ_TEST_DB_HOST'] = $script:LocalDbHost
     $start.Environment['EZ_TEST_AUTH_URL'] = $script:LocalAuthUrl
     if ($httpProbe) {
         $start.ArgumentList.Add('-run')

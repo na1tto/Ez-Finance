@@ -76,7 +76,7 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
                 $env:VITE_SUPABASE_URL = $script:LocalAuthUrl
                 $env:VITE_SUPABASE_PUBLIC_KEY = $keys.Public
                 $keys.Clear()
-                $env:EZ_API_TARGET = 'http://127.0.0.1:8080'
+                $env:EZ_API_TARGET = "http://$script:LocalApiAddr"
                 In-Directory web { Invoke-Checked npm @('run', 'dev', '--', '--host', '127.0.0.1', '--strictPort') }
             } finally { foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') } }
         }
@@ -97,7 +97,7 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
             $null = Get-LocalStack -Gateway
             $keys = Get-LocalKeys
             $keys.Clear()
-            Write-Host "Project: $script:LocalProject; Auth: $script:LocalAuthUrl; DB: 127.0.0.1:$script:LocalDbPort; Studio: http://127.0.0.1:55323"
+            Write-Host "Project: $script:LocalProject; Auth: $script:LocalAuthUrl; DB: $script:LocalDbHost; Studio: http://127.0.0.1:$script:LocalStudioPort"
         }
         migrate-up {
             $null = Get-LocalStack
