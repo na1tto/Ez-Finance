@@ -1,4 +1,4 @@
-import type { FinanceView } from './FinanceShell'
+import type { FinanceView } from './finance/shell/FinanceShell'
 
 const currentPath = () => window.location.pathname
 const searchParams = () => new URLSearchParams(window.location.search)
