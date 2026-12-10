@@ -47,7 +47,6 @@ type monthProbeTotals struct {
 	BalanceCents int64 `json:"balanceCents"`
 }
 
-//nolint:gocyclo,funlen // The ordered assertions compare tenants against the same local fixture data.
 func TestLocalSupabaseMonthly(t *testing.T) {
 	uuid := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	accounts := probeAccountsFromEnvironment()

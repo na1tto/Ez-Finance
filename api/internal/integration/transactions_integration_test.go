@@ -28,7 +28,6 @@ import (
 
 const transactionProbePath = "/v1/transactions/"
 
-//nolint:gocyclo,funlen // The ordered mutations prove receipt replay and isolation for the same fixture transactions.
 func TestLocalSupabaseTransactions(t *testing.T) {
 	accounts := probeAccountsFromEnvironment()
 	a, b := accounts[0], accounts[1]

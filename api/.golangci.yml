@@ -71,4 +71,4 @@ linters:
     rules:
       # As jornadas de teste mantêm a preparação e as asserções juntas.
       - path: _test\.go$
-        linters: [gocognit]
+        linters: [gocognit, gocyclo, funlen]

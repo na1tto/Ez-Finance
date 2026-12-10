@@ -18,7 +18,6 @@ import (
 	"ez-finance/api/internal/env"
 )
 
-//nolint:gocyclo,funlen // Keep setup and the session checks together so all cases use the same local identities.
 func TestLocalSupabaseSession(t *testing.T) {
 	base := env.GetString("EZ_TEST_AUTH_URL", "http://127.0.0.1:55321")
 	pub, admin := os.Getenv("SUPABASE_PUBLIC_KEY"), os.Getenv("EZ_AUTH_TEST_SERVICE_ROLE_KEY")

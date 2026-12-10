@@ -30,7 +30,6 @@ import (
 
 const expenseProbePath = "/v1/expenses"
 
-//nolint:gocyclo,funlen // These ordered subtests share the same restricted probe accounts.
 func TestLocalSupabaseExpenses(t *testing.T) {
 	uuid := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	accounts := probeAccountsFromEnvironment()
@@ -265,7 +264,6 @@ func assertExpenseProbeRow(
 	}
 }
 
-//nolint:gocyclo,funlen // The test coordinates two parallel requests and asserts both responses and persisted state.
 func runConcurrentExpenseProbes(
 	ctx context.Context,
 	t *testing.T,

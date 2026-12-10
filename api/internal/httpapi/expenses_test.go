@@ -29,7 +29,6 @@ const validBearerFixture = "Bearer a.b.c"
 const expenseJSON = `{"id":"41992281-26da-4400-89cc-52117832c18e","description":"Almoço","amountCents":1,` +
 	`"occurredOn":"2000-01-01","categoryId":"expense-food"}`
 
-//nolint:gocyclo // The table verifies auth ordering, storage and exact response bytes for the same request.
 func TestCreateExpenseContract(t *testing.T) {
 	t.Parallel()
 	const subject = "94151700-0000-4000-8000-000000000001"

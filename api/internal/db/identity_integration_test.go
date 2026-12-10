@@ -17,7 +17,6 @@ import (
 	"ez-finance/api/internal/env"
 )
 
-//nolint:gocyclo,funlen // The proof checks changes and rollbacks in order using one restricted connection pool.
 func TestIdentityIsolation(t *testing.T) {
 	const login = "ez_rls_probe"
 	const a = "94151700-0000-4000-8000-000000000001"

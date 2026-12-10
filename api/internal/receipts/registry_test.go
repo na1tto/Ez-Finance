@@ -10,7 +10,6 @@ import (
 	"ez-finance/api/internal/finance"
 )
 
-//nolint:gocyclo // The assertions track one receipt across failed and successful commits.
 func TestOperationReceiptsOnlyConfirmSuccessfulCommit(t *testing.T) {
 	t.Parallel()
 	clock := time.Now()

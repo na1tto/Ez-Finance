@@ -28,8 +28,6 @@ import (
 // TestLocalSignupConfirmation exercises the local GoTrue + Mailpit contract. It
 // deliberately uses a dedicated test stack and removes every auth user via the
 // admin API; it never reads or writes auth.users through SQL.
-//
-//nolint:gocyclo,funlen // One journey owns the user cleanup and follows the same accounts from creation through confirmation.
 func TestLocalSignupConfirmation(t *testing.T) {
 	authURL := strings.TrimRight(os.Getenv("EZ_SIGNUP_AUTH_URL"), "/")
 	authAPI := authURL + "/auth/v1"

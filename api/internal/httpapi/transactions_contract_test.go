@@ -13,7 +13,6 @@ import (
 	"ez-finance/api/internal/finance"
 )
 
-//nolint:funlen // Keep the exact request and response matrix together so cases can be compared.
 func TestTransactionHTTPContract(t *testing.T) {
 	t.Parallel()
 	const subject = "94151700-0000-4000-8000-000000000001"
