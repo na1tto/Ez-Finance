@@ -1,6 +1,6 @@
 #requires -Version 7.2
 [CmdletBinding()]
-param([Parameter(Position=0)][ValidateSet('help','setup','format','install-browser','doctor','db-start','db-stop','db-status','migration','test-sql','tools','check','test','test-helpers','api','web','build','supabase-start','supabase-stop','supabase-status','migrate-up','integration','test-rls','test-expenses','test-monthly','test-transactions','test-web','test-web-stage2','test-web-stage2-pilot','smoke')][string]$Task = 'help', [string]$Name)
+param([Parameter(Position=0)][ValidateSet('help','format','install-browser','doctor','db-start','db-stop','db-status','migration','test-sql','tools','test-helpers','api','web','supabase-start','supabase-stop','supabase-status','migrate-up','integration','test-rls','test-expenses','test-monthly','test-transactions','test-web','test-web-stage2','test-web-stage2-pilot','smoke')][string]$Task = 'help', [string]$Name)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'local.ps1')
 function In-Directory([string]$Directory, [scriptblock]$Action) {
@@ -33,10 +33,14 @@ make integration           RLS and HTTP expense/monthly/CRUD fixtures; stack mus
 make test-web[-stage2]     Browser fixtures; stack must be running
 make test-web-stage2-pilot Stage 2 browser fixtures; require the Wallet pilot to pass
 make smoke                 HTTP login + expense + monthly summary; cleans fixtures
-PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
+PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <task>
+  help, tools, doctor, install-browser, format, test-helpers, api, web
+  supabase-start, supabase-stop, supabase-status, db-start, db-stop, db-status
+  migrate-up, migration -Name <name>, test-sql, integration
+  test-rls, test-expenses, test-monthly, test-transactions
+  test-web, test-web-stage2, test-web-stage2-pilot, smoke
 '@
         }
-        setup { Invoke-Checked make @('setup') }
         install-browser {
             In-Directory web { Invoke-Checked node @('node_modules/playwright/cli.js', 'install', 'chromium') }
         }
@@ -63,10 +67,7 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
                 Invoke-LocalSupabase @('--version')
             } else { Write-Host 'Supabase CLI local ausente; instale com make setup.' }
         }
-        check { Invoke-Checked make @('check') }
-        test { Invoke-Checked make @('test') }
         test-helpers { & (Join-Path $PSScriptRoot 'test-helpers.ps1') }
-        build { Invoke-Checked make @('build') }
         api { & (Join-Path $PSScriptRoot 'api-local.ps1') }
         web {
             $null = Get-LocalStack -Gateway
@@ -109,7 +110,7 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
         }
         test-sql {
             $null = Get-LocalStack
-            Invoke-LocalSupabase @('test', 'db', '--local')
+            Invoke-LocalSupabase @( 'db', '--local')
         }
         integration { foreach ($mode in '', 'Expenses', 'Monthly', 'Transactions') { Test-Probe $mode } }
         test-rls { Test-Probe '' }
