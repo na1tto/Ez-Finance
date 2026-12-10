@@ -46,7 +46,7 @@ func (s *Store) ReplaceTransaction(
 	  SET kind = $2, description = $3, amount_cents = $4, occurred_on = $5::date, category_id = $6
 	  WHERE id = $1 AND user_id = auth.uid()
 	  RETURNING id`
-	return s.receipts.run(subject, input.Operation, "PUT", func() error {
+	return s.receipts.Run(subject, input.Operation, "PUT", func() error {
 		return s.withVerifiedIdentity(ctx, subject, func(tx *sql.Tx) error {
 			return mutationResult(tx.QueryRowContext(
 				ctx,
@@ -62,13 +62,19 @@ func (s *Store) ReplaceTransaction(
 	})
 }
 
+// GetOperationReceipt reads the process-local receipt without touching PostgreSQL.
+func (s *Store) GetOperationReceipt(_ context.Context, subject string, op finance.Operation) (finance.OperationReceipt, error) {
+	// Proof is scoped to the verified subject, including after the underlying row is deleted.
+	return s.receipts.Lookup(subject, op)
+}
+
 func (s *Store) DeleteTransaction(
 	ctx context.Context,
 	subject string,
 	op finance.Operation,
 ) (finance.OperationReceipt, error) {
 	const query = `DELETE FROM public.transactions WHERE id = $1 AND user_id = auth.uid() RETURNING id`
-	return s.receipts.run(subject, op, "DELETE", func() error {
+	return s.receipts.Run(subject, op, "DELETE", func() error {
 		return s.withVerifiedIdentity(ctx, subject, func(tx *sql.Tx) error {
 			return mutationResult(tx.QueryRowContext(ctx, query, op.ID))
 		})

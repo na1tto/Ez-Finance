@@ -1,7 +1,8 @@
-package db
+// Package receipts keeps the process-local registry of mutation receipts. It
+// reserves an operation ID before I/O and confirms it only after a commit.
+package receipts
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"sync"
@@ -10,12 +11,14 @@ import (
 	"ez-finance/api/internal/finance"
 )
 
+// Defaults used by the API process.
 const (
-	operationReceiptLimit = 4096
-	operationReceiptTTL   = 10 * time.Minute
+	DefaultLimit = 4096
+	DefaultTTL   = 10 * time.Minute
 )
 
-var errOperationCapacity = errors.New("operation receipt capacity exhausted")
+// ErrCapacity reports that every slot holds a live receipt or reservation.
+var ErrCapacity = errors.New("operation receipt capacity exhausted")
 
 type operationKey struct {
 	subject string
@@ -27,13 +30,8 @@ type operationEntry struct {
 	receipt finance.OperationReceipt
 }
 
-func (s *Store) GetOperationReceipt(_ context.Context, subject string, op finance.Operation) (finance.OperationReceipt, error) {
-	// Proof is scoped to the verified subject, including after the underlying row is deleted.
-	return s.receipts.lookup(subject, op)
-}
-
-// The registry belongs to this store/process; another replica cannot confirm its receipts.
-type operationReceipts struct {
+// Registry belongs to one process; another replica cannot confirm its receipts.
+type Registry struct {
 	mu      sync.Mutex
 	entries map[operationKey]operationEntry
 	limit   int
@@ -41,13 +39,14 @@ type operationReceipts struct {
 	now     func() time.Time
 }
 
-func newOperationReceipts(limit int, ttl time.Duration, now func() time.Time) *operationReceipts {
-	return &operationReceipts{entries: map[operationKey]operationEntry{}, limit: limit, ttl: ttl, now: now}
+// New returns an empty registry with at most limit entries, each retained for ttl after it finishes.
+func New(limit int, ttl time.Duration, now func() time.Time) *Registry {
+	return &Registry{entries: map[operationKey]operationEntry{}, limit: limit, ttl: ttl, now: now}
 }
 
-// run reserves the operation ID before I/O and only publishes a receipt after a confirmed commit.
+// Run reserves the operation ID before I/O and only publishes a receipt after a confirmed commit.
 // Failed or uncertain attempts retain a reservation for the same TTL, but have no receipt.
-func (r *operationReceipts) run(
+func (r *Registry) Run(
 	subject string,
 	op finance.Operation,
 	method string,
@@ -70,7 +69,7 @@ func (r *operationReceipts) run(
 	return receipt, nil
 }
 
-func (r *operationReceipts) reserve(key operationKey) error {
+func (r *Registry) reserve(key operationKey) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := r.now()
@@ -83,14 +82,15 @@ func (r *operationReceipts) reserve(key operationKey) error {
 		}
 		if len(r.entries) >= r.limit {
 			// Fail before changing a row, rather than evict a live receipt or reservation.
-			return errOperationCapacity
+			return ErrCapacity
 		}
 	}
 	r.entries[key] = operationEntry{}
 	return nil
 }
 
-func (r *operationReceipts) lookup(subject string, op finance.Operation) (finance.OperationReceipt, error) {
+// Lookup returns the committed receipt for subject and op, scoped to the same resource ID.
+func (r *Registry) Lookup(subject string, op finance.Operation) (finance.OperationReceipt, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	entry, exists := r.unexpired(receiptKey(subject, op.OperationID), r.now())
@@ -106,7 +106,7 @@ func receiptKey(subject, operationID string) operationKey {
 }
 
 // unexpired must be called with mu held. In-flight reservations cannot expire.
-func (r *operationReceipts) unexpired(key operationKey, now time.Time) (operationEntry, bool) {
+func (r *Registry) unexpired(key operationKey, now time.Time) (operationEntry, bool) {
 	entry, exists := r.entries[key]
 	if exists && !entry.expires.IsZero() && !now.Before(entry.expires) {
 		delete(r.entries, key)

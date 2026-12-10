@@ -1,5 +1,5 @@
 // Package db persists financial operations in PostgreSQL under transaction-local RLS identity.
-// It also owns the process-local registry of mutation receipts.
+// Mutation receipts live in package receipts; Store only delegates to them.
 package db
 
 import (
