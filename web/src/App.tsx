@@ -1,5 +1,6 @@
 import { FinanceScreen } from './FinanceScreen'
-import { configurationError, useSession } from './session'
+import { configurationError } from './auth/client'
+import { useSession } from './auth/useSession'
 import { AccessScreen } from './auth/AccessScreen'
 import { AuthFrame } from './auth/AuthFrame'
 import { CallbackScreen } from './auth/CallbackScreen'

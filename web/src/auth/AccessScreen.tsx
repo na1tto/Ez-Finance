@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { authLink, isSignupRequested } from '../routes'
-import type { AuthResult } from '../session'
+import type { AuthResult } from './useSession'
 import { authTitle, field, label, primary } from '../ui/classes'
 import { passwordRequirements } from './passwordPolicy'
 

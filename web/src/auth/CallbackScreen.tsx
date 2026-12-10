@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { authCallbackParams, authLink, clearAuthCallbackParams } from '../routes'
-import type { AuthResult } from '../session'
+import type { AuthResult } from './useSession'
 import { authTitle, primary } from '../ui/classes'
 
 export function CallbackScreen({ verify, message }: { verify: (tokenHash: string, type: string) => Promise<AuthResult>; message: string }) {
