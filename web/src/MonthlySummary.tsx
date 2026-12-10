@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
 import { balanceSign, categories, dayLabel, expenseCategories, incomeCategories, money, monthLabel, moveMonth, today, type Category, type Item } from './finance'
 import { Icon } from './ui/Icon'
-import { MonthlyChart } from './FinanceOverview'
+import { MonthlyChart } from './finance/chart/MonthlyChart'
 import { feedback, field, label, notice, panel, panelEdge, secondary, subtitle, textAction } from './ui/classes'
 import { ReceiptArt } from './ui/ReceiptArt'
 import type { useMonthly } from './use-monthly'
