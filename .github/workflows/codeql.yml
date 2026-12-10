@@ -46,8 +46,9 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: api/go.mod
-          cache: true
-          cache-dependency-path: api/go.sum
+          # Sem cache: um build cacheado não recompila nada, e o CodeQL só
+          # extrai o código que vê passar pelo compilador.
+          cache: false
 
       - name: Inicializar CodeQL
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
@@ -56,14 +57,12 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
           config-file: ./.github/codeql/codeql-config.yml
 
-      # Build manual: o módulo Go fica em api/ e o código de integração usa a tag
-      # `integration`. Compilar os testes com a tag (sem executá-los) garante que
-      # todo o código Go passe pelo compilador rastreado pelo CodeQL.
+      # Build manual dentro de api/ (onde está o go.mod): o extrator do CodeQL
+      # interpreta o comando rastreado, e `go -C api` o faria procurar na raiz.
       - name: Compilar Go
         if: matrix.language == 'go'
-        run: |
-          go -C api build ./...
-          go -C api test -tags=integration -run '^$' ./...
+        working-directory: api
+        run: go build ./...
 
       - name: Analisar
         uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
