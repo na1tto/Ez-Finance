@@ -77,7 +77,7 @@ web:
 	@$(LOCAL) web
 
 # Gate
-.PHONY: check ci-go ci-web ci-repo format test-helpers verify-go-modules test test-api test-web-unit build build-api build-web
+.PHONY: check ci-go ci-web ci-repo ci-security format test-helpers verify-go-modules test test-api test-web-unit build build-api build-web
 
 # Executar as verificações offline.
 check: ci-go ci-web ci-repo
@@ -93,6 +93,10 @@ ci-web: test-web-unit build-web
 
 ci-repo: test-helpers
 	@$(PWSH) -NoLogo -NoProfile -File scripts/check-repo.ps1
+
+ci-security:
+	go -C api tool govulncheck ./...
+	npm --prefix web audit --audit-level=high
 
 # Conferir a formatação Go.
 format:
