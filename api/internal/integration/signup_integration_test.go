@@ -1,6 +1,6 @@
 //go:build integration
 
-package main
+package integration
 
 import (
 	"bytes"
@@ -21,6 +21,7 @@ import (
 
 	"ez-finance/api/internal/auth"
 	"ez-finance/api/internal/db"
+	"ez-finance/api/internal/server"
 )
 
 // TestLocalSignupConfirmation exercises the local GoTrue + Mailpit contract. It
@@ -54,7 +55,7 @@ func TestLocalSignupConfirmation(t *testing.T) {
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	admin := signupAdmin{ctx: ctx, client: client, base: authAPI, key: adminKey, t: t}
 	defer admin.cleanup()
-	pool, err := db.New(databaseURL, 4, 4, 0)
+	pool, err := db.OpenPool(databaseURL, 4, 4, 0)
 	if err != nil {
 		t.Fatal("could not configure isolated database pool")
 	}
@@ -63,7 +64,7 @@ func TestLocalSignupConfirmation(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not configure isolated Auth verifier")
 	}
-	api := httptest.NewServer(apiRoutes(slog.New(slog.NewTextHandler(io.Discard, nil)), verifier, db.NewStore(pool)))
+	api := httptest.NewServer(server.Routes(slog.New(slog.NewTextHandler(io.Discard, nil)), verifier, db.NewStore(pool)))
 	defer api.Close()
 	month := time.Now().Format("2006-01")
 	monthly := func(token string) signupResponse {

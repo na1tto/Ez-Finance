@@ -1,6 +1,6 @@
 //go:build integration
 
-package main
+package integration
 
 import (
 	"bytes"
@@ -25,27 +25,10 @@ import (
 	"ez-finance/api/internal/db"
 	"ez-finance/api/internal/env"
 	"ez-finance/api/internal/httpapi"
+	"ez-finance/api/internal/server"
 )
 
-const (
-	expenseProbeLogin = "ez_expenses_probe"
-	expenseProbePath  = "/v1/expenses"
-)
-
-type expenseProbePayload struct {
-	ID          string `json:"id"`
-	Description string `json:"description"`
-	AmountCents int    `json:"amountCents"`
-	OccurredOn  string `json:"occurredOn"`
-	CategoryID  string `json:"categoryId"`
-	Kind        string `json:"kind,omitempty"`
-}
-
-type expenseProbeResponse struct {
-	status int
-	body   []byte
-	err    error
-}
+const expenseProbePath = "/v1/expenses"
 
 func TestLocalSupabaseExpenses(t *testing.T) {
 	uuid := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -53,7 +36,7 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 	ids := strings.Fields(os.Getenv("EZ_EXPENSE_IDS"))
 	password, publicKey := os.Getenv("EZ_EXPENSE_DB_PASSWORD"), os.Getenv("EZ_EXPENSE_PUBLIC_KEY")
 	if len(ids) != 4 || password == "" || publicKey == "" || accounts[0].id == accounts[1].id {
-		t.Fatal("prepare local fixtures with testdata/integration.ps1 -Expenses")
+		t.Fatal("prepare local fixtures with scripts/integration/run.ps1 -Expenses")
 	}
 	for _, account := range accounts {
 		if !uuid.MatchString(account.id) || account.token == "" {
@@ -71,12 +54,12 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 	defer cancel()
 	dsn := url.URL{
 		Scheme:   "postgres",
-		User:     url.UserPassword(expenseProbeLogin, password),
+		User:     url.UserPassword(probeLogin, password),
 		Host:     env.GetString("EZ_TEST_DB_HOST", "127.0.0.1:55322"),
 		Path:     "/postgres",
 		RawQuery: "sslmode=disable&connect_timeout=3",
 	}
-	pool, err := db.New(
+	pool, err := db.OpenPool(
 		dsn.String(),
 		4,
 		4,
@@ -86,7 +69,7 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 		t.Fatal("could not configure local probe pool")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	assertExpenseProbeRole(t, ctx, pool)
+	assertProbeRole(t, ctx, pool)
 	t.Cleanup(func() { removeProbeRows(t, pool, accounts, ids) })
 
 	verifier, err := auth.New(env.GetString("EZ_TEST_AUTH_URL", "http://127.0.0.1:55321"), publicKey, 3*time.Second)
@@ -96,7 +79,7 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 	store := db.NewStore(pool)
 	app := httpapi.New(httpapi.Dependencies{
 		Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
-		ProbeDatabase: readinessProbe(store.CheckReadiness),
+		ProbeDatabase: server.ReadinessProbe(store.CheckReadiness),
 		VerifySession: verifier.Verify,
 		CreateExpense: store.CreateExpense,
 		GetMonth:      store.GetMonth,
@@ -119,8 +102,8 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 	client := server.Client()
 	client.Timeout = 10 * time.Second
 
-	makePayload := func(id, description string) expenseProbePayload {
-		return expenseProbePayload{
+	makePayload := func(id, description string) probePayload {
+		return probePayload{
 			ID:          id,
 			Description: description,
 			AmountCents: 3590,
@@ -170,12 +153,12 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 		divergent := owner
 		divergent.AmountCents++
 		ownConflict := postExpenseProbe(ctx, client, server.URL, a, divergent)
-		assertExpenseProbeError(t, ownConflict, http.StatusConflict, "conflict")
+		assertProbeError(t, ownConflict, http.StatusConflict, "conflict")
 		foreign := makePayload(owner.ID, "expense probe: unaffiliated request")
-		assertExpenseProbeError(t,
+		assertProbeError(t,
 			postExpenseProbe(ctx, client, server.URL, b, foreign), http.StatusConflict, "conflict")
 		// Even an exact match is not an authorized replay for the other account.
-		assertExpenseProbeError(t,
+		assertProbeError(t,
 			postExpenseProbe(ctx, client, server.URL, b, owner), http.StatusConflict, "conflict")
 		assertExpenseProbeRow(t, ctx, pool, a, owner, 1)
 		assertExpenseProbeRow(t, ctx, pool, b, owner, 0)
@@ -186,7 +169,7 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 		invalid := valid
 		invalid.AmountCents = 0
 		res := postExpenseProbe(ctx, client, server.URL, b, invalid)
-		assertExpenseProbeError(t, res, http.StatusBadRequest, "invalid_input")
+		assertProbeError(t, res, http.StatusBadRequest, "invalid_input")
 		assertExpenseProbeRow(t, ctx, pool, b, valid, 0)
 		res = postExpenseProbe(ctx, client, server.URL, b, valid)
 		assertExpenseProbeResponse(t, res, http.StatusCreated, valid)
@@ -200,11 +183,11 @@ func postExpenseProbe(
 	client *http.Client,
 	base string,
 	account probeAccount,
-	payload expenseProbePayload,
-) expenseProbeResponse {
+	payload probePayload,
+) probeResponse {
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return expenseProbeResponse{err: err}
+		return probeResponse{err: err}
 	}
 	req, err := http.NewRequestWithContext(
 		ctx,
@@ -213,24 +196,24 @@ func postExpenseProbe(
 		bytes.NewReader(body),
 	)
 	if err != nil {
-		return expenseProbeResponse{err: err}
+		return probeResponse{err: err}
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+account.token)
 	res, err := client.Do(req)
 	if err != nil {
-		return expenseProbeResponse{err: err}
+		return probeResponse{err: err}
 	}
 	defer res.Body.Close()
 	body, err = io.ReadAll(io.LimitReader(res.Body, 4096))
-	return expenseProbeResponse{status: res.StatusCode, body: body, err: err}
+	return probeResponse{status: res.StatusCode, body: body, err: err}
 }
 
 func assertExpenseProbeResponse(
 	t *testing.T,
-	res expenseProbeResponse,
+	res probeResponse,
 	wantStatus int,
-	want expenseProbePayload,
+	want probePayload,
 ) {
 	t.Helper()
 	if res.err != nil || res.status != wantStatus {
@@ -238,48 +221,11 @@ func assertExpenseProbeResponse(
 			res.status, res.err != nil, wantStatus)
 	}
 	want.Kind = "expense"
-	var got expenseProbePayload
+	var got probePayload
 	dec := json.NewDecoder(bytes.NewReader(res.body))
 	dec.DisallowUnknownFields()
 	if dec.Decode(&got) != nil || dec.Decode(new(any)) != io.EOF || got != want {
 		t.Fatal("response did not match the expected expense fields")
-	}
-}
-
-func assertExpenseProbeError(t *testing.T, res expenseProbeResponse, wantStatus int, code string) {
-	t.Helper()
-	if res.err != nil || res.status != wantStatus {
-		t.Fatalf("expense error: got HTTP %d (transport/body error=%t), want %d",
-			res.status, res.err != nil, wantStatus)
-	}
-	var body map[string]json.RawMessage
-	want, _ := json.Marshal(code)
-	if json.Unmarshal(res.body, &body) != nil || len(body) != 1 || !bytes.Equal(body["code"], want) {
-		t.Fatal("expected only the public error code; response body withheld")
-	}
-}
-
-func assertExpenseProbeRole(t *testing.T, ctx context.Context, pool *sql.DB) {
-	t.Helper()
-	var safe bool
-	err := pool.QueryRowContext(ctx, `
-		SELECT session_user = $1 AND current_user = session_user
-		  AND (SELECT count(*) = 2 AND bool_and(NOT (rolsuper OR rolbypassrls OR rolcreaterole
-		    OR rolcreatedb OR rolreplication)) FROM pg_roles WHERE rolname IN (session_user, 'authenticated'))
-		  AND (SELECT NOT rolinherit FROM pg_roles WHERE rolname = session_user)
-		  AND (SELECT count(*) = 1 AND bool_and(roleid = 'authenticated'::regrole AND NOT admin_option)
-		    FROM pg_auth_members WHERE member = session_user::regrole)
-		  AND (SELECT count(*) = 2 AND bool_and(relrowsecurity
-		    AND relowner NOT IN (session_user::regrole, 'authenticated'::regrole))
-		    FROM pg_class WHERE oid IN ('public.transactions'::regclass, 'public.categories'::regclass))
-		  AND NOT has_table_privilege(session_user, 'public.transactions', 'DELETE,TRUNCATE,TRIGGER,REFERENCES')
-		  AND NOT has_any_column_privilege(session_user, 'public.transactions', 'SELECT,INSERT,UPDATE,REFERENCES')
-		  AND NOT has_any_column_privilege(session_user, 'public.categories', 'SELECT,INSERT,UPDATE,REFERENCES')
-		  AND NOT has_table_privilege(session_user, 'public.categories', 'DELETE,TRUNCATE,TRIGGER,REFERENCES')`,
-		expenseProbeLogin,
-	).Scan(&safe)
-	if err != nil || !safe {
-		t.Fatalf("unsafe probe login or missing RLS: verified=%t, query failed=%t", safe, err != nil)
 	}
 }
 
@@ -288,7 +234,7 @@ func assertExpenseProbeRow(
 	ctx context.Context,
 	pool *sql.DB,
 	who probeAccount,
-	p expenseProbePayload,
+	p probePayload,
 	want int,
 ) {
 	t.Helper()
@@ -325,7 +271,7 @@ func runConcurrentExpenseProbes(
 	client *http.Client,
 	base string,
 	owner probeAccount,
-	p expenseProbePayload,
+	p probePayload,
 ) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
@@ -374,7 +320,7 @@ func runConcurrentExpenseProbes(
 	case <-ctx.Done():
 		t.Fatal("timed out preparing concurrent requests")
 	}
-	results := make(chan expenseProbeResponse, 2)
+	results := make(chan probeResponse, 2)
 	start := make(chan struct{})
 	for range 2 {
 		go func() {

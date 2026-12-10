@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '../../scripts/local.ps1')
+. (Join-Path $PSScriptRoot '../local.ps1')
 $endpoint = Get-LocalDockerEndpoint
 $repo = $script:RepoRoot
 $cli = Join-Path $repo 'node_modules/supabase/dist/supabase.js'
@@ -76,7 +76,7 @@ GRANT authenticated TO ez_signup_probe;
 "@
     $test = [Diagnostics.ProcessStartInfo]::new((Get-Command go -CommandType Application).Source)
     $test.WorkingDirectory = Join-Path $repo 'api'; $test.UseShellExecute = $false
-    foreach ($arg in @('test','-tags=integration','-count=1','-v','-run','^TestLocalSignupConfirmation$','./cmd/api')) { $test.ArgumentList.Add($arg) }
+    foreach ($arg in @('test','-tags=integration','-count=1','-v','-run','^TestLocalSignupConfirmation$','./internal/integration')) { $test.ArgumentList.Add($arg) }
     $test.Environment['EZ_SIGNUP_AUTH_URL'] = $auth; $test.Environment['EZ_SIGNUP_MAIL_URL'] = $mail
     $test.Environment['EZ_SIGNUP_CALLBACK_URL'] = $callback
     $apiDatabaseUrl = "postgres://ez_signup_probe:${password}@127.0.0.1:$($ports[55322])/postgres?sslmode=disable&connect_timeout=3"

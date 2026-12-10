@@ -1,14 +1,22 @@
 #requires -Version 7.2
 [CmdletBinding()]
-param([Parameter(Position=0)][ValidateSet('help','setup','format','install-browser','doctor','db-start','db-stop','db-status','migration','test-sql','tools','check','test','test-helpers','api','web','build','supabase-start','supabase-stop','supabase-status','migrate-up','integration','test-rls','test-expenses','test-monthly','test-transactions','test-web','test-web-stage2','test-web-stage2-pilot','smoke')][string]$Task = 'help', [string]$Name)
+param([Parameter(Position=0)][ValidateSet('help','format','install-browser','doctor','db-start','db-stop','db-status','migration','test-sql','tools','test-helpers','api','web','supabase-start','supabase-stop','supabase-status','migrate-up','integration','test-rls','test-expenses','test-monthly','test-transactions','test-signup','test-web','test-web-stage2','test-web-stage2-pilot','smoke')][string]$Task = 'help', [string]$Name)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'local.ps1')
+$aliases = @{
+    doctor = 'tools'
+    'db-start' = 'supabase-start'
+    'db-stop' = 'supabase-stop'
+    'db-status' = 'supabase-status'
+}
+if ($aliases.ContainsKey($Task)) { $Task = $aliases[$Task] }
+
 function In-Directory([string]$Directory, [scriptblock]$Action) {
     Push-Location -LiteralPath (Join-Path $script:RepoRoot $Directory)
     try { & $Action } finally { Pop-Location }
 }
 function Test-Probe([string]$Mode) {
-    $args = @('-NoLogo', '-NoProfile', '-File', (Join-Path $script:RepoRoot 'api/testdata/integration.ps1'))
+    $args = @('-NoLogo', '-NoProfile', '-File', (Join-Path $PSScriptRoot 'integration/run.ps1'))
     if ($Mode) { $args += "-$Mode" }
     Invoke-Checked pwsh $args
 }
@@ -30,13 +38,18 @@ make api / web             Run API / web in foreground (separate terminals)
 make check                 Offline format/helpers/Go/web tests and builds (RACE=-race optional)
 make test / build          Unit tests+vet / production builds
 make integration           RLS and HTTP expense/monthly/CRUD fixtures; stack must be running
+make test-signup           Real signup confirmation in an isolated local stack
 make test-web[-stage2]     Browser fixtures; stack must be running
 make test-web-stage2-pilot Stage 2 browser fixtures; require the Wallet pilot to pass
 make smoke                 HTTP login + expense + monthly summary; cleans fixtures
-PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
+PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <task>
+  help, tools, doctor, install-browser, format, test-helpers, api, web
+  supabase-start, supabase-stop, supabase-status, db-start, db-stop, db-status
+  migrate-up, migration -Name <name>, test-sql, integration
+  test-rls, test-expenses, test-monthly, test-transactions, test-signup
+  test-web, test-web-stage2, test-web-stage2-pilot, smoke
 '@
         }
-        setup { Invoke-Checked make @('setup') }
         install-browser {
             In-Directory web { Invoke-Checked node @('node_modules/playwright/cli.js', 'install', 'chromium') }
         }
@@ -46,10 +59,6 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
                 if ($unformatted.Count) { throw ('Run gofmt on: ' + ($unformatted -join ', ')) }
             }
         }
-        doctor { & (Join-Path $PSScriptRoot 'dev.ps1') tools }
-        db-start { & (Join-Path $PSScriptRoot 'dev.ps1') supabase-start }
-        db-stop { & (Join-Path $PSScriptRoot 'dev.ps1') supabase-stop }
-        db-status { & (Join-Path $PSScriptRoot 'dev.ps1') supabase-status }
         tools {
             $missing = @('go','gofmt','node','npm','pwsh','docker','make' | Where-Object { !(Get-Command $_ -CommandType Application -ErrorAction SilentlyContinue) })
             if ($missing.Count) { throw ('Missing prerequisites: ' + ($missing -join ', ')) }
@@ -63,11 +72,8 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
                 Invoke-LocalSupabase @('--version')
             } else { Write-Host 'Supabase CLI local ausente; instale com make setup.' }
         }
-        check { Invoke-Checked make @('check') }
-        test { Invoke-Checked make @('test') }
         test-helpers { & (Join-Path $PSScriptRoot 'test-helpers.ps1') }
-        build { Invoke-Checked make @('build') }
-        api { & (Join-Path $script:RepoRoot 'api/start-local.ps1') }
+        api { & (Join-Path $PSScriptRoot 'api-local.ps1') }
         web {
             $null = Get-LocalStack -Gateway
             $keys = Get-LocalKeys
@@ -76,7 +82,7 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
                 $env:VITE_SUPABASE_URL = $script:LocalAuthUrl
                 $env:VITE_SUPABASE_PUBLIC_KEY = $keys.Public
                 $keys.Clear()
-                $env:EZ_API_TARGET = 'http://127.0.0.1:8080'
+                $env:EZ_API_TARGET = "http://$script:LocalApiAddr"
                 In-Directory web { Invoke-Checked npm @('run', 'dev', '--', '--host', '127.0.0.1', '--strictPort') }
             } finally { foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') } }
         }
@@ -97,7 +103,7 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
             $null = Get-LocalStack -Gateway
             $keys = Get-LocalKeys
             $keys.Clear()
-            Write-Host "Project: $script:LocalProject; Auth: $script:LocalAuthUrl; DB: 127.0.0.1:$script:LocalDbPort; Studio: http://127.0.0.1:55323"
+            Write-Host "Project: $script:LocalProject; Auth: $script:LocalAuthUrl; DB: $script:LocalDbHost; Studio: http://127.0.0.1:$script:LocalStudioPort"
         }
         migrate-up {
             $null = Get-LocalStack
@@ -109,13 +115,14 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
         }
         test-sql {
             $null = Get-LocalStack
-            Invoke-LocalSupabase @('test', 'db', '--local')
+            Invoke-LocalSupabase @( 'db', '--local')
         }
         integration { foreach ($mode in '', 'Expenses', 'Monthly', 'Transactions') { Test-Probe $mode } }
         test-rls { Test-Probe '' }
         test-expenses { Test-Probe Expenses }
         test-monthly { Test-Probe Monthly }
         test-transactions { Test-Probe Transactions }
+        test-signup { & (Join-Path $PSScriptRoot 'integration/signup.ps1') }
         test-web { & (Join-Path $script:RepoRoot 'web/tests/stage1-local.ps1') }
         test-web-stage2 {
             $previous = $env:EZ_WEB_TEST_STAGE2

@@ -9,7 +9,7 @@ import (
 	_ "github.com/lib/pq"
 )
 
-func New(dsn string, open, idle int, idleTime time.Duration) (*sql.DB, error) {
+func OpenPool(dsn string, open, idle int, idleTime time.Duration) (*sql.DB, error) {
 	pool, err := sql.Open("postgres", dsn)
 	if err != nil {
 		return nil, err

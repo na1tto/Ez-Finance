@@ -1,6 +1,6 @@
 //go:build integration
 
-package main
+package integration
 
 import (
 	"context"
@@ -22,6 +22,7 @@ import (
 	"ez-finance/api/internal/db"
 	"ez-finance/api/internal/env"
 	"ez-finance/api/internal/httpapi"
+	"ez-finance/api/internal/server"
 )
 
 // Probe types describe the wire schema independently of the production DTOs.
@@ -53,7 +54,7 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 	ids := strings.Fields(os.Getenv("EZ_EXPENSE_IDS"))
 	password, publicKey := os.Getenv("EZ_EXPENSE_DB_PASSWORD"), os.Getenv("EZ_EXPENSE_PUBLIC_KEY")
 	if len(ids) != 8 || password == "" || publicKey == "" {
-		t.Fatal("prepare local fixtures with testdata/integration.ps1 -Monthly")
+		t.Fatal("prepare local fixtures with scripts/integration/run.ps1 -Monthly")
 	}
 	if !uuid.MatchString(a.id) || !uuid.MatchString(b.id) || a.id == b.id {
 		t.Fatal("expected two distinct local fixture identities")
@@ -66,17 +67,17 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	defer cancel()
 	dsn := url.URL{
-		Scheme: "postgres", User: url.UserPassword(expenseProbeLogin, password),
+		Scheme: "postgres", User: url.UserPassword(probeLogin, password),
 		Host:     env.GetString("EZ_TEST_DB_HOST", "127.0.0.1:55322"),
 		Path:     "/postgres",
 		RawQuery: "sslmode=disable&connect_timeout=3",
 	}
-	pool, err := db.New(dsn.String(), 2, 2, 0)
+	pool, err := db.OpenPool(dsn.String(), 2, 2, 0)
 	if err != nil {
 		t.Fatal("could not configure local monthly probe pool")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	assertExpenseProbeRole(t, ctx, pool)
+	assertProbeRole(t, ctx, pool)
 	t.Cleanup(func() { removeProbeRows(t, pool, accounts, ids) })
 	verifier, err := auth.New(env.GetString("EZ_TEST_AUTH_URL", "http://127.0.0.1:55321"), publicKey, 3*time.Second)
 	if err != nil {
@@ -85,7 +86,7 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 	store := db.NewStore(pool)
 	routes := httpapi.New(httpapi.Dependencies{
 		Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
-		ProbeDatabase: readinessProbe(store.CheckReadiness),
+		ProbeDatabase: server.ReadinessProbe(store.CheckReadiness),
 		VerifySession: verifier.Verify,
 		CreateExpense: store.CreateExpense,
 		GetMonth:      store.GetMonth,
@@ -124,7 +125,7 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 	t.Cleanup(server.Close)
 	client := server.Client()
 	client.Timeout = 10 * time.Second
-	payload := expenseProbePayload{
+	payload := probePayload{
 		ID: first.ID, Description: first.Description, AmountCents: int(first.AmountCents),
 		OccurredOn: first.OccurredOn, CategoryID: first.CategoryID,
 	}
