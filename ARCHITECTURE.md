@@ -116,7 +116,7 @@ sequenceDiagram
   H->>F: decodeRequiredFields + NormalizeID + NormalizeTransactionFields
   F-->>H: Transaction normalizada | inválida→400
   H->>S: CreateExpense(ctx 5s, sujeito, tx)
-  S->>PG: BEGIN; SET LOCAL ROLE authenticated; set_config(claims)
+  S->>PG: BEGIN#59; SET LOCAL ROLE authenticated#59; set_config(claims)
   S->>PG: checkTransactionRole (papel, NOINHERIT, RLS, grants)
   S->>PG: INSERT … ON CONFLICT (id) DO NOTHING RETURNING …
   alt conflito
