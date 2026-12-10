@@ -1,4 +1,3 @@
-// Package finance owns financial data and rules shared by HTTP and persistence.
 package finance
 
 // ValidExpenseCategory reports whether an expense may use category.
@@ -14,10 +13,11 @@ func ValidExpenseCategory(category string) bool {
 
 // ValidMonthCategory accepts either kind of category for a monthly filter.
 func ValidMonthCategory(category string) bool {
-	return validIncomeCategory(category) || ValidExpenseCategory(category)
+	return ValidIncomeCategory(category) || ValidExpenseCategory(category)
 }
 
-func validIncomeCategory(category string) bool {
+// ValidIncomeCategory reports whether an income may use category.
+func ValidIncomeCategory(category string) bool {
 	switch category {
 	case "income-salary", "income-extra", "income-yield", "income-other":
 		return true

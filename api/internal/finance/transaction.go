@@ -59,7 +59,7 @@ func NormalizeTransactionFields(input TransactionFields, now time.Time) (Transac
 	var categoryOK bool
 	switch input.Kind {
 	case IncomeKind:
-		categoryOK = validIncomeCategory(input.CategoryID)
+		categoryOK = ValidIncomeCategory(input.CategoryID)
 	case ExpenseKind:
 		categoryOK = ValidExpenseCategory(input.CategoryID)
 	}

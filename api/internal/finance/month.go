@@ -46,9 +46,9 @@ func ValidMonth(month string) bool {
 func (totals *MonthTotals) Add(item MonthItem) bool {
 	next := *totals
 	switch item.Kind {
-	case "income":
+	case IncomeKind:
 		next.IncomeCents += item.AmountCents
-	case "expense":
+	case ExpenseKind:
 		next.ExpenseCents += item.AmountCents
 	}
 	if next.IncomeCents > maxMonthTotal || next.ExpenseCents > maxMonthTotal {
