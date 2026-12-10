@@ -5,7 +5,7 @@ import { useTransactionEditor } from './editor/useTransactionEditor'
 import { CardsWorkspace } from './finance/cards/CardsWorkspace'
 import { FinanceShell, type FinanceView } from './FinanceShell'
 import { MonthlySummary } from './MonthlySummary'
-import { useMonthly } from './use-monthly'
+import { useMonthly } from './finance/useMonthly'
 import { balanceSign, money, type Category } from './finance'
 
 type Props = { email?: string; token: string; lifetime: AbortSignal; expire: (token: string) => void; signOut: () => void }

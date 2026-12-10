@@ -4,7 +4,7 @@ import { Icon } from './ui/Icon'
 import { MonthlyChart } from './finance/chart/MonthlyChart'
 import { feedback, field, label, notice, panel, panelEdge, secondary, subtitle, textAction } from './ui/classes'
 import { ReceiptArt } from './ui/ReceiptArt'
-import type { useMonthly } from './use-monthly'
+import type { useMonthly } from './finance/useMonthly'
 
 const metric = `min-w-0 rounded-xl p-4 [overflow-wrap:anywhere] sm:p-5 ${panelEdge}`
 const monthButton = `${secondary} min-w-11 text-xl leading-none`
