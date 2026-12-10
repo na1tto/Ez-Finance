@@ -8,7 +8,7 @@ O projeto Supabase é `ez-finance-go`: Auth/API 55321, PostgreSQL 55322, Studio 
 
 ## Comandos
 
-A interface abaixo é o contrato dos helpers; confira `make help` no clone. Resultados reais e limites das provas ficam no [relatório](prova-fundacao-engenharia.md).
+A interface abaixo é o contrato dos helpers; confira `make help` no clone. Os resultados e limites das provas da fundação estão no [relatório histórico](historico/prova-fundacao-engenharia.md).
 
 | Comando | Responsabilidade / efeito |
 | --- | --- |
@@ -71,4 +71,4 @@ Preserve as fronteiras do [desenho da API](arquitetura-api.md): bootstrap compõ
 
 `/v1/health` prova processo; `/v1/ready` verifica banco e papel. Prontidão com papel inseguro exige login dedicado, não desabilitar RLS. Falha por porta ocupada: verificar que todos os helpers e a web apontam para **55321/55322**, sem reaproveitar ambiente antigo. Preserve o UUID original em criação cujo resultado se perdeu; PUT/DELETE usam comprovante por `X-Operation-Id`, não replay cego.
 
-Para rastreabilidade da decisão e itens adiados (Compose paralelo, Dev Container, releases), consulte [fundação de engenharia](fundacao-engenharia.md).
+Para rastreabilidade da decisão e itens adiados (Compose paralelo, Dev Container, releases), consulte [fundação de engenharia](historico/fundacao-engenharia.md).

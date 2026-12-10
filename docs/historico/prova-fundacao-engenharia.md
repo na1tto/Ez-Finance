@@ -1,5 +1,7 @@
 # Prova da fundação de engenharia
 
+> Documento histórico; o estado atual está em [CI/CD](../ci-cd.md).
+
 Executado em **1 de dezembro de 2026**, Windows 11, Git Bash/MSYS, PowerShell **7.6.10**, Go **1.26.0 windows/amd64**, Node **26.7.0**, npm **11.19.0**, GNU Make **4.4.1**, Docker Desktop `desktop-linux` e Supabase CLI **2.120.0** pelo lockfile. Somente dados fictícios e credenciais locais geradas.
 
 ## Ambiente da prova
@@ -22,7 +24,7 @@ Setup e execução não acessam o checkout Expo. O inventário SQL foi comparado
 | Instalação sem stack nem sobrescrita de arquivos privados | `make setup` | **PASSOU**, exit 0, CLI/web por lockfile, Go e Chromium. |
 | Gate sem banco e sem credenciais | `make check RACE=-race`, versão final do Makefile, stack de prova já parada | **PASSOU**, exit 0; formato Go, 26 assertions PowerShell, três testes Node dos helpers, testes/vet/build Go, três testes financeiros web, typecheck e build Vite. |
 | Validação estática de YAML e diferenças | PyYAML `BaseLoader`: parse + asserts de triggers/permissões/`make check`/ausência de secrets e stack; links Markdown locais existentes; `git diff --check`; `git check-ignore` dos exemplos e documentos | PASSOU no agente de documentação; não equivale a actionlint nem CI remoto |
-| CI remoto após publicação autorizada | [Check 46801755069](https://github.com/na1tto/Ez-Finance/actions/runs/46801755069), SHA `4c52a4ddfea98902deb0e6f0a2f012113ab8445c` | **PASSOU**, job e todos os passos com success; API e logs confirmados em 02/12/2026. Ver detalhes em `ci-cd.md`. |
+| CI remoto após publicação autorizada | [Check 46801755069](https://github.com/na1tto/Ez-Finance/actions/runs/46801755069), SHA `4c52a4ddfea98902deb0e6f0a2f012113ab8445c` | **PASSOU**, job e todos os passos com success; API e logs confirmados em 02/12/2026. Ver detalhes em [CI/CD](../ci-cd.md). |
 | Banco vazio com baseline | `make db-start`, `make db-status`, `make migrate-up` | **PASSOU**, exit 0, aplicou as duas migrations preservadas; credenciais da saída foram suprimidas. |
 | Reaplicação sem mudanças | `make migrate-up` repetido | **PASSOU**, exit 0: `{"applied":[],"message":"Migrations applied"}`. Histórico e schema preservados. |
 | Nova migration | `make migration name=engineering_probe` | **PASSOU**, criou `20261201174231_engineering_probe.sql` vazio, não aplicado; somente esse arquivo de prova foi removido. |
@@ -65,4 +67,4 @@ Revisão independente somente leitura: **aprovada**, sem bloqueadores concretos 
 - Prova dinâmica com Go 1.26/Node 26 no Windows; gate sem banco também aprovado no GitHub Ubuntu com Go 1.25.3/Node 22.18. Helpers da stack ainda exigem Docker Desktop Windows; integração real não está habilitada na CI.
 - Dev Container e adoção de base existente ficam documentados, não bloqueiam o caminho host Windows.
 - Doubles dos testes offline dos helpers não equivalem a evidência de banco real.
-- Na prova local original não houve reset, deploy, push, commit, gravação remota ou alteração de contas/bases existentes. A publicação Git posterior foi autorizada separadamente e está registrada em `ci-cd.md`; não executou deploy nem modificou bases/contas.
+- Na prova local original não houve reset, deploy, push, commit, gravação remota ou alteração de contas/bases existentes. A publicação Git posterior foi autorizada separadamente e está registrada em [CI/CD](../ci-cd.md); não executou deploy nem modificou bases/contas.

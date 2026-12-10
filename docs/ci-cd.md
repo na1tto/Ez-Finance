@@ -33,6 +33,8 @@ git ls-files --others --exclude-standard -- .github Makefile scripts supabase pa
 
 ### Evidência desta revisão
 
+Os resultados da fundação também estão registrados no [relatório histórico de prova](historico/prova-fundacao-engenharia.md).
+
 | Ambiente / comando | Resultado |
 | --- | --- |
 | Ubuntu 24.04 local (WSL x86-64), cópia isolada dos arquivos rastreados mais os candidatos necessários, sem `.env` ou `node_modules` | Go 1.25.3, Node 22.18.0/npm 10.9.3, PowerShell 7.6.10, Make 4.3 e GCC 13.3.0. `npm ci --prefix web` e `CGO_ENABLED=1 make check RACE=-race` passaram com caches vazios; `npm ci --prefix web --offline` reinstalou do cache local e o gate passou de novo. |
