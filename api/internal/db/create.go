@@ -27,7 +27,7 @@ func (s *Store) createTransaction(
 ) (finance.Transaction, bool, error) {
 	var result finance.Transaction
 	var created bool
-	err := s.withTransactionIdentity(ctx, subject, func(tx *sql.Tx) error {
+	err := s.withVerifiedIdentity(ctx, subject, func(tx *sql.Tx) error {
 		var err error
 		result, created, err = insertOrResumeTransaction(ctx, tx, input)
 		return err

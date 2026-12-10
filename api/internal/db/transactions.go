@@ -13,7 +13,7 @@ const transactionColumns = `id, kind, description, amount_cents, to_char(occurre
 
 func (s *Store) GetTransaction(ctx context.Context, subject, id string) (finance.Transaction, error) {
 	var result finance.Transaction
-	err := s.withTransactionIdentity(ctx, subject, func(tx *sql.Tx) error {
+	err := s.withVerifiedIdentity(ctx, subject, func(tx *sql.Tx) error {
 		var err error
 		result, err = readTransaction(ctx, tx, id)
 		return err
@@ -47,7 +47,7 @@ func (s *Store) ReplaceTransaction(
 	  WHERE id = $1 AND user_id = auth.uid()
 	  RETURNING id`
 	return s.receipts.run(subject, input.Operation, "PUT", func() error {
-		return s.withTransactionIdentity(ctx, subject, func(tx *sql.Tx) error {
+		return s.withVerifiedIdentity(ctx, subject, func(tx *sql.Tx) error {
 			return mutationResult(tx.QueryRowContext(
 				ctx,
 				query,
@@ -69,7 +69,7 @@ func (s *Store) DeleteTransaction(
 ) (finance.OperationReceipt, error) {
 	const query = `DELETE FROM public.transactions WHERE id = $1 AND user_id = auth.uid() RETURNING id`
 	return s.receipts.run(subject, op, "DELETE", func() error {
-		return s.withTransactionIdentity(ctx, subject, func(tx *sql.Tx) error {
+		return s.withVerifiedIdentity(ctx, subject, func(tx *sql.Tx) error {
 			return mutationResult(tx.QueryRowContext(ctx, query, op.ID))
 		})
 	})

@@ -9,7 +9,8 @@ import (
 	"ez-finance/api/internal/finance"
 )
 
-// GetMonth reads the full civil month under the verified identity.
+// GetMonth reads the full civil month under the request identity. Unlike
+// withVerifiedIdentity, it intentionally skips verifyRuntimeRole.
 func (s *Store) GetMonth(ctx context.Context, subject string, filter finance.MonthFilter) (finance.Month, error) {
 	result := finance.Month{Month: filter.Month, Items: []finance.Transaction{}}
 	err := WithIdentity(ctx, s.pool, subject, func(tx *sql.Tx) error {
