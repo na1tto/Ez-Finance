@@ -31,7 +31,8 @@ Sistema visual: [DESIGN.md](DESIGN.md). Gate e deploy: [docs/ci-cd.md](docs/ci-c
    `finance` não importa HTTP nem SQL. Na web, `ui/` e `finance/model/` não importam componentes
    de área (o ESLint cobra).
 2. Não criar pacotes, camadas ou pastas fora da estrutura acima (nada de `service/`, `utils/`, `pkg/`).
-3. Arquivo de produção (Go, TS/TSX) com no máximo 200 linhas; acima disso, dividir por responsabilidade.
+3. Arquivo de produção (Go, TS/TSX) com no máximo 200 linhas de código, sem contar brancos e
+   comentários (o ESLint cobra em `web/src`); acima disso, dividir por responsabilidade.
 4. Um componente React por arquivo. Componentes PascalCase, hooks `useX.ts`, módulos TS camelCase,
    pastas web minúsculas, arquivos Go por recurso.
 5. Não mudar o contrato HTTP (caminhos, status, corpos, `Cache-Control: no-store`, `WWW-Authenticate`,
