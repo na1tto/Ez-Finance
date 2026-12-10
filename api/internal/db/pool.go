@@ -6,9 +6,10 @@ import (
 	"database/sql"
 	"time"
 
-	_ "github.com/lib/pq"
+	_ "github.com/lib/pq" // Register the PostgreSQL database/sql driver.
 )
 
+// OpenPool configures a PostgreSQL connection pool without dialing the server.
 func OpenPool(dsn string, open, idle int, idleTime time.Duration) (*sql.DB, error) {
 	pool, err := sql.Open("postgres", dsn)
 	if err != nil {

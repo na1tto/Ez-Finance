@@ -38,7 +38,13 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const totals = async (balance, income, expense) => {
     const expected = [balance, income, expense]
     const selector = '[data-balance-final], .totals > :not([data-balance]) dd'
-    await page.waitForFunction(({ values, selector }) => Array.from(document.querySelectorAll(selector)).map(x => x.textContent.trim().replace(/\s/g, ' ')).join('|') === values.join('|'), { values: expected, selector })
+    await page.waitForFunction(
+      ({ values, selector }) =>
+        Array.from(document.querySelectorAll(selector))
+          .map(x => x.textContent.trim().replace(/\s/g, ' '))
+          .join('|') === values.join('|'),
+      { values: expected, selector },
+    )
     assert.deepEqual((await page.locator(selector).allTextContents()).map(clean), expected)
   }
   async function login(user) {
@@ -71,7 +77,12 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     const fault = async route => {
       if (route.request().method() !== method) return route.fallback()
       const response = await route.fetch({ maxRetries: 0 })
-      requests.push({ status: response.status(), body: route.request().postData(), operationId: route.request().headers()['x-operation-id'], response: await response.json() })
+      requests.push({
+        status: response.status(),
+        body: route.request().postData(),
+        operationId: route.request().headers()['x-operation-id'],
+        response: await response.json(),
+      })
       if (requests.length === 1) await route.abort('connectionreset')
       else await route.fulfill({ response })
     }
@@ -80,7 +91,9 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
       await act()
       await after(requests)
       return requests
-    } finally { await page.unroute(pattern, fault) }
+    } finally {
+      await page.unroute(pattern, fault)
+    }
   }
 
   const authorizationA = await login(a)
@@ -104,7 +117,9 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   assert.equal(new URL(page.url()).searchParams.get('area'), null)
   assert.equal(new URL(page.url()).searchParams.get('origem'), 'teste')
   await page.locator('[data-balance-final]').waitFor({ state: 'attached' })
-  console.log('OK E2 navegação: recarregar preserva Análises; URL inválida abre Carteira e não afeta outros parâmetros.')
+  console.log(
+    'OK E2 navegação: recarregar preserva Análises; URL inválida abre Carteira e não afeta outros parâmetros.',
+  )
   await page.evaluate(() => {
     window.editorialMotion = []
     document.addEventListener('animationstart', event => {
@@ -112,13 +127,27 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
       const style = getComputedStyle(event.target, event.pseudoElement || null)
       const animation = event.target.getAnimations().find(animation => animation.animationName === event.animationName)
       const startColor = animation?.effect.getKeyframes()[0].backgroundColor ?? null
-      window.editorialMotion.push({ name: event.animationName, duration: style.animationDuration, timing: style.animationTimingFunction, startColor })
+      window.editorialMotion.push({
+        name: event.animationName,
+        duration: style.animationDuration,
+        timing: style.animationTimingFunction,
+        startColor,
+      })
     })
   })
-  const motionEvent = (name, duration, timing = 'ease-out', startColor = null) => ({ name, duration, timing, startColor })
+  const motionEvent = (name, duration, timing = 'ease-out', startColor = null) => ({
+    name,
+    duration,
+    timing,
+    startColor,
+  })
   const motions = name => page.evaluate(name => window.editorialMotion.filter(event => event.name === name), name)
-  const resetMotions = () => page.evaluate(() => { window.editorialMotion.length = 0 })
-  const frames = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  const resetMotions = () =>
+    page.evaluate(() => {
+      window.editorialMotion.length = 0
+    })
+  const frames = () =>
+    page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   const scopes = []
   for (let i = 0; i < 3; i++) scopes.push((await waitMonthly(() => button('Mês anterior').click())).month)
   const [, movedMonth, activeMonth] = scopes
@@ -137,7 +166,11 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     const { transform, transitionDuration, transitionTimingFunction } = getComputedStyle(el)
     return { transform, transitionDuration, transitionTimingFunction }
   })
-  assert.deepEqual(arrowOpen, { transform: 'matrix(-1, 0, 0, -1, 0, 0)', transitionDuration: '0.18s', transitionTimingFunction: curve })
+  assert.deepEqual(arrowOpen, {
+    transform: 'matrix(-1, 0, 0, -1, 0, 0)',
+    transitionDuration: '0.18s',
+    transitionTimingFunction: curve,
+  })
   assert(await explanation.evaluate(el => el === document.activeElement))
   await waitMonthly(() => button('Próximo mês').click())
   await page.locator('.balance-help[open] p').waitFor()
@@ -172,7 +205,9 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     await register.click()
     assert.equal(await editorPanel.evaluate(el => getComputedStyle(el).animationName), 'none')
     assert(await newTransaction.evaluate(el => el === document.activeElement))
-  } finally { await page.emulateMedia({ reducedMotion: null }) }
+  } finally {
+    await page.emulateMedia({ reducedMotion: null })
+  }
 
   const amountField = field('Valor (R$)')
   await amountField.pressSequentially('123456')
@@ -203,12 +238,18 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     assert(await amountField.evaluate(el => el === document.activeElement))
     await paste(' 3590 ')
     assert.equal(await amountField.inputValue(), '35,90', 'Espaços externos não mudam os centavos da colagem.')
-  } finally { await page.context().clearPermissions() }
+  } finally {
+    await page.context().clearPermissions()
+  }
   await field('Data').fill(`${activeMonth}-07`)
   await field('Categoria').selectOption('expense-food')
-  console.log('OK E2: Registrar destaca por teclado e clique, título comum, centavos automáticos, cursor, colagem e validação.')
+  console.log(
+    'OK E2: Registrar destaca por teclado e clique, título comum, centavos automáticos, cursor, colagem e validação.',
+  )
   const writeAttempts = []
-  const observeWrite = request => { if (request.url().endsWith('/v1/expenses') && request.method() === 'POST') writeAttempts.push(request.method()) }
+  const observeWrite = request => {
+    if (request.url().endsWith('/v1/expenses') && request.method() === 'POST') writeAttempts.push(request.method())
+  }
   page.on('request', observeWrite)
   await frames()
   await resetMotions()
@@ -221,12 +262,15 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const expense = await createdExpense.json()
   await text('Despesa salva.').waitFor()
   assert(await register.evaluate(el => el === document.activeElement))
-  const failedAfterSave = page.getByRole('alert').filter({ hasText: 'Despesa salva. Não foi possível atualizar o resumo.' })
+  const failedAfterSave = page
+    .getByRole('alert')
+    .filter({ hasText: 'Despesa salva. Não foi possível atualizar o resumo.' })
   await failedAfterSave.waitFor()
   await page.getByText('Exibindo dados anteriores:', { exact: false }).waitFor()
   assert.equal(await row(expenseName).count(), 0)
   await text('Tentar novamente só atualiza o resumo; não é preciso salvar de novo.').waitFor()
-  if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-salvo-releitura-falhou.png'), fullPage: true })
+  if (screenshots)
+    await page.screenshot({ path: join(screenshots, 'resumo-salvo-releitura-falhou.png'), fullPage: true })
   await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
   await button('Tentar novamente').press('Enter')
   await failedAfterSave.waitFor()
@@ -252,7 +296,10 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
         if (value && samples.at(-1) !== value.textContent) samples.push(value.textContent)
       })
       observer.observe(document.querySelector('.stage'), { attributes: true, childList: true, subtree: true })
-      window.readBalanceCount = () => { observer.disconnect(); return samples }
+      window.readBalanceCount = () => {
+        observer.disconnect()
+        return samples
+      }
     })
   }
   async function expectBalanceCount(from, to) {
@@ -285,10 +332,17 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     assert.equal((await motions('editorial-explanation')).length, 0)
     await explanation.press('Space')
     await waitMonthly(() => field('Categoria do resumo').selectOption(''))
-  } finally { await page.emulateMedia({ reducedMotion: null }) }
-  console.log('OK E2 editorial: saldo conta ao entrar na Carteira, sem repetir o fade do resumo ou o realce da linha.', JSON.stringify({ arrowOpen, recoveredMotion }))
+  } finally {
+    await page.emulateMedia({ reducedMotion: null })
+  }
+  console.log(
+    'OK E2 editorial: saldo conta ao entrar na Carteira, sem repetir o fade do resumo ou o realce da linha.',
+    JSON.stringify({ arrowOpen, recoveredMotion }),
+  )
   page.off('request', observeWrite)
-  console.log('OK E2 editorial: POST 201 confirmado, falha de leitura preserva recorte anterior, retry GET e uma linha.')
+  console.log(
+    'OK E2 editorial: POST 201 confirmado, falha de leitura preserva recorte anterior, retry GET e uma linha.',
+  )
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
 
   await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
@@ -296,11 +350,15 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await text('Não foi possível carregar o resumo.').waitFor()
   const releaseRetry = Promise.withResolvers()
   const retryStarted = Promise.withResolvers()
-  await page.route('**/v1/monthly?*', async route => {
-    retryStarted.resolve()
-    await releaseRetry.promise
-    await route.continue()
-  }, { times: 1 })
+  await page.route(
+    '**/v1/monthly?*',
+    async route => {
+      retryStarted.resolve()
+      await releaseRetry.promise
+      await route.continue()
+    },
+    { times: 1 },
+  )
   try {
     await waitMonthly(async () => {
       await button('Tentar novamente').press('Enter')
@@ -310,10 +368,15 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
       releaseRetry.resolve()
     })
     await row(expenseName).waitFor()
-    assert(await newTransaction.evaluate(el => el === document.activeElement), 'O GET atrasado não deve tirar o foco de Nova transação.')
+    assert(
+      await newTransaction.evaluate(el => el === document.activeElement),
+      'O GET atrasado não deve tirar o foco de Nova transação.',
+    )
     await page.keyboard.press('Escape')
     await editorPanel.waitFor({ state: 'hidden' })
-  } finally { releaseRetry.resolve() }
+  } finally {
+    releaseRetry.resolve()
+  }
   const scope = page.locator('#confirmed-scope')
   const clearCategory = scope.getByRole('button', { name: 'Limpar categoria', exact: true })
   const categoryFilter = field('Categoria do resumo')
@@ -350,7 +413,9 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await row(expenseName).waitFor()
   assert(await categoryFilter.evaluate(el => el === document.activeElement))
   console.log('OK E2 editorial: GET de recuperação atrasado não tira o foco de Registrar.')
-  console.log('OK E2 editorial: limpar com e sem linhas mantém mês e restaura foco; recorte anterior não oferece limpeza; vazio filtrado sem recibo.')
+  console.log(
+    'OK E2 editorial: limpar com e sem linhas mantém mês e restaura foco; recorte anterior não oferece limpeza; vazio filtrado sem recibo.',
+  )
 
   await register.press('Enter')
   await page.getByRole('radio', { name: 'Despesa', exact: true }).press('ArrowRight')
@@ -394,32 +459,47 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     await balanceCard.evaluate(card => Promise.all(card.getAnimations().map(animation => animation.finished)))
     const palette = await page.evaluate(() => window.readBalanceColors())
     assert.notEqual(palette.before, palette.after)
-    assert(palette.colors.some(color => color !== palette.before && color !== palette.after),
-      'Cruzar zero deve interpolar as cores do fundo do saldo.')
+    assert(
+      palette.colors.some(color => color !== palette.before && color !== palette.after),
+      'Cruzar zero deve interpolar as cores do fundo do saldo.',
+    )
     assert(palette.nearestGray <= 16, `A passagem pela paleta neutra deve aparecer nos quadros: ${palette.nearestGray}`)
   }
   await recordBalanceColors('positive')
-  const income = (await loseResponse('**/v1/incomes', 'POST', () => button('Salvar receita').click(), async writes => {
-    await button('Tentar salvar novamente').waitFor()
-    assert.equal(await field('Descrição').inputValue(), incomeName)
-    assert.equal(await field('Valor (R$)').inputValue(), '120,50')
-    assert.equal(await field('Valor (R$)').isDisabled(), true)
-    await button('Tentar salvar novamente').click()
-    await row(incomeName).waitFor()
-    assert.deepEqual(writes.map(w => w.status), [201, 200])
-    assert.equal(writes[0].body, writes[1].body)
-    assert.equal(await row(incomeName).count(), 1)
-  }))[0].response
+  const income = (
+    await loseResponse(
+      '**/v1/incomes',
+      'POST',
+      () => button('Salvar receita').click(),
+      async writes => {
+        await button('Tentar salvar novamente').waitFor()
+        assert.equal(await field('Descrição').inputValue(), incomeName)
+        assert.equal(await field('Valor (R$)').inputValue(), '120,50')
+        assert.equal(await field('Valor (R$)').isDisabled(), true)
+        await button('Tentar salvar novamente').click()
+        await row(incomeName).waitFor()
+        assert.deepEqual(
+          writes.map(w => w.status),
+          [201, 200],
+        )
+        assert.equal(writes[0].body, writes[1].body)
+        assert.equal(await row(incomeName).count(), 1)
+      },
+    )
+  )[0].response
   await totals('R$ 84,60', 'R$ 120,50', 'R$ 35,90')
   assert.equal(await page.locator('[data-balance="positive"] [data-balance-sign]').innerText(), 'Positivo')
 
   const incomeToast = page.getByRole('status').filter({ hasText: 'Receita salva.' })
   await incomeToast.waitFor()
   const countdown = incomeToast.locator('.toast-countdown')
-  assert.deepEqual(await countdown.evaluate(node => {
-    const style = getComputedStyle(node)
-    return [style.animationName, style.animationDuration, style.animationTimingFunction]
-  }), ['toast-countdown', '2s', 'linear'])
+  assert.deepEqual(
+    await countdown.evaluate(node => {
+      const style = getComputedStyle(node)
+      return [style.animationName, style.animationDuration, style.animationTimingFunction]
+    }),
+    ['toast-countdown', '2s', 'linear'],
+  )
   await expectBalanceCount('-R$ 35,90', 'R$ 84,60')
   await expectBalanceColors()
   console.log('OK E2 editorial: nova transação conta do saldo anterior ao confirmado e interpola a cor ao cruzar zero.')
@@ -435,7 +515,9 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await button('Carteira').press('Enter')
   assert.equal(await incomeToast.count(), 0)
   console.log('OK E2: aviso global de receita, barra regressiva de 2 s e expiração sem reaparecer ao navegar.')
-  console.log('OK E2: despesa 201 e receita 201 com perda após commit, replay 200 com UUID/corpo idênticos, uma linha e totais.')
+  console.log(
+    'OK E2: despesa 201 e receita 201 com perda após commit, replay 200 com UUID/corpo idênticos, uma linha e totais.',
+  )
 
   await runWalletPilotJourney(page, screenshots, expense, origin)
   await button('Cartões').press('Enter')
@@ -497,8 +579,12 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     await field('Valor (R$)').fill('35,90')
     await waitMonthly(() => button('Salvar alterações').press('Enter'))
     await totals('R$ 84,60', 'R$ 120,50', 'R$ 35,90')
-  } finally { await page.emulateMedia({ reducedMotion: null }) }
-  console.log('OK E2 editorial: verde → cinza → vermelho na contagem; com movimento reduzido, zero fica cinza imediatamente.')
+  } finally {
+    await page.emulateMedia({ reducedMotion: null })
+  }
+  console.log(
+    'OK E2 editorial: verde → cinza → vermelho na contagem; com movimento reduzido, zero fica cinza imediatamente.',
+  )
 
   await waitMonthly(() => field('Categoria do resumo').selectOption('expense-food'))
   await row(expenseName).waitFor()
@@ -513,7 +599,11 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     const observer = new MutationObserver(() => {
       const visual = document.querySelector('[data-balance] [aria-hidden="true"][data-counting]')
       if (!visual || samples.at(-1)?.label === visual.textContent) return
-      samples.push({ label: visual.textContent, final: document.querySelector('[data-balance-final]').textContent, time: performance.now() })
+      samples.push({
+        label: visual.textContent,
+        final: document.querySelector('[data-balance-final]').textContent,
+        time: performance.now(),
+      })
     })
     observer.observe(document.querySelector('.stage'), { attributes: true, childList: true, subtree: true })
     window.stopBalanceSamples = () => observer.disconnect()
@@ -524,15 +614,26 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await waitMonthly(() => button('Salvar alterações').press('Enter'))
   const updatedRow = row(renamed).getByRole('button')
   await updatedRow.waitFor()
-  await page.waitForFunction(id => document.activeElement.contains(document.getElementById(`entry-${id}`)) && document.activeElement.tagName === 'BUTTON', expense.id)
+  await page.waitForFunction(
+    id =>
+      document.activeElement.contains(document.getElementById(`entry-${id}`)) &&
+      document.activeElement.tagName === 'BUTTON',
+    expense.id,
+  )
   await page.waitForFunction(() => window.balanceSamples.length > 1 && !document.querySelector('[data-counting]'))
-  const balanceSamples = await page.evaluate(() => { window.stopBalanceSamples(); return window.balanceSamples })
+  const balanceSamples = await page.evaluate(() => {
+    window.stopBalanceSamples()
+    return window.balanceSamples
+  })
   const rendered = balanceSamples.map(sample => Number(sample.label.replace(/\D/g, '')))
   assert.equal(rendered[0], 3590)
   assert(rendered.every((value, i) => value <= 3600 && (i === 0 || value === rendered[i - 1] + 1)))
   assert(balanceSamples.every(sample => clean(sample.final) === '-R$ 36,00'))
   await totals('-R$ 36,00', 'R$ 0,00', 'R$ 36,00')
-  console.log('OK E2 editorial: saldo negativo conta em centavos e expõe valor final desde a confirmação.', JSON.stringify(rendered))
+  console.log(
+    'OK E2 editorial: saldo negativo conta em centavos e expõe valor final desde a confirmação.',
+    JSON.stringify(rendered),
+  )
 
   await openEntry(renamed)
   await field('Descrição').fill(expenseName)
@@ -540,13 +641,19 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const heldRefresh = Promise.withResolvers()
   const refreshStarted = Promise.withResolvers()
   const sent = []
-  const watchSave = request => { if (request.url().endsWith(expensePath) && request.method() === 'PUT') sent.push(request.method()) }
+  const watchSave = request => {
+    if (request.url().endsWith(expensePath) && request.method() === 'PUT') sent.push(request.method())
+  }
   page.on('request', watchSave)
-  await page.route('**/v1/monthly?*', async route => {
-    refreshStarted.resolve()
-    await heldRefresh.promise
-    await route.continue()
-  }, { times: 1 })
+  await page.route(
+    '**/v1/monthly?*',
+    async route => {
+      refreshStarted.resolve()
+      await heldRefresh.promise
+      await route.continue()
+    },
+    { times: 1 },
+  )
   await page.emulateMedia({ reducedMotion: 'reduce' })
   try {
     await waitMonthly(async () => {
@@ -560,7 +667,10 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     assert.equal(await page.locator('[data-counting]').count(), 0)
     assert.equal(clean(await page.locator('[data-balance] dd > span[aria-hidden]').textContent()), '-R$ 35,90')
     await frames()
-    assert(await newTransaction.evaluate(el => el === document.activeElement), 'O GET atrasado após PUT não deve tirar o foco de Nova transação.')
+    assert(
+      await newTransaction.evaluate(el => el === document.activeElement),
+      'O GET atrasado após PUT não deve tirar o foco de Nova transação.',
+    )
     assert.deepEqual(sent, ['PUT'])
     await page.keyboard.press('Escape')
     await editorPanel.waitFor({ state: 'hidden' })
@@ -569,7 +679,9 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     page.off('request', watchSave)
     await page.emulateMedia({ reducedMotion: null })
   }
-  console.log('OK E2 editorial: após PUT, foco volta à linha se não houve outra ação; GET atrasado preserva Registrar e não repete o PUT.')
+  console.log(
+    'OK E2 editorial: após PUT, foco volta à linha se não houve outra ação; GET atrasado preserva Registrar e não repete o PUT.',
+  )
   await page.route(`**${expensePath}`, route => route.abort('connectionreset'), { times: 1 })
   await openEntry(expenseName)
   await text('Não foi possível carregar o lançamento.').waitFor()
@@ -580,26 +692,36 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await page.getByRole('radio', { name: 'Despesa', exact: true }).press('ArrowRight')
   await fill(expenseName, '46,05', `${movedMonth}-09`, 'income-extra')
 
-  const edited = await loseResponse(`**${expensePath}`, 'PUT', () => button('Salvar alterações').click(), async writes => {
-    await button('Verificar operação').waitFor()
-    assert(await button('Verificar operação').evaluate(el => el === document.activeElement))
-    assert.equal(await field('Descrição').inputValue(), expenseName)
-    assert.equal(await field('Valor (R$)').inputValue(), '46,05')
-    assert.equal(writes[0].status, 200)
-    const read = page.waitForRequest(r => r.url().endsWith(expensePath) && r.method() === 'GET' && r.headers()['x-operation-id'])
-    await button('Verificar operação').click()
-    assert.equal((await read).headers()['x-operation-id'], writes[0].operationId)
-    await text('Nenhum lançamento para este filtro.').waitFor()
-    await page.waitForFunction(() => document.activeElement.id === 'ledger-title')
-    assert.equal(writes.length, 1)
-  })
+  const edited = await loseResponse(
+    `**${expensePath}`,
+    'PUT',
+    () => button('Salvar alterações').click(),
+    async writes => {
+      await button('Verificar operação').waitFor()
+      assert(await button('Verificar operação').evaluate(el => el === document.activeElement))
+      assert.equal(await field('Descrição').inputValue(), expenseName)
+      assert.equal(await field('Valor (R$)').inputValue(), '46,05')
+      assert.equal(writes[0].status, 200)
+      const read = page.waitForRequest(
+        r => r.url().endsWith(expensePath) && r.method() === 'GET' && r.headers()['x-operation-id'],
+      )
+      await button('Verificar operação').click()
+      assert.equal((await read).headers()['x-operation-id'], writes[0].operationId)
+      await text('Nenhum lançamento para este filtro.').waitFor()
+      await page.waitForFunction(() => document.activeElement.id === 'ledger-title')
+      assert.equal(writes.length, 1)
+    },
+  )
   console.log('OK E2: diálogo protege o rascunho e mantém verificação de escrita incerta.')
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
   assert.equal(await field('Categoria do resumo').inputValue(), 'expense-food')
   const outsideNotice = page.locator('#outside-write-notice')
   await outsideNotice.waitFor({ timeout: 3000 })
   assert.match(await outsideNotice.innerText(), /Lançamento salvo em .+ não faz parte do recorte selecionado\./)
-  await page.getByRole('status').filter({ hasText: 'Lançamento atualizado.' }).waitFor({ state: 'hidden', timeout: 3500 })
+  await page
+    .getByRole('status')
+    .filter({ hasText: 'Lançamento atualizado.' })
+    .waitFor({ state: 'hidden', timeout: 3500 })
   await layout(320, 720, 'etapa2-fora-do-recorte-320.png', outsideNotice)
   await layout(1280, 900, 'etapa2-fora-do-recorte-1280.png', outsideNotice)
   await waitMonthly(() => field('Categoria do resumo').selectOption(''))
@@ -610,13 +732,24 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await totals('R$ 46,05', 'R$ 46,05', 'R$ 0,00')
   assert.equal(await row(expenseName).count(), 1)
   const changed = await page.request.get(`${origin}${expensePath}`, { headers: { authorization: authorizationA } })
-  assert.deepEqual(await changed.json(), { id: expense.id, description: expenseName, kind: 'income', amountCents: 4605, occurredOn: `${movedMonth}-09`, categoryId: 'income-extra' })
-  console.log('OK E2: leitura por ID, PUT com perda após commit, comprovante autorizado sem replay, mudou tipo/data/valor, mês/categoria/lista/totais corretos.')
+  assert.deepEqual(await changed.json(), {
+    id: expense.id,
+    description: expenseName,
+    kind: 'income',
+    amountCents: 4605,
+    occurredOn: `${movedMonth}-09`,
+    categoryId: 'income-extra',
+  })
+  console.log(
+    'OK E2: leitura por ID, PUT com perda após commit, comprovante autorizado sem replay, mudou tipo/data/valor, mês/categoria/lista/totais corretos.',
+  )
 
   await openEntry(expenseName)
   await field('Descrição').fill('Rascunho mantido ao cancelar')
   let deleteRequests = 0
-  const watchDelete = r => { if (r.method() === 'DELETE' && r.url().endsWith(expensePath)) deleteRequests++ }
+  const watchDelete = r => {
+    if (r.method() === 'DELETE' && r.url().endsWith(expensePath)) deleteRequests++
+  }
   page.on('request', watchDelete)
   await button('Excluir lançamento').click()
   await dialog.waitFor()
@@ -626,48 +759,65 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await dialog.waitFor({ state: 'hidden' })
   assert.equal(await field('Descrição').inputValue(), 'Rascunho mantido ao cancelar')
   assert.equal(deleteRequests, 0)
-  assert.equal((await page.request.get(`${origin}${expensePath}`, { headers: { authorization: authorizationA } })).status(), 200)
+  assert.equal(
+    (await page.request.get(`${origin}${expensePath}`, { headers: { authorization: authorizationA } })).status(),
+    200,
+  )
   assert.equal(await button('Excluir lançamento').evaluate(e => e === document.activeElement), true)
   await layout(320, 720, 'etapa2-editar-320.png', button('Salvar alterações'))
   await layout(1280, 900, 'etapa2-editar-1280.png', button('Salvar alterações'))
 
-  const deleteWrites = await loseResponse(`**${expensePath}`, 'DELETE', async () => {
-    await button('Excluir lançamento').click()
-    await layout(1280, 900, 'etapa2-excluir-1280.png', dialog)
-    await confirmDelete().click()
-  }, async writes => {
-    await button('Verificar operação').waitFor()
-    assert.equal(writes[0].status, 200)
-    assert.equal(await field('Descrição').inputValue(), 'Rascunho mantido ao cancelar')
-    const receiptRequestWithoutEvidence = async route => {
-      const headers = { ...route.request().headers() }
-      delete headers['x-operation-id']
-      const response = await route.fetch({ headers, maxRetries: 0 })
-      assert.equal(response.status(), 404)
-      await route.fulfill({ response })
-    }
-    await page.route(`**${expensePath}`, receiptRequestWithoutEvidence, { times: 1 })
-    await button('Verificar operação').click()
-    await text('A operação continua sem confirmação. A consulta não comprovou a alteração.').waitFor()
-    await button('Verificar operação').waitFor()
-    assert.equal(await row(expenseName).count(), 1, '404 isolado não confirma a exclusão.')
-    assert.equal(await field('Descrição').inputValue(), 'Rascunho mantido ao cancelar')
-    assert.equal(await button('Verificar operação').isEnabled(), true)
-    await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
-    await button('Verificar operação').click()
-    await page.getByRole('alert').filter({ hasText: 'Lançamento excluído. Não foi possível atualizar o resumo.' }).waitFor()
-    await button('Tentar novamente').click()
-    await text('Nenhum lançamento neste mês.').waitFor()
-    assert.equal(deleteRequests, 1, 'Repetir a consulta não deve reenviar DELETE.')
-  })
+  const deleteWrites = await loseResponse(
+    `**${expensePath}`,
+    'DELETE',
+    async () => {
+      await button('Excluir lançamento').click()
+      await layout(1280, 900, 'etapa2-excluir-1280.png', dialog)
+      await confirmDelete().click()
+    },
+    async writes => {
+      await button('Verificar operação').waitFor()
+      assert.equal(writes[0].status, 200)
+      assert.equal(await field('Descrição').inputValue(), 'Rascunho mantido ao cancelar')
+      const receiptRequestWithoutEvidence = async route => {
+        const headers = { ...route.request().headers() }
+        delete headers['x-operation-id']
+        const response = await route.fetch({ headers, maxRetries: 0 })
+        assert.equal(response.status(), 404)
+        await route.fulfill({ response })
+      }
+      await page.route(`**${expensePath}`, receiptRequestWithoutEvidence, { times: 1 })
+      await button('Verificar operação').click()
+      await text('A operação continua sem confirmação. A consulta não comprovou a alteração.').waitFor()
+      await button('Verificar operação').waitFor()
+      assert.equal(await row(expenseName).count(), 1, '404 isolado não confirma a exclusão.')
+      assert.equal(await field('Descrição').inputValue(), 'Rascunho mantido ao cancelar')
+      assert.equal(await button('Verificar operação').isEnabled(), true)
+      await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
+      await button('Verificar operação').click()
+      await page
+        .getByRole('alert')
+        .filter({ hasText: 'Lançamento excluído. Não foi possível atualizar o resumo.' })
+        .waitFor()
+      await button('Tentar novamente').click()
+      await text('Nenhum lançamento neste mês.').waitFor()
+      assert.equal(deleteRequests, 1, 'Repetir a consulta não deve reenviar DELETE.')
+    },
+  )
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
-  console.log('OK E2: Escape cancela exclusão e restaura foco; DELETE confirmado perdeu resposta; 404 sozinho não confirma; comprovante confirma e falha de releitura repete somente GET.')
+  console.log(
+    'OK E2: Escape cancela exclusão e restaura foco; DELETE confirmado perdeu resposta; 404 sozinho não confirma; comprovante confirma e falha de releitura repete somente GET.',
+  )
 
   await button('Sair').click()
   const authorizationB = await login(b)
   const incomePath = `/v1/transactions/${income.id}`
   const hidden = async (method, path, data, id = randomUUID()) => {
-    const response = await page.request.fetch(`${origin}${path}`, { method, data, headers: { authorization: authorizationB, 'X-Operation-Id': id } })
+    const response = await page.request.fetch(`${origin}${path}`, {
+      method,
+      data,
+      headers: { authorization: authorizationB, 'X-Operation-Id': id },
+    })
     assert.equal(response.status(), 404)
     assert.deepEqual(await response.json(), { code: 'not_found' })
   }
@@ -692,5 +842,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   assert.equal(preserved.status(), 200)
   assert.deepEqual(await preserved.json(), income)
   assert.deepEqual(exceptions, [])
-  console.log('OK E2: dois Bearers reais; B não lê, edita ou exclui receita de A nem lê comprovantes; A preserva registro.')
+  console.log(
+    'OK E2: dois Bearers reais; B não lê, edita ou exclui receita de A nem lê comprovantes; A preserva registro.',
+  )
 }

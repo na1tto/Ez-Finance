@@ -1,0 +1,6 @@
+dist/
+coverage/
+node_modules/
+public/
+src/fonts/
+package-lock.json

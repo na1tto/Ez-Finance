@@ -33,7 +33,7 @@ func TestPublicDiagnosticRoutes(t *testing.T) {
 				nextReason = ""
 			}
 			w := httptest.NewRecorder()
-			routes.ServeHTTP(w, httptest.NewRequest("GET", tc.path, nil))
+			routes.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), "GET", tc.path, nil))
 			var body map[string]string
 			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 				t.Fatal(err)
@@ -44,7 +44,7 @@ func TestPublicDiagnosticRoutes(t *testing.T) {
 			if got, want := w.Body.String(), `{"status":"`+tc.status+`"}`+"\n"; got != want {
 				t.Errorf("body = %q, want %q", got, want)
 			}
-			if w.Header().Get("Content-Type") != "application/json" || w.Header().Get("Cache-Control") != "no-store" {
+			if w.Header().Get("Content-Type") != wantJSONContentType || w.Header().Get("Cache-Control") != wantNoStore {
 				t.Errorf("unexpected response headers: %v", w.Header())
 			}
 			if w.Header().Get("X-Request-ID") == "" {

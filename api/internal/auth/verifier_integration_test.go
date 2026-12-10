@@ -55,7 +55,7 @@ func TestLocalSupabaseSession(t *testing.T) {
 		if err != nil {
 			t.Fatalf("fixture request failed: %s %s", method, path)
 		}
-		defer res.Body.Close()
+		defer func() { _ = res.Body.Close() }()
 		if target != nil && res.StatusCode >= 200 && res.StatusCode < 300 && json.NewDecoder(io.LimitReader(res.Body, maxAuthBody)).Decode(target) != nil {
 			t.Fatalf("invalid fixture response: %s %s", method, path)
 		}

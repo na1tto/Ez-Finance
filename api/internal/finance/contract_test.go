@@ -191,8 +191,9 @@ func (b yamlLines) inline() string {
 func (b yamlLines) enum(t *testing.T) []string {
 	t.Helper()
 	if match := flowEnum.FindStringSubmatch(b.inline()); match != nil {
-		var items []string
-		for _, item := range strings.Split(match[1], ",") {
+		parts := strings.Split(match[1], ",")
+		items := make([]string, 0, len(parts))
+		for _, item := range parts {
 			items = append(items, strings.TrimSpace(item))
 		}
 		return items
@@ -203,7 +204,7 @@ func (b yamlLines) enum(t *testing.T) []string {
 // integer reads a numeric attribute written in flow or block style.
 func (b yamlLines) integer(t *testing.T, name string) int64 {
 	t.Helper()
-	raw := ""
+	var raw string
 	if match := flowNumber(name).FindStringSubmatch(b.inline()); match != nil {
 		raw = match[1]
 	} else {

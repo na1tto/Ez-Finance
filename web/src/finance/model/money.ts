@@ -1,7 +1,9 @@
 export function parseAmount(value: string) {
   const grouped = /^(\d{1,3}(?:\.\d{3})+),(\d{1,2})$/.exec(value.trim())
   const parts = grouped ?? /^(\d+)(?:[,.](\d{1,2}))?$/.exec(value.trim())
-  return parts ? Number(parts[1].replaceAll('.', '')) * 100 + Number((parts[2] ?? '').padEnd(2, '0')) : null
+  if (!parts) return null
+  const [, whole = '', fraction = ''] = parts
+  return Number(whole.replaceAll('.', '')) * 100 + Number(fraction.padEnd(2, '0'))
 }
 
 const integer = new Intl.NumberFormat('pt-BR')

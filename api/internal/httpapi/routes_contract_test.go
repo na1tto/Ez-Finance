@@ -33,7 +33,11 @@ func TestRoutesMatchOpenAPI(t *testing.T) {
 	}
 
 	var mounted []string
-	err = chi.Walk(New(Dependencies{}).Routes().(chi.Routes), func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+	routes, ok := New(Dependencies{}).Routes().(chi.Routes)
+	if !ok {
+		t.Fatal("expected a Chi router")
+	}
+	err = chi.Walk(routes, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		mounted = append(mounted, method+" "+route)
 		return nil
 	})

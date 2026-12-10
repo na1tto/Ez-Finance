@@ -20,18 +20,66 @@ export function App() {
     clearArea()
     void auth.signOut()
   }
-  return <main className={`stage min-h-screen bg-(--canvas) text-(--ink) ${identity ? '' : 'p-[clamp(1rem,4vw,2.5rem)]'}`}>
-    {callback ? <AuthFrame><CallbackScreen verify={auth.verify} message={auth.failure} /></AuthFrame>
-      : identity ? <FinanceScreen key={identity.epoch} email={identity.session.user.email} token={identity.session.access_token}
-      lifetime={identity.lifetime.signal} expire={auth.expire} signOut={signOut} />
-      : configurationError || auth.pending || auth.verifyingError ? <section className={entrance} aria-labelledby="session-title">
-        <div className="mb-8"><Brand /></div>
-        <h1 className={title} id="session-title">Acesso à conta</h1>
-        {configurationError || auth.verifyingError ? <p className={feedback} role="alert">{configurationError || auth.failure}</p>
-          : <p className={intro} role="status">Verificando sessão…</p>}
-        {auth.verifyingError ? <div className={dialogActions}><button className={primary} onClick={auth.retry}>Tentar novamente</button>
-          <button className={secondary} onClick={() => { void auth.signOut() }}>Voltar para a entrada</button></div> : null}
-      </section> : <AuthFrame><AccessScreen signIn={auth.signIn} signUp={auth.signUp} message={auth.failure} /></AuthFrame>}
-    {!identity && <footer className="mx-auto mt-6 w-fit text-sm"><a className="inline-flex min-h-11 items-center px-2" href="/diagnostico">Diagnóstico local</a></footer>}
-  </main>
+  return (
+    <main className={`stage min-h-screen bg-(--canvas) text-(--ink) ${identity ? '' : 'p-[clamp(1rem,4vw,2.5rem)]'}`}>
+      {callback ? (
+        <AuthFrame>
+          <CallbackScreen verify={auth.verify} message={auth.failure} />
+        </AuthFrame>
+      ) : identity ? (
+        <FinanceScreen
+          key={identity.epoch}
+          email={identity.session.user.email}
+          token={identity.session.access_token}
+          lifetime={identity.lifetime.signal}
+          expire={auth.expire}
+          signOut={signOut}
+        />
+      ) : configurationError || auth.pending || auth.verifyingError ? (
+        <section className={entrance} aria-labelledby="session-title">
+          <div className="mb-8">
+            <Brand />
+          </div>
+          <h1 className={title} id="session-title">
+            Acesso à conta
+          </h1>
+          {configurationError || auth.verifyingError ? (
+            <p className={feedback} role="alert">
+              {configurationError || auth.failure}
+            </p>
+          ) : (
+            <p className={intro} role="status">
+              Verificando sessão…
+            </p>
+          )}
+          {auth.verifyingError ? (
+            <div className={dialogActions}>
+              <button className={primary} onClick={auth.retry}>
+                Tentar novamente
+              </button>
+              <button
+                className={secondary}
+                onClick={() => {
+                  void auth.signOut()
+                }}
+              >
+                Voltar para a entrada
+              </button>
+            </div>
+          ) : null}
+        </section>
+      ) : (
+        <AuthFrame>
+          <AccessScreen signIn={auth.signIn} signUp={auth.signUp} message={auth.failure} />
+        </AuthFrame>
+      )}
+      {!identity && (
+        <footer className="mx-auto mt-6 w-fit text-sm">
+          <a className="inline-flex min-h-11 items-center px-2" href="/diagnostico">
+            Diagnóstico local
+          </a>
+        </footer>
+      )}
+    </main>
+  )
 }

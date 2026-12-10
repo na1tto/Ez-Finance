@@ -40,12 +40,32 @@ function Invoke-LocalSupabase([string[]]$Arguments) {
 }
 
 function Get-LocalDockerEndpoint {
-    if ($env:DOCKER_HOST -or $env:DOCKER_TLS_VERIFY -or $env:DOCKER_CERT_PATH) { throw 'Unset Docker endpoint overrides; use local Docker Desktop.' }
+    if ($env:DOCKER_HOST -or $env:DOCKER_TLS_VERIFY -or $env:DOCKER_CERT_PATH) { throw 'Unset Docker endpoint overrides; use the local Docker daemon.' }
     $context = Invoke-Checked docker @('context', 'show')
     if (!$context) { throw 'Cannot verify local Docker context.' }
     $endpoint = Invoke-Checked docker @('context', 'inspect', '--format', '{{.Endpoints.docker.Host}}', $context)
-    if ($endpoint -cnotin 'npipe:////./pipe/docker_engine','npipe:////./pipe/dockerDesktopLinuxEngine') { throw 'Expected local Docker Desktop named pipe.' }
+    Assert-LocalDockerEndpoint $endpoint $IsWindows
     return $endpoint
+}
+
+function Assert-LocalDockerEndpoint([string]$Endpoint, [bool]$WindowsHost) {
+    if ($WindowsHost) {
+        if ($Endpoint -cnotin 'npipe:////./pipe/docker_engine','npipe:////./pipe/dockerDesktopLinuxEngine') { throw 'Expected local Docker Desktop named pipe.' }
+    } else {
+        if ($Endpoint -cne 'unix:///var/run/docker.sock') { throw 'Expected the local Docker socket /var/run/docker.sock.' }
+        Invoke-Checked test @('-S', '/var/run/docker.sock')
+    }
+}
+
+function Get-LocalScratchDirectory([string]$WindowsFolder, [bool]$WindowsHost = $IsWindows) {
+    if ($env:TMPDIR) { return $env:TMPDIR }
+    if ($WindowsHost) { return (Join-Path $env:LOCALAPPDATA $WindowsFolder) }
+    return [IO.Path]::GetTempPath()
+}
+
+function Get-LocalExecutableName([string]$Name, [bool]$WindowsHost = $IsWindows) {
+    if ($WindowsHost) { return "$Name.exe" }
+    return $Name
 }
 
 function Get-LocalContainer([string]$Endpoint, [string]$Service, [string]$ContainerPort, [string]$HostPort) {

@@ -2,36 +2,43 @@
 
 ## Gate de pull request
 
-O workflow [Check](../.github/workflows/check.yml) usa `ubuntu-24.04` nos eventos `push`, `pull_request` e `workflow_dispatch`. A execução mais nova cancela a anterior do mesmo workflow/ref. O token tem apenas `contents: read` e o checkout não persiste credenciais. Não há etapa de publicação, uso de secrets do repositório nem provisionamento de Supabase.
+O workflow [Check](../.github/workflows/check.yml) executa em `push`, `pull_request` e `workflow_dispatch`. A execução mais nova cancela a anterior do mesmo workflow/ref. O token tem `contents: read` e o checkout descarta as credenciais. O check `ci-ok` exige sucesso dos jobs Go, web, repositório, Windows, segurança e segredos.
 
-A referência é o [audit.yaml do Go-Social no commit `86481b9`](https://github.com/na1tto/go-social/blob/86481b9d9e86d25186263f4ff013363d793fe107/.github/workflows/audit.yaml): verificar dependências, compilar, rodar vet e testar com `-race`. No Ez-Finance essas verificações ficam no Makefile, junto ao gate web e dos helpers. Não foram copiados actions antigos, filtro só em `main` nem instalação de `staticcheck@latest`. Staticcheck, varredura de vulnerabilidades e limite de cobertura não fazem parte deste gate.
+| Job | Verificações |
+| --- | --- |
+| `go` | `make ci-go RACE=-race` verifica formatação, módulos, build, testes e vet. A tag `integration` entra no vet, na compilação dos testes e no golangci-lint. O job publica JUnit e um resumo dos resultados. |
+| `web` | Instala o lockfile de `web/` com `npm ci --prefix web` e executa `make ci-web`. |
+| `repo` | `make ci-repo` valida helpers, hashes Supabase e sintaxe dos módulos E2E. O job também roda actionlint, PSScriptAnalyzer (erros) e Spectral. Em PRs, oasdiff e Commitlint usam o merge-base com a branch de destino. |
+| `windows` | A matriz roda a formatação Go e os testes dos helpers no Windows. |
+| `security` | `make ci-security` roda govulncheck e o audit npm da web com limiar alto. |
+| `secrets` | Gitleaks verifica o histórico obtido no checkout e oculta valores sensíveis da saída. |
 
-### Ferramentas e dependências
+O workflow lê a versão Go de `api/go.mod` (toolchain 1.26.12). Os jobs Go e segurança incluem `api/go.sum` e `api/tools.sum` na chave do cache. O Node 22.18.0 é fixado no workflow. O cache npm guarda downloads e cada job instala as dependências de que precisa. Go testa cobertura por pacote: 90% em `finance`, `receipts` e `httpapi`, 70% nos demais pacotes aplicáveis. `db` tem cobertura medida no job de integração com PostgreSQL.
 
-- Go vem de `api/go.mod` (1.25.3); o cache de módulos e build usa `api/go.sum`. `make check` roda `go mod download` e `go mod verify` antes dos testes no fluxo sequencial. O cache não substitui a verificação.
-- Node 22.18.0 é fixado no workflow. `npm ci --prefix web` instala a árvore de `web/package-lock.json` em toda execução; a action restaura o cache de downloads npm, não `node_modules`. O lockfile da raiz fixa o CLI Supabase 2.120.0, que o gate rápido não instala. A dependência npm do Playwright está no lock web, mas o gate não instala nem inicia Chromium.
-- GNU Make, GCC e `pwsh` vêm da [imagem Ubuntu 24.04 do GitHub](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md). O job registra as versões e habilita CGO para `-race`. Os helpers exigem PowerShell 7.2+; nesse gate eles só validam formato, sintaxe e lógica com doubles, sem acionar o Docker.
-- O cache vazio requer acesso aos registros npm e Go. Não é um gate offline ponta a ponta. Nenhum cache deve carregar `.env`, DSNs, tokens de usuário ou estado do banco.
+O módulo `api/go.mod` resolve as dependências da aplicação. `api/tools.mod` fixa `golangci-lint` v2.11.4, `gotestsum` v1.13.0 e `govulncheck` v1.10.0 em um grafo separado. Os comandos `go tool -modfile=tools.mod` usam esse grafo para executar as ferramentas. Use `make ci-security-go` para verificar somente as vulnerabilidades da API.
 
-Reprodução a partir da raiz, com as ferramentas no PATH (em Git Bash ou Bash no Ubuntu):
+O atualizador Go do Dependabot lê `go.mod` e `go.sum`. Atualize `tools.mod` manualmente com `go -C api get -tool -modfile=tools.mod <pacote-do-comando>@<versão>`, rode `make ci-go` e `make ci-security-go` e versione `api/tools.mod` com `api/tools.sum`. [Implementação do atualizador Go](https://github.com/dependabot/dependabot-core/blob/main/go_modules/lib/dependabot/go_modules/file_fetcher.rb)
+
+`make check` executa `ci-go`, `ci-web` e `ci-repo`. Com dependências já instaladas e caches populados, o gate rápido roda sem Docker ou serviços externos. Caches vazios exigem acesso aos registros de dependências.
 
 ```sh
 npm ci --prefix web
+make check
+# Opcional, com GCC para o detector de corridas
 CGO_ENABLED=1 make check RACE=-race
 ```
 
-O alvo verifica formatação Go sem reescrever arquivos, integridade dos módulos, sintaxe e comportamento dos helpers, sintaxe do runner web, testes Go sem a tag `integration`, vet/build Go, testes da lógica financeira web, typecheck e bundle Vite. Não prova migrations, RLS real, login real, navegador, proxy publicado ou prontidão em produção.
 
 ### Insumos versionados no checkout
 
 O commit de fundação `4c52a4d` versiona os insumos do fluxo local e do gate: `Makefile`, helpers em `scripts/`, manifests/lockfile da raiz, exemplos sem segredos, configuração/migrations/testes de `supabase/` e documentação, além das alterações Go e web. O workflow já estava em `08f1488`. O job usa somente esse conteúdo do checkout e as ferramentas/dependências documentadas. `AGENTS.md` continua ignorado por decisão do projeto e não é dependência do job. Nunca inclua `.env` privados.
 
 ```sh
-git ls-files -- .github Makefile README.md api/go.mod api/go.sum web/package.json web/package-lock.json scripts supabase package.json package-lock.json docs
+git ls-files -- .github Makefile README.md api/go.mod api/go.sum api/tools.mod api/tools.sum web/package.json web/package-lock.json scripts supabase package.json package-lock.json docs
 git ls-files --others --exclude-standard -- .github Makefile scripts supabase package.json package-lock.json docs
 ```
 
-### Evidência desta revisão
+### Evidência da fundação do CI
 
 Os resultados da fundação também estão registrados no [relatório histórico de prova](historico/prova-fundacao-engenharia.md).
 
@@ -46,21 +53,29 @@ Os resultados da fundação também estão registrados no [relatório histórico
 
 O gate passou, mas `npm --prefix web audit` online reportou três alertas nas dependências atuais: `postcss-selector-parser` (moderado), `source-map-js` e `vite` (altos). A reinstalação offline não valida advisories. Revisar os alertas separadamente antes de publicar; esta revisão não alterou lockfiles.
 
-### GitHub Actions executado
+### Primeira execução no GitHub Actions
 
 Em **2 de dezembro de 2026**, o push autorizado do commit `4c52a4ddfea98902deb0e6f0a2f012113ab8445c` para `main` disparou o workflow Check. A [execução 46801755069](https://github.com/na1tto/Ez-Finance/actions/runs/46801755069) terminou com **success**, assim como o job **Go e web sem banco** e todos os seus passos. O resultado foi lido pela API do GitHub para o SHA exato, e os logs do job também foram conferidos.
 
 Os logs confirmam Go **1.25.3 linux/amd64**, Node **22.18.0**, 26 assertions PowerShell, três testes do contrato smoke, integridade dos módulos Go, testes com `-race`, vet/build, três testes financeiros web, typecheck e bundle Vite. Os passos finais salvaram os caches Go e npm. O audit npm repetiu os três alertas preexistentes; não houve alteração automática de dependências. A prova remota cobre o gate sem banco, não SQL/RLS real, navegador ou deploy. Não promover a integração a gate antes da prova abaixo.
 
-## Integração: job não habilitado
+## Integração e E2E
 
-| Prova local | O que verifica | O que falta no Ubuntu |
-| --- | --- | --- |
-| `make test-sql` | `supabase test db --local`: os dois arquivos pgTAP em `supabase/tests/` exercitam regras, grants/RLS e o UUID de criação; as transações de teste fazem rollback. | CLI 2.120.0 instalado pelo lock da raiz, Docker Linux local, Postgres 17 e migrations em uma stack vazia. O wrapper atual também exige o named pipe do Docker Desktop. |
-| `make integration` | RLS via login dedicado e operações HTTP reais de despesa, resumo e CRUD; usa testes Go com tag `integration` e `-count=1`. | Adaptar a guarda compartilhada de `scripts/local.ps1` para o socket Unix do runner, sem aceitar TCP/SSH remotos ou remover checagens do projeto, contêineres, portas e ID imutável. Verificar setup e remoção das fixtures do mesmo run. |
-| `make test-web`, `make test-web-stage2` | Chromium com Auth local, Vite, API Go e PostgreSQL. O estágio 2 cobre edição/exclusão, resposta perdida e isolamento cruzado. | Além da guarda PowerShell, adaptar a segunda checagem de named pipe no `.mjs`, usar diretório temporário Linux em vez do fallback `LOCALAPPDATA` e tratar o nome do binário `api.exe` e o encerramento dos filhos de forma portátil. Instalar Chromium e libs com `npm --prefix web exec -- playwright install --with-deps chromium`; validar o contexto persistente com extensão de zoom. |
+O workflow [Integração local](../.github/workflows/integration.yml) roda diariamente às 05h17 UTC e aceita disparo manual. Os jobs ficam fora de `ci-ok` durante a observação das execuções.
 
-Antes de habilitar um job separado, demonstrar em Ubuntu limpo: instalar as dependências pelos lockfiles; usar diretório de trabalho explícito do clone e daemon próprio do runner; subir projeto `ez-finance-go` com loopback Auth `55321` e PostgreSQL `55322`, sem vínculo remoto e sem dados prévios; conferir prontidão e histórico, rodar SQL e depois as provas Go e de navegador. Reservar as portas dos serviços e dos cinco listeners do runner de navegador; a sessão web exige Auth local na porta `55321`. Capturar o status do CLI sem imprimi-lo, repassar a chave administrativa **gerada pela stack** somente ao provisionador de fixtures e nunca ao navegador, API ou logs. Usar contas fictícias e logins temporários marcados; verificar ausência das fixtures e encerrar apenas a stack descartável mesmo em caso de falha. Não resetar ou usar um projeto existente. Veja também o [guia local](desenvolvimento.md).
+| Alvo | Prova |
+| --- | --- |
+| `make ci-integration` | Sobe o Supabase no daemon descartável, roda os testes pgTAP, as provas Go de RLS e HTTP e o smoke HTTP. As provas Go registram a cobertura de `internal/db` por suíte. |
+| `make ci-e2e` | Roda as jornadas principal, Stage 2 e piloto Wallet no Chromium, seguidas da confirmação de cadastro com GoTrue e Mailpit. Quando uma jornada de navegador falha, o job publica os diagnósticos gerados pelo Playwright. |
+
+Cada job do GitHub tem seu próprio daemon local. O wrapper exige ausência de contêineres, volumes e rede do projeto antes de subir `ez-finance-go` e tenta parar apenas esse projeto mesmo se a inicialização ou os testes falharem. As guardas aceitam os named pipes do Docker Desktop no Windows e `unix:///var/run/docker.sock` no Linux. Elas rejeitam overrides de host/TLS/credenciais e continuam validando o ID imutável, o nome do projeto e os bindings dos contêineres.
+
+Para reproduzir as provas numa stack local que já está rodando, use `make test-sql`, `make integration`, `make smoke` e `make test-web-stage2-pilot` sequencialmente. A prova `make test-signup` usa um projeto descartável independente. O runner verifica o status do CLI sem imprimir as chaves e entrega a chave administrativa só ao provisionador de fixtures. Confira as portas e veja o [guia local](desenvolvimento.md).
+
+
+Na validação local, Windows e Ubuntu 24.04 no WSL passaram os 63 testes pgTAP e as quatro suítes Go. No WSL também passaram o smoke HTTP e as jornadas Chromium principal, Stage 2 e piloto Wallet, incluindo o zoom de 200%. Uma página de teste separada confirmou a geração do screenshot e do arquivo de trace. As provas limparam as fixtures e mantiveram a stack compartilhada saudável.
+
+Ainda falta observar a primeira execução dos jobs em runners descartáveis do GitHub. Essa execução cobre a subida e a parada pelo wrapper de CI, o cadastro real em projeto separado e o upload dos artefatos em falha.
 
 ## Contrato do futuro deploy
 

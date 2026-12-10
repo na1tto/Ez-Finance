@@ -1,3 +1,4 @@
+// Command api serves the Ez-Finance HTTP API.
 package main
 
 import (
@@ -13,6 +14,8 @@ import (
 
 const sessionVerificationTimeout = 2 * time.Second
 
+var errAuthDisabled = errors.New("session verification is disabled")
+
 type dbConfig struct {
 	dsn      string
 	maxOpen  int
@@ -24,7 +27,7 @@ func loadSessionVerifier() (*auth.Verifier, error) {
 	baseURL, hasURL := os.LookupEnv("SUPABASE_URL")
 	publicKey, hasKey := os.LookupEnv("SUPABASE_PUBLIC_KEY")
 	if !hasURL && !hasKey {
-		return nil, nil
+		return nil, errAuthDisabled
 	}
 	verifier, err := auth.New(baseURL, publicKey, sessionVerificationTimeout)
 	switch {
@@ -41,7 +44,7 @@ func loadDBConfig() (dbConfig, error) {
 	dsn, exists := os.LookupEnv("DATABASE_URL")
 	if !exists {
 		var err error
-		dsn, err = env.ReadFileValue(".env", "DATABASE_URL")
+		dsn, err = env.ReadDotEnvValue("DATABASE_URL")
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return dbConfig{}, errors.New("DATABASE_URL: could not read .env")
 		}

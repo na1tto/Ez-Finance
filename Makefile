@@ -18,6 +18,7 @@ setup:
 	npm ci
 	npm --prefix web ci
 	go -C api mod download
+	go -C api mod download -modfile=tools.mod
 ifeq ($(BROWSER),1)
 	@$(LOCAL) install-browser
 endif
@@ -77,10 +78,33 @@ web:
 	@$(LOCAL) web
 
 # Gate
-.PHONY: check format test-helpers verify-go-modules test test-api test-web-unit build build-api build-web
+.PHONY: check ci-go ci-web ci-repo ci-security ci-security-go format test-helpers verify-go-modules test test-api test-web-unit build build-api build-web
 
 # Executar as verificações offline.
-check: format test-helpers verify-go-modules test build
+check: ci-go ci-web ci-repo
+
+ci-go: format verify-go-modules build-api
+	@$(PWSH) -NoLogo -NoProfile -File scripts/check-go-coverage.ps1 $(RACE)
+	go -C api vet ./...
+	go -C api vet -tags=integration ./...
+	go -C api test -tags=integration -run "^$$" ./...
+	go -C api tool -modfile=tools.mod golangci-lint run ./...
+
+# Gate web (sem Docker): formatação, ESLint sem avisos, tipos, Vitest com cobertura e bundle.
+ci-web:
+	npm --prefix web run format:check
+	npm --prefix web run lint
+	npm --prefix web run test:coverage
+	npm --prefix web run build
+
+ci-repo: test-helpers
+	@$(PWSH) -NoLogo -NoProfile -File scripts/check-repo.ps1
+
+ci-security: ci-security-go
+	npm --prefix web audit --audit-level=high
+
+ci-security-go:
+	go -C api tool -modfile=tools.mod govulncheck ./...
 
 # Conferir a formatação Go.
 format:
@@ -94,6 +118,8 @@ test-helpers:
 verify-go-modules:
 	go -C api mod download
 	go -C api mod verify
+	go -C api mod download -modfile=tools.mod
+	go -C api mod verify -modfile=tools.mod
 
 # Executar os testes unitários.
 test: test-api test-web-unit
@@ -105,7 +131,7 @@ test-api:
 
 # Executar os testes unitários web.
 test-web-unit:
-	node --experimental-strip-types --test web/tests/unit/finance.test.mjs web/tests/unit/categories-consistency.test.mjs
+	npm --prefix web test
 
 # Compilar API e web.
 build: build-api build-web
@@ -119,7 +145,13 @@ build-web:
 	npm --prefix web run build
 
 # Provas locais
-.PHONY: test-sql integration test-rls test-expenses test-monthly test-transactions test-signup test-web-signup test-web test-web-stage2 test-web-stage2-pilot smoke
+.PHONY: ci-integration ci-e2e test-sql integration test-rls test-expenses test-monthly test-transactions test-signup test-web-signup test-web test-web-stage2 test-web-stage2-pilot smoke
+
+ci-integration:
+	@$(PWSH) -NoLogo -NoProfile -File scripts/ci-stack.ps1 integration
+
+ci-e2e:
+	@$(PWSH) -NoLogo -NoProfile -File scripts/ci-stack.ps1 e2e
 
 # Executar os testes pgTAP.
 test-sql:

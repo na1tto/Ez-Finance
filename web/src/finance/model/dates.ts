@@ -1,8 +1,15 @@
-const civilClock = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
+const civilClock = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
 export const today = () => civilClock.format(new Date())
 
 const monthFormatter = new Intl.DateTimeFormat('pt-BR', {
-  month: 'long', year: 'numeric', timeZone: 'UTC',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
 })
 const dayFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' })
 export const monthLabel = (month: string) => monthFormatter.format(new Date(`${month}-01T00:00:00Z`))
@@ -11,5 +18,5 @@ export const dayLabel = (day: string) => dayFormatter.format(new Date(`${day}T00
 export function moveMonth(month: string, offset: -1 | 1) {
   const index = Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1 + offset
   if (index < 12 || index >= 120000) return month
-  return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String(index % 12 + 1).padStart(2, '0')}`
+  return `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}`
 }

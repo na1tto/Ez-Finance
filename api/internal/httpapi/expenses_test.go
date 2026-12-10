@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -14,9 +15,16 @@ import (
 	_ "time/tzdata"
 
 	"ez-finance/api/internal/auth"
-	"ez-finance/api/internal/db"
 	"ez-finance/api/internal/finance"
 )
+
+const wantJSONContentType = "application/json"
+const wantBearerChallenge = "Bearer"
+
+const wantNoStore = "no-store"
+
+//nolint:gosec // G101: a.b.c is a deliberately unsigned synthetic Auth fixture.
+const validBearerFixture = "Bearer a.b.c"
 
 const expenseJSON = `{"id":"41992281-26da-4400-89cc-52117832c18e","description":"Almoço","amountCents":1,` +
 	`"occurredOn":"2000-01-01","categoryId":"expense-food"}`
@@ -59,7 +67,7 @@ func TestCreateExpenseContract(t *testing.T) {
 					return in, tc.created, tc.storeErr
 				},
 			})
-			req := httptest.NewRequest(http.MethodPost, "/v1/expenses", strings.NewReader(tc.body))
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/expenses", strings.NewReader(tc.body))
 			res := httptest.NewRecorder()
 			app.Routes().ServeHTTP(res, req)
 			if !verified || stored != (tc.status != 400 && tc.status != 401) {
@@ -72,7 +80,7 @@ func TestCreateExpenseContract(t *testing.T) {
 			if res.Code != tc.status || res.Body.String() != want+"\n" {
 				t.Fatalf("got HTTP %d %s, want HTTP %d %s", res.Code, res.Body, tc.status, want)
 			}
-			if tc.status == 401 && res.Header().Get("WWW-Authenticate") != "Bearer" {
+			if tc.status == 401 && res.Header().Get("WWW-Authenticate") != wantBearerChallenge {
 				t.Error("missing Bearer challenge")
 			}
 		})
@@ -138,21 +146,23 @@ func TestCreateExpenseErrors(t *testing.T) {
 	}{
 		{name: "missing session", body: expenseJSON, status: 401, code: "invalid_session"},
 		{name: "malformed session", token: "Bearer bad", body: expenseJSON, status: 401, code: "invalid_session"},
-		{name: "rejected session", token: "Bearer a.b.c", upstream: 403, body: expenseJSON, status: 401, code: "invalid_session"},
-		{name: "auth unavailable", token: "Bearer a.b.c", upstream: 502, body: expenseJSON, status: 503, code: "unavailable"},
-		{name: "no auth configured", token: "Bearer a.b.c", body: expenseJSON, status: 503, code: "unavailable"},
-		{name: "invalid input", token: "Bearer a.b.c", upstream: 200, body: `{}`, status: 400, code: "invalid_input"},
-		{name: "caller supplied owner", token: "Bearer a.b.c", upstream: 200, status: 400, code: "invalid_input",
+		{name: "rejected session", token: validBearerFixture, upstream: 403, body: expenseJSON, status: 401, code: "invalid_session"},
+		{name: "auth unavailable", token: validBearerFixture, upstream: 502, body: expenseJSON, status: 503, code: "unavailable"},
+		{name: "no auth configured", token: validBearerFixture, body: expenseJSON, status: 503, code: "unavailable"},
+		{name: "invalid input", token: validBearerFixture, upstream: 200, body: `{}`, status: 400, code: "invalid_input"},
+		{name: "caller supplied owner", token: validBearerFixture, upstream: 200, status: 400, code: "invalid_input",
 			body: strings.TrimSuffix(expenseJSON, "}") + `,"userId":"41992281-26da-4400-89cc-52117832c18e"}`},
-		{name: "DB unavailable", token: "Bearer a.b.c", upstream: 200, body: expenseJSON, status: 503, code: "unavailable"},
+		{name: "DB unavailable", token: validBearerFixture, upstream: 200, body: expenseJSON, status: 503, code: "unavailable"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var sessions *auth.Verifier
 			if tc.upstream != 0 {
-				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 					w.WriteHeader(tc.upstream)
-					fmt.Fprint(w, `{"id":"73aa2281-26da-4400-89cc-52117832c18e"}`)
+					if _, err := fmt.Fprint(w, `{"id":"73aa2281-26da-4400-89cc-52117832c18e"}`); err != nil {
+						t.Error("could not write fixture Auth response")
+					}
 				}))
 				t.Cleanup(server.Close)
 				var err error
@@ -161,31 +171,26 @@ func TestCreateExpenseErrors(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			const dsn = "postgres://fixture:***@127.0.0.1:1/postgres?sslmode=disable&connect_timeout=1"
-			pool, err := db.OpenPool(dsn, 1, 1, time.Minute)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { pool.Close() })
-			store := db.NewStore(pool)
 			app := New(Dependencies{
 				Logger:        slog.New(slog.NewJSONHandler(io.Discard, nil)),
 				VerifySession: sessions.Verify,
-				CreateExpense: store.CreateExpense,
+				CreateExpense: func(context.Context, string, finance.Transaction) (finance.Transaction, bool, error) {
+					return finance.Transaction{}, false, errors.New("fixture store unavailable")
+				},
 			})
-			req := httptest.NewRequest(http.MethodPost, "/v1/expenses", strings.NewReader(tc.body))
-			req.Header.Set("Content-Type", "application/json")
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/expenses", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", wantJSONContentType)
 			if tc.token != "" {
 				req.Header.Set("Authorization", tc.token)
 			}
 			res := httptest.NewRecorder()
 			app.Routes().ServeHTTP(res, req)
 			var body map[string]string
-			err = json.Unmarshal(res.Body.Bytes(), &body)
+			err := json.Unmarshal(res.Body.Bytes(), &body)
 			if res.Code != tc.status || err != nil || len(body) != 1 || body["code"] != tc.code {
 				t.Fatalf("got HTTP %d %q; want HTTP %d code %q", res.Code, res.Body.String(), tc.status, tc.code)
 			}
-			if res.Header().Get("Content-Type") != "application/json" || res.Header().Get("Cache-Control") != "no-store" {
+			if res.Header().Get("Content-Type") != wantJSONContentType || res.Header().Get("Cache-Control") != wantNoStore {
 				t.Fatal("expected JSON without cache")
 			}
 		})

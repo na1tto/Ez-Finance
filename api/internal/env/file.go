@@ -6,13 +6,14 @@ import (
 	"strings"
 )
 
-// ReadFileValue reads a literal KEY=value entry without changing the process environment.
-func ReadFileValue(path, key string) (string, error) {
-	file, err := os.Open(path)
+// ReadDotEnvValue reads a literal KEY=value entry from .env without changing the process environment.
+func ReadDotEnvValue(key string) (string, error) {
+	file, err := os.Open(".env")
 	if err != nil {
 		return "", err
 	}
-	defer file.Close()
+	// Read-only file: preserve the scanner result after cleanup.
+	defer func() { _ = file.Close() }()
 
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {

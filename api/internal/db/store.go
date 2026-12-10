@@ -13,6 +13,7 @@ type Store struct {
 	receipts *receipts.Registry
 }
 
+// NewStore uses the supplied pool for financial operations.
 func NewStore(pool *sql.DB) *Store {
 	return &Store{
 		pool:     pool,

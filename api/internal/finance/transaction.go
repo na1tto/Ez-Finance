@@ -6,6 +6,7 @@ import (
 	"time"
 )
 
+// Transaction kinds identify which category catalog applies.
 const (
 	IncomeKind  = "income"
 	ExpenseKind = "expense"
@@ -14,6 +15,7 @@ const (
 // maxAmountCents is the largest amount a single transaction may carry.
 const maxAmountCents = 99_999_999
 
+// Operation errors distinguish conflicts and missing records.
 var (
 	ErrCreateConflict      = errors.New("transaction UUID conflict")
 	ErrTransactionNotFound = errors.New("transaction or operation receipt not found")
@@ -29,6 +31,7 @@ type TransactionFields struct {
 	CategoryID  string
 }
 
+// Transaction combines the record identifier and its financial fields.
 type Transaction struct {
 	ID string
 	TransactionFields
@@ -40,11 +43,13 @@ type Operation struct {
 	OperationID string
 }
 
+// Replacement carries the operation and the complete new field values.
 type Replacement struct {
 	Operation
 	Fields TransactionFields
 }
 
+// OperationReceipt identifies a completed transaction mutation.
 type OperationReceipt struct {
 	Operation
 	Method string
@@ -58,6 +63,7 @@ func NormalizeID(id string) (string, bool) {
 	return strings.ToLower(id), true
 }
 
+// NormalizeTransactionFields validates and canonicalizes editable transaction fields.
 func NormalizeTransactionFields(input TransactionFields, now time.Time) (TransactionFields, bool) {
 	var categoryOK bool
 	switch input.Kind {

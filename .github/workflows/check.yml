@@ -13,38 +13,162 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Go e web sem banco
+  go:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Configurar Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: api/go.mod
-          cache: true
-          cache-dependency-path: api/go.sum
-      - name: Configurar Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+          cache-dependency-path: |
+            api/go.sum
+            api/tools.sum
+      - run: make ci-go RACE=-race
+        env:
+          CGO_ENABLED: '1'
+          GO_TEST_JUNIT: ${{ runner.temp }}/go-junit.xml
+      - name: Resumir os testes Go
+        if: always()
+        shell: pwsh
+        run: ./scripts/summarize-go-tests.ps1 -JUnit (Join-Path $env:RUNNER_TEMP 'go-junit.xml')
+      - name: Publicar relatório dos testes Go
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: go-junit
+          path: ${{ runner.temp }}/go-junit.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22.18.0'
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Conferir ferramentas do runner
+      - run: npm ci --prefix web
+      - run: make ci-web
+
+  repo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.18.0'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: make ci-repo
+      - name: Validar workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Validar scripts PowerShell
+        shell: pwsh
         run: |
-          go version
-          node --version
-          npm --version
-          make --version
-          gcc --version
-          pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
-      - name: Instalar dependências web
-        run: npm ci --prefix web
-      - name: Validar Go e web
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Repository PSGallery -Scope CurrentUser -Force
+          ./scripts/check-powershell.ps1
+      - run: npm ci --ignore-scripts
+      - run: npm run lint:openapi
+      - name: Verificar compatibilidade e mensagens de commit do PR
+        if: github.event_name == 'pull_request'
         env:
-          CGO_ENABLED: '1'
-        run: make check RACE=-race
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          merge_base=$(git merge-base "$BASE" "$HEAD")
+          git show "$merge_base:contracts/openapi.yaml" > "$RUNNER_TEMP/openapi-base.yaml"
+          git show "$HEAD:contracts/openapi.yaml" > "$RUNNER_TEMP/openapi-head.yaml"
+          go run github.com/oasdiff/oasdiff@v1.43.0 breaking --fail-on WARN --allow-external-refs=false \
+            "$RUNNER_TEMP/openapi-base.yaml" "$RUNNER_TEMP/openapi-head.yaml"
+          npm run lint:commits -- --from "$merge_base" --to "$HEAD"
+
+  windows:
+    name: Windows / ${{ matrix.task }}
+    runs-on: windows-2025
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [format, test-helpers]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.task == 'format'
+        with:
+          go-version-file: api/go.mod
+          cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: matrix.task == 'test-helpers'
+        with:
+          node-version: '22.18.0'
+      - shell: pwsh
+        env:
+          DEV_TASK: ${{ matrix.task }}
+        run: ./scripts/dev.ps1 $env:DEV_TASK
+
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: |
+            api/go.sum
+            api/tools.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.18.0'
+      - run: make ci-security
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/go.mod
+          cache: false
+      - run: go run github.com/zricethezav/gitleaks/v8@v8.30.1 git --redact --no-banner .
+
+  ci-ok:
+    needs: [go, web, repo, windows, security, secrets]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Exigir sucesso de todos os jobs
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then
+              printf 'Resultados do gate: %s\n' "$RESULTS" >&2
+              exit 1
+            fi
+          done

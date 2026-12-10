@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"log/slog"
 	"os"
@@ -132,7 +133,7 @@ func TestLoadSessionVerifier(t *testing.T) {
 			}
 		}
 		sessions, err := loadSessionVerifier()
-		if err != nil || sessions != nil {
+		if !errors.Is(err, errAuthDisabled) || sessions != nil {
 			t.Fatalf("degraded config: verifier=%v err=%v", sessions, err)
 		}
 	})

@@ -28,12 +28,12 @@ func TestTransactionRoutesRequireSessionBeforeInput(t *testing.T) {
 	for _, route := range routes {
 		t.Run(route.method, func(t *testing.T) {
 			t.Parallel()
-			req := httptest.NewRequest(route.method, route.path, nil)
+			req := httptest.NewRequestWithContext(t.Context(), route.method, route.path, nil)
 			req.Header.Set("X-Operation-Id", "malformed")
 			res := httptest.NewRecorder()
 			app.Routes().ServeHTTP(res, req)
 			if res.Code != 401 || res.Body.String() != "{\"code\":\"invalid_session\"}\n" ||
-				res.Header().Get("WWW-Authenticate") != "Bearer" {
+				res.Header().Get("WWW-Authenticate") != wantBearerChallenge {
 				t.Fatalf("expected session challenge, got HTTP %d %s", res.Code, res.Body)
 			}
 		})

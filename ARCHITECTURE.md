@@ -264,7 +264,7 @@ flowchart LR
 | Integração Go com Supabase real (tag `integration`) | `api/cmd/api/*_integration_test.go`, `internal/db`, `internal/auth` | `make integration` / `test-rls` / `test-expenses` / `test-monthly` / `test-transactions` | Não |
 | Cadastro com Mailpit em stack descartável | `api/cmd/api/signup_integration_test.go` + `web/tests/signup-real-browser.mjs` | `signup.ps1` em `testdata` do módulo Go (execução direta com PowerShell) | Não |
 | SQL/RLS | `supabase/tests/*.sql` | `make test-sql` | Não |
-| Unitário web | `web/tests/finance.test.mjs` | `make test-web-unit` | Sim |
+| Unitário web | `web/tests/unit/**/*.test.ts(x)` (Vitest) | `make test-web-unit` | Sim |
 | Jornadas de navegador | `web/tests/stage1-*.mjs`, `stage2-browser.mjs`, `piloto-browser.mjs` | `make test-web`, `test-web-stage2`, `test-web-stage2-pilot` | Não |
 | Smoke HTTP | `scripts/smoke-http.mjs` (+ teste com servidor falso) | `make smoke` / `make test-helpers` | Só o teste falso |
 | Helpers PowerShell | `scripts/test-helpers.ps1` | `make test-helpers` | Sim |

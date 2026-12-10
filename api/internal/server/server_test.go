@@ -24,7 +24,9 @@ func TestConfiguredComposition(t *testing.T) {
 		if r.URL.Path != "/auth/v1/user" || r.Header.Get("Authorization") != "Bearer abc.def.ghi" {
 			t.Error("unexpected Auth request")
 		}
-		io.WriteString(w, `{"id":"`+id+`"}`)
+		if _, err := io.WriteString(w, `{"id":"`+id+`"}`); err != nil {
+			t.Error("could not write fixture Auth response")
+		}
 	}))
 	defer upstream.Close()
 	sessions, err := auth.New(upstream.URL, "fixture", 2*time.Second)
@@ -49,7 +51,7 @@ func TestConfiguredComposition(t *testing.T) {
 		{"GET", path, "", id, 404}, {"PUT", path, `{` + fields + `}`, id, 503},
 		{"DELETE", path, "", "569f0829-97da-4ada-863a-49acc091a8cc", 503},
 	} {
-		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+		req := httptest.NewRequestWithContext(t.Context(), tc.method, tc.path, strings.NewReader(tc.body))
 		req.Header.Set("Authorization", "Bearer abc.def.ghi")
 		if tc.op != "" {
 			req.Header.Set("X-Operation-Id", tc.op)
@@ -90,7 +92,7 @@ func TestDegradedComposition(t *testing.T) {
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			for _, headers := range [][]string{nil, {"Bearer abc.def.ghi"}, {"Bearer abc.def.ghi", "Bearer abc.def.ghi"}} {
-				req := httptest.NewRequest(tc.method, tc.path, nil)
+				req := httptest.NewRequestWithContext(t.Context(), tc.method, tc.path, nil)
 				for _, value := range headers {
 					req.Header.Add("Authorization", value)
 				}

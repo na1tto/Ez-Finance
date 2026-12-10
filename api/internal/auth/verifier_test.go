@@ -49,14 +49,16 @@ func TestVerify(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				hits <- struct{}{}
 				if tc.upstream == 0 {
-					w.WriteHeader(500)
+					w.WriteHeader(http.StatusInternalServerError)
 					return
 				}
-				if r.Method != "GET" || r.URL.RequestURI() != "/auth/v1/user" || r.Header.Get("Authorization") != fixtureBearer || r.Header.Get("apikey") != "example-public-key" {
+				if r.Method != http.MethodGet || r.URL.RequestURI() != "/auth/v1/user" || r.Header.Get("Authorization") != fixtureBearer || r.Header.Get("apikey") != "example-public-key" {
 					t.Error("unexpected request to Auth")
 				}
 				w.WriteHeader(tc.upstream)
-				fmt.Fprint(w, tc.body)
+				if _, err := fmt.Fprint(w, tc.body); err != nil {
+					t.Error("could not write fixture response")
+				}
 			}))
 			defer srv.Close()
 			v, err := New(srv.URL+"/", "example-public-key", time.Second)
@@ -78,7 +80,9 @@ func TestVerifyTimeoutAndRequestContext(t *testing.T) {
 	t.Run("timeout while reading response", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
-			w.(http.Flusher).Flush()
+			if err := http.NewResponseController(w).Flush(); err != nil {
+				t.Error("could not flush fixture response")
+			}
 			<-r.Context().Done()
 		}))
 		defer srv.Close()
@@ -92,7 +96,7 @@ func TestVerifyTimeoutAndRequestContext(t *testing.T) {
 	})
 	t.Run("parent cancellation", func(t *testing.T) {
 		started := make(chan struct{})
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { close(started); <-r.Context().Done() }))
+		srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { close(started); <-r.Context().Done() }))
 		defer srv.Close()
 		v, err := New(srv.URL, "public", 5*time.Second)
 		if err != nil {
@@ -122,9 +126,9 @@ func TestVerifyTimeoutAndRequestContext(t *testing.T) {
 
 func TestVerifyDoesNotFollowRedirect(t *testing.T) {
 	reached := make(chan struct{}, 1)
-	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached <- struct{}{} }))
+	target := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { reached <- struct{}{} }))
 	defer target.Close()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, target.URL, 302) }))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, target.URL, http.StatusFound) }))
 	defer srv.Close()
 	v, err := New(srv.URL, "public", time.Second)
 	if err != nil {

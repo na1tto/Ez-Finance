@@ -1,8 +1,9 @@
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { client, signupClient, storageKey } from './client'
+import { signUpWithConfirmation, type AuthResult } from './signup'
 
-export type AuthResult = { kind: 'verified'; neutral?: boolean } | { kind: 'error'; message: string }
+export type { AuthResult } from './signup'
 
 type Identity = { session: Session; lifetime: AbortController; epoch: number }
 
@@ -24,21 +25,29 @@ export function useSession() {
 
   useEffect(() => {
     if (!client) return
-    const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange((event, session) => {
       if (signingOut.current) return
       if (suppressAuthEvent.current) return
       const previous = current.current
       if (event === 'PASSWORD_RECOVERY') session = null
       if (event === 'SIGNED_IN' && confirmationActive.current) return
       if (!session || previous?.session.user.id !== session.user.id) previous?.lifetime.abort()
-      const next = !session ? null : previous && !previous.lifetime.signal.aborted
-        ? { ...previous, session }
-        : { session, lifetime: new AbortController(), epoch: ++epoch.current }
+      const next = !session
+        ? null
+        : previous && !previous.lifetime.signal.aborted
+          ? { ...previous, session }
+          : { session, lifetime: new AbortController(), epoch: ++epoch.current }
       current.current = next
       setIdentity(next)
       setInitialized(true)
     })
-    return () => { subscription.unsubscribe(); current.current?.lifetime.abort(); current.current = null }
+    return () => {
+      subscription.unsubscribe()
+      current.current?.lifetime.abort()
+      current.current = null
+    }
   }, [])
 
   const signOut = useCallback(async (message = '') => {
@@ -54,61 +63,64 @@ export function useSession() {
     try {
       const { error } = await client.auth.signOut({ scope: 'local' })
       if (error) warning = 'A revogação remota não foi confirmada.'
-    } catch { warning = 'A revogação remota não foi confirmada.' }
-    finally {
-      try { localStorage.removeItem(storageKey) } catch { warning = 'O navegador não permitiu limpar o armazenamento.' }
+    } catch {
+      warning = 'A revogação remota não foi confirmada.'
+    } finally {
+      try {
+        localStorage.removeItem(storageKey)
+      } catch {
+        warning = 'O navegador não permitiu limpar o armazenamento.'
+      }
       signingOut.current = false
       setFailure([message, warning].filter(Boolean).join(' '))
       setInitialized(true)
     }
   }, [])
 
-  const expire = useCallback((token: string) => {
-    if (token === current.current?.session.access_token) void signOut('Sua sessão expirou. Entre novamente.')
-  }, [signOut])
+  const expire = useCallback(
+    (token: string) => {
+      if (token === current.current?.session.access_token) void signOut('Sua sessão expirou. Entre novamente.')
+    },
+    [signOut],
+  )
 
   const signUp = useCallback(async (email: string, password: string): Promise<AuthResult> => {
     if (!signupClient) return { kind: 'error', message: 'O cadastro local não está disponível.' }
-    const previousId = current.current?.session.user.id
-    if (previousId) {
+    if (current.current?.session.user.id) {
       return { kind: 'error', message: 'Saia da conta atual antes de iniciar um novo cadastro.' }
     }
-    try {
-      const { data, error } = await signupClient.auth.signUp({
-        email: email.trim(), password,
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
-      })
-      if (error) {
-        if (error.code === 'user_already_exists' || error.code === 'email_exists') return { kind: 'verified', neutral: true }
-        return { kind: 'error', message: error.code === 'weak_password'
-          ? 'A senha não atende aos requisitos configurados. Use 8 ou mais caracteres, com maiúscula, minúscula, número e símbolo.'
-          : 'Não foi possível concluir o cadastro. Verifique os dados e tente novamente.' }
-      }
-      if (data.session) {
-        await signupClient.auth.signOut({ scope: 'local' })
-        return { kind: 'error', message: 'O provedor concluiu o cadastro sem exigir confirmação. O acesso foi bloqueado; revise a configuração local de confirmação.' }
-      }
-      return { kind: 'verified', neutral: true }
-    } catch {
-      return { kind: 'error', message: 'Não foi possível concluir o cadastro. Verifique sua conexão e tente novamente.' }
-    }
+    return signUpWithConfirmation(email, password)
   }, [])
 
   const verify = useCallback(async (tokenHash: string, type: string): Promise<AuthResult> => {
-    if (!client || type !== 'email' || !tokenHash) return { kind: 'error', message: 'O link de confirmação é inválido ou expirou.' }
+    if (!client || type !== 'email' || !tokenHash)
+      return { kind: 'error', message: 'O link de confirmação é inválido ou expirou.' }
     if (current.current) return { kind: 'error', message: 'Saia da conta atual antes de confirmar outro endereço.' }
     await client.auth.getSession()
     const saved = localStorage.getItem(storageKey)
-    if (saved) return { kind: 'error', message: 'Há uma sessão anterior neste navegador. Saia antes de confirmar outro endereço; nenhum usuário será substituído.' }
+    if (saved)
+      return {
+        kind: 'error',
+        message:
+          'Há uma sessão anterior neste navegador. Saia antes de confirmar outro endereço; nenhum usuário será substituído.',
+      }
     const revision = ++authRevision.current
     let confirmed = false
     try {
       confirmationActive.current = true
       suppressAuthEvent.current = true
       const { data, error } = await client.auth.verifyOtp({ token_hash: tokenHash, type: 'email' })
-      if (error || !data.user || revision !== authRevision.current) return { kind: 'error', message: 'O link é inválido, expirou ou já foi utilizado. Solicite uma nova confirmação.' }
+      if (error || !data.user || revision !== authRevision.current)
+        return {
+          kind: 'error',
+          message: 'O link é inválido, expirou ou já foi utilizado. Solicite uma nova confirmação.',
+        }
       const session = data.session ?? (await client.auth.getSession()).data.session
-      if (!session || session.user.id !== data.user.id) return { kind: 'error', message: 'O e-mail foi confirmado, mas a sessão não corresponde ao endereço confirmado. Entre manualmente.' }
+      if (!session || session.user.id !== data.user.id)
+        return {
+          kind: 'error',
+          message: 'O e-mail foi confirmado, mas a sessão não corresponde ao endereço confirmado. Entre manualmente.',
+        }
       confirmed = true
       setFailure('')
       const next = { session, lifetime: new AbortController(), epoch: ++epoch.current }
@@ -130,7 +142,9 @@ export function useSession() {
               current.current = next
               setIdentity(next)
             }
-          } catch { setFailure('O e-mail foi confirmado, mas não foi possível iniciar a sessão. Entre manualmente.') }
+          } catch {
+            setFailure('O e-mail foi confirmado, mas não foi possível iniciar a sessão. Entre manualmente.')
+          }
         }
       }
     }
@@ -140,19 +154,29 @@ export function useSession() {
     if (!client || !candidateLifetime || !tokenToVerify) return
     let obsolete = false
     setFailure('')
-    void client.auth.getUser(tokenToVerify).then(({ data, error }) => {
-      if (obsolete || candidateLifetime.signal.aborted || tokenToVerify !== current.current?.session.access_token) return
-      if (!error && data.user?.id === current.current?.session.user.id && data.user) {
-        setVerified(candidateLifetime)
-      } else if (error && (isAuthRetryableFetchError(error) || (error.status ?? 0) >= 500 || !error.status || error.status === 429)) {
-        setFailure('Não foi possível verificar a sessão. Tente novamente.')
-      } else {
-        void signOut('Entre novamente para continuar.')
-      }
-    }).catch(() => {
-      if (!obsolete && !candidateLifetime.signal.aborted) setFailure('Não foi possível verificar a sessão. Tente novamente.')
-    })
-    return () => { obsolete = true }
+    void client.auth
+      .getUser(tokenToVerify)
+      .then(({ data, error }) => {
+        if (obsolete || candidateLifetime.signal.aborted || tokenToVerify !== current.current?.session.access_token)
+          return
+        if (!error && data.user.id === current.current.session.user.id) {
+          setVerified(candidateLifetime)
+        } else if (
+          error &&
+          (isAuthRetryableFetchError(error) || (error.status ?? 0) >= 500 || !error.status || error.status === 429)
+        ) {
+          setFailure('Não foi possível verificar a sessão. Tente novamente.')
+        } else {
+          void signOut('Entre novamente para continuar.')
+        }
+      })
+      .catch(() => {
+        if (!obsolete && !candidateLifetime.signal.aborted)
+          setFailure('Não foi possível verificar a sessão. Tente novamente.')
+      })
+    return () => {
+      obsolete = true
+    }
   }, [candidateLifetime, tokenToVerify, checking, signOut])
 
   return {
@@ -160,7 +184,10 @@ export function useSession() {
     pending: !initialized || Boolean(identity && verified !== candidateLifetime && !failure),
     verifyingError: Boolean(identity && verified !== candidateLifetime && failure),
     failure,
-    retry: () => { setFailure(''); setChecking(value => value + 1) },
+    retry: () => {
+      setFailure('')
+      setChecking(value => value + 1)
+    },
     signIn: async (email: string, password: string) => {
       setFailure('')
       if (!client) return 'O serviço de entrada está indisponível. Tente novamente.'

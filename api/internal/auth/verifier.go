@@ -16,11 +16,16 @@ import (
 )
 
 var (
+	// ErrInvalidSession identifies a missing, malformed or rejected session.
 	ErrInvalidSession = errors.New("invalid_session")
-	ErrUnavailable    = errors.New("unavailable")
-	ErrConfig         = errors.New("invalid Supabase Auth configuration")
-	ErrConfigURL      = fmt.Errorf("%w: invalid base URL", ErrConfig)
-	ErrConfigKey      = fmt.Errorf("%w: invalid public key", ErrConfig)
+	// ErrUnavailable identifies an Auth service or configuration failure at runtime.
+	ErrUnavailable = errors.New("unavailable")
+	// ErrConfig identifies invalid verifier settings.
+	ErrConfig = errors.New("invalid Supabase Auth configuration")
+	// ErrConfigURL identifies an invalid Supabase base URL.
+	ErrConfigURL = fmt.Errorf("%w: invalid base URL", ErrConfig)
+	// ErrConfigKey identifies an invalid Supabase public key.
+	ErrConfigKey = fmt.Errorf("%w: invalid public key", ErrConfig)
 
 	bearer = regexp.MustCompile(`^(?i:Bearer) +([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$`)
 	uuid   = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -38,19 +43,9 @@ type Verifier struct {
 
 // New expects the project's base URL and its publishable or legacy anon key.
 func New(baseURL, publicKey string, timeout time.Duration) (*Verifier, error) {
-	u, err := url.Parse(baseURL)
+	endpoint, err := authEndpoint(baseURL)
 	if err != nil {
-		return nil, ErrConfigURL
-	}
-	hasPath := (u.Path != "" && u.Path != "/") || u.RawPath != ""
-	hasQueryOrFragment := u.ForceQuery || u.RawQuery != "" || strings.Contains(baseURL, "#")
-	if u.Hostname() == "" || u.User != nil || hasPath || hasQueryOrFragment {
-		return nil, ErrConfigURL
-	}
-	ip, _ := netip.ParseAddr(u.Hostname())
-	loopback := strings.EqualFold(u.Hostname(), "localhost") || ip.IsLoopback()
-	if u.Scheme != "https" && !(u.Scheme == "http" && loopback) {
-		return nil, ErrConfigURL
+		return nil, err
 	}
 	if publicKey == "" || strings.ContainsAny(publicKey, " 	\r\n") || strings.HasPrefix(publicKey, "sb_secret_") {
 		return nil, ErrConfigKey
@@ -58,10 +53,28 @@ func New(baseURL, publicKey string, timeout time.Duration) (*Verifier, error) {
 	if timeout <= 0 {
 		return nil, ErrConfig
 	}
-	u.Path = "/auth/v1/user"
-	return &Verifier{endpoint: u.String(), publicKey: publicKey, timeout: timeout, client: &http.Client{
+	return &Verifier{endpoint: endpoint, publicKey: publicKey, timeout: timeout, client: &http.Client{
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}, nil
+}
+
+func authEndpoint(baseURL string) (string, error) {
+	u, err := url.Parse(baseURL)
+	if err != nil {
+		return "", ErrConfigURL
+	}
+	hasPath := (u.Path != "" && u.Path != "/") || u.RawPath != ""
+	hasQueryOrFragment := u.ForceQuery || u.RawQuery != "" || strings.Contains(baseURL, "#")
+	if u.Hostname() == "" || u.User != nil || hasPath || hasQueryOrFragment {
+		return "", ErrConfigURL
+	}
+	ip, _ := netip.ParseAddr(u.Hostname())
+	loopback := strings.EqualFold(u.Hostname(), "localhost") || ip.IsLoopback()
+	if u.Scheme != "https" && (u.Scheme != "http" || !loopback) {
+		return "", ErrConfigURL
+	}
+	u.Path = "/auth/v1/user"
+	return u.String(), nil
 }
 
 // Verify returns the UUID from a successful Auth response. Callers can map
@@ -80,6 +93,7 @@ func (v *Verifier) Verify(ctx context.Context, headers []string) (string, error)
 	}
 	ctx, cancel := context.WithTimeout(ctx, v.timeout)
 	defer cancel()
+	//nolint:gosec // G704: endpoint is validated at startup from trusted operator configuration.
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, v.endpoint, nil)
 	if err != nil {
 		return "", ErrUnavailable
@@ -87,11 +101,17 @@ func (v *Verifier) Verify(ctx context.Context, headers []string) (string, error)
 	request.Header.Set("Authorization", "Bearer "+match[1])
 	request.Header.Set("apikey", v.publicKey)
 	request.Header.Set("Accept", "application/json")
+	//nolint:gosec // G704: this client uses the configured Auth endpoint and never follows redirects.
 	response, err := v.client.Do(request)
 	if err != nil {
 		return "", ErrUnavailable
 	}
-	defer response.Body.Close()
+	// A close error after reading a response cannot change the Auth decision.
+	defer func() { _ = response.Body.Close() }()
+	return verifyResponse(response)
+}
+
+func verifyResponse(response *http.Response) (string, error) {
 	switch response.StatusCode {
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return "", ErrInvalidSession

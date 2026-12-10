@@ -1,0 +1,94 @@
+# AGENTS.md — Ez-Finance
+
+Fonte única de regras para agentes de IA (o `CLAUDE.md` só importa este arquivo).
+Arquitetura e fluxos: [ARCHITECTURE.md](ARCHITECTURE.md) e [docs/arquitetura-api.md](docs/arquitetura-api.md).
+Sistema visual: [DESIGN.md](DESIGN.md). Gate e deploy: [docs/ci-cd.md](docs/ci-cd.md). Não repita aqui o que está lá.
+
+## Estrutura (uma responsabilidade por diretório)
+
+- `api/cmd/api/`: só bootstrap (`main.go`, `config.go`).
+- `api/internal/server/`: composição (`Routes`, `Dependencies`, `ReadinessProbe`).
+- `api/internal/httpapi/`: handlers, decodificação e respostas; um arquivo por recurso.
+- `api/internal/finance/`: tipos e regras de domínio; sem HTTP nem SQL.
+- `api/internal/db/`: SQL, pool, transações e contexto de RLS.
+- `api/internal/{auth,env,receipts}/`: sessão, ambiente/`.env`, registro de idempotência.
+- `api/internal/integration/`: testes `//go:build integration` (HTTP + Supabase local).
+- `scripts/`: `dev.ps1` (tarefas), `local.ps1` (portas, projeto, guardas), runners de integração.
+- `web/src/` (raiz): só `main.tsx`, `routes.ts` (toda leitura de URL) e `App.tsx`.
+- `web/src/auth/`: cliente Supabase, `useSession`, telas de acesso/callback.
+- `web/src/diagnostics/`: página `/diagnostico`, sem depender da API.
+- `web/src/finance/`: `api.ts`, `useMonthly.ts`, `useBalanceCount.ts`, `FinanceScreen.tsx`.
+- `web/src/finance/model/`: lógica pura (categorias, dinheiro, datas, transação); sem React.
+- `web/src/finance/{shell,summary,chart,cards,settings,editor}/`: uma área da UI cada.
+- `web/src/ui/`: peças visuais genéricas (`Icon`, `Brand`, `Toast`, `classes.ts`, `motion.ts`).
+- `web/src/styles/`: `index.css` (entrada Tailwind), `theme.css` (tokens), `fonts.css`.
+- `web/tests/{unit,e2e,runners}/`: Vitest, jornadas Playwright, orquestradores.
+- `contracts/openapi.yaml`: contrato HTTP mantido à mão. `supabase/`: migrations e testes SQL.
+
+## Regras rígidas
+
+1. Dependências: `cmd/api` → `server` → `httpapi`/`db` → `finance`. `httpapi` não importa `db`;
+   `finance` não importa HTTP nem SQL. Na web, `ui/` e `finance/model/` não importam componentes
+   de área (o ESLint cobra).
+2. Não criar pacotes, camadas ou pastas fora da estrutura acima (nada de `service/`, `utils/`, `pkg/`).
+3. Arquivo de produção (Go, TS/TSX) com no máximo 200 linhas de código, sem contar brancos e
+   comentários (o ESLint cobra em `web/src`); acima disso, dividir por responsabilidade.
+4. Um componente React por arquivo. Componentes PascalCase, hooks `useX.ts`, módulos TS camelCase,
+   pastas web minúsculas, arquivos Go por recurso.
+5. Não mudar o contrato HTTP (caminhos, status, corpos, `Cache-Control: no-store`, `WWW-Authenticate`,
+   `X-Operation-Id`) nem `contracts/openapi.yaml` sem a tarefa pedir.
+6. Nunca editar nem renomear `supabase/migrations/*` e `supabase/tests/*` (hashes em `SHA256SUMS`).
+7. Não renomear valores legados: `ez_expenses_probe`, `ez_rls_probe`, `EZ_EXPENSE_*`, `EZ_RLS_PASSWORD`,
+   e-mails `ez-expense-*`, marcadores `ez-finance-*:<run>`.
+8. Preservar os seletores das jornadas E2E: ids (`monthly-title`, `ledger-title`, `period-reading-title`,
+   `transaction-dialog`, `entry-<id>`, `category-<id>`, `confirmed-scope`, `summary-category`), classes
+   `.stage .ledger .totals .report .balance-surface .auth-card`, `data-balance*`, textos em português
+   e o log `OK E2 PILOT: PASS`.
+9. Não relaxar as guardas de `scripts/local.ps1` nem a allowlist de Auth (`55321`/`57321`).
+   Portas só em `local.ps1`.
+10. Tailwind só varre os globs de `@source` em `web/src/styles/index.css`; ao mover classes para
+    um `.ts` fora deles, adicione o glob ou o estilo some sem erro.
+11. Respostas da API e do Auth passam por schema (`valibot`) antes de virar tipo; nada de `any`.
+12. Mover arquivo = atualizar referências em `docs/`, `README.md`, `Makefile` e `scripts/` no mesmo commit.
+13. Commits: [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/) em português,
+    no infinitivo (`fix(web): …`, `test(api): …`). Uma tarefa por commit. Preserve a autoria principal.
+
+## Testes e gate
+
+- **Não remova nem afrouxe asserções ou testes para fazer o gate passar.** Se um teste estiver
+  errado, corrija-o explicando o motivo na descrição do PR.
+- Não silencie linters com `eslint-disable`, `//nolint` ou `@ts-expect-error` sem uma justificativa
+  na mesma linha; prefira corrigir a causa.
+- Corrigir `react-hooks/exhaustive-deps` muda quando o efeito roda: entenda o efeito antes. Se o array
+  é incompleto de propósito, refatore (ref, evento) em vez de silenciar.
+- Uma falha de leitura nunca autoriza repetir uma gravação; escritas usam `X-Operation-Id`.
+- Em `api/`, aplique as skills pertinentes de `samber/cc-skills-golang` (ex.: `golang-database`).
+- Em `web/`, cores só em `theme.css` por função; novo par de cores entra em `test:contrast`.
+  Mês e categoria pertencem a `useMonthly`; rascunho não é cache nem estado persistido.
+
+## Comandos (da raiz; exigem `make`, `go`, `node`, `pwsh`)
+
+- Setup: `make setup` (`BROWSER=0` pula o Chromium) ou só a web: `npm ci --prefix web`.
+- Gate completo, igual ao CI: `make check` (= `ci-go ci-web ci-repo`).
+- Só a web: `make ci-web` (prettier, ESLint com 0 avisos, `tsc`, Vitest com cobertura, `vite build`).
+- Web, no dia a dia (em `web/`): `npm run lint`, `npm run format`, `npm test`, `npm run test:watch`.
+- Go: `go -C api test ./...`, `go -C api vet ./...`; integração só compilando:
+  `go -C api vet -tags=integration ./...`.
+- Com Docker e a stack Supabase local: `make integration`, `make test-sql`, `make smoke`,
+  `make test-web`, `make test-web-stage2`, `make test-web-signup` (`ci-integration`, `ci-e2e` no CI).
+- Contraste de tema: `npm --prefix web run test:contrast`.
+- Windows: com `core.autocrlf=true`, `gofmt -l` acusa CRLF; use checkout LF para `.go`
+  (já forçado pelo `.gitattributes`).
+
+## Definição de pronto
+
+1. `make check` verde.
+2. Testes novos para o que mudou (comportamento, não só cobertura).
+3. Em mudanças do fluxo financeiro ou da UI, as jornadas E2E afetadas rodadas com a stack local,
+   e o que depende de revisão humana registrado no PR.
+4. PR com o checklist do template preenchido.
+
+## Hooks do Claude Code
+
+`.claude/settings.json` formata/corrige o arquivo editado (`gofmt`, `prettier`, `eslint --fix`) e,
+ao parar, roda o gate rápido do que mudou. Se o hook devolver falhas, corrija-as antes de encerrar.

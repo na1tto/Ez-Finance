@@ -1,0 +1,190 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { FinanceScreen } from '../../../src/finance/FinanceScreen'
+import { today } from '../../../src/finance/model/dates'
+import type { Item } from '../../../src/finance/model/transaction'
+import { expense, income, monthly } from '../support/fixtures'
+import { json, serveFetch, type Call } from '../support/http'
+
+const day = today()
+
+// Servidor falso com estado: o resumo mensal reflete as gravações confirmadas.
+function api(initial: Item[] = [expense, income]) {
+  let items = initial.map(item => ({ ...item, occurredOn: day }))
+  let failMonthly = 0
+  const server = serveFetch((call: Call) => {
+    const id = decodeURIComponent(call.path.split('/').at(-1) ?? '')
+    if (call.path.startsWith('/v1/monthly')) {
+      if (failMonthly > 0) {
+        failMonthly--
+        return json(503, {})
+      }
+      const query = new URLSearchParams(call.path.split('?')[1])
+      const category = query.get('categoryId')
+      const inMonth = items.filter(item => item.occurredOn.startsWith(query.get('month') ?? ''))
+      return json(
+        200,
+        monthly(category ? inMonth.filter(item => item.categoryId === category) : inMonth, query.get('month') ?? ''),
+      )
+    }
+    if (call.method === 'POST') {
+      const item = { kind: call.path.endsWith('expenses') ? 'expense' : 'income', ...(call.body as object) } as Item
+      items.push(item)
+      return json(201, item)
+    }
+    const operationId = call.headers['x-operation-id']
+    if (call.method === 'GET' && !operationId) {
+      const item = items.find(entry => entry.id === id)
+      return item ? json(200, item) : json(404, { code: 'not_found' })
+    }
+    if (call.method === 'PUT')
+      items = items.map(entry => (entry.id === id ? { ...entry, ...(call.body as object) } : entry))
+    if (call.method === 'DELETE') items = items.filter(entry => entry.id !== id)
+    return json(200, { id, operationId, method: call.method })
+  })
+  return { ...server, failNextMonthly: () => (failMonthly = 1) }
+}
+
+function renderScreen() {
+  const props = { token: 'token-a', lifetime: new AbortController().signal, expire: vi.fn(), signOut: vi.fn() }
+  render(<FinanceScreen email="pessoa@exemplo.test" {...props} />)
+  return props
+}
+
+const ledger = () => screen.getByRole('heading', { name: /Lançamentos do período|Histórico do período/ })
+const entry = (description: string) => screen.getByRole('button', { name: new RegExp(description) })
+
+describe('FinanceScreen', () => {
+  beforeEach(() => window.history.replaceState(null, '', '/'))
+
+  it('mostra o resumo do mês com totais e lançamentos confirmados', async () => {
+    api()
+    renderScreen()
+    expect(screen.getByRole('heading', { level: 1, name: 'Resumo mensal' })).toBeTruthy()
+    await waitFor(() => expect(ledger()).toBeTruthy())
+    expect(entry('Almoço')).toBeTruthy()
+    expect(entry('Salário')).toBeTruthy()
+    const totals = document.querySelector('.totals')
+    expect(totals?.textContent).toContain('R$ 5.000,00')
+    expect(totals?.textContent).toContain('R$ 35,90')
+    expect(document.getElementById('confirmed-scope')?.textContent).toContain('Todas as categorias')
+  })
+
+  it('registra uma despesa pelo formulário e atualiza o resumo', async () => {
+    const user = userEvent.setup()
+    const { calls } = api([])
+    renderScreen()
+    await screen.findByText('Nenhum lançamento neste mês.')
+    await user.click(screen.getByRole('button', { name: 'Registrar' }))
+    const dialog = screen.getByRole('dialog', { name: 'Nova transação' })
+    await user.type(within(dialog).getByLabelText('Descrição'), 'Mercado')
+    await user.type(within(dialog).getByLabelText('Valor (R$)'), '4250')
+    expect(within(dialog).getByLabelText<HTMLInputElement>('Valor (R$)').value).toBe('42,50')
+    await user.selectOptions(within(dialog).getByLabelText('Categoria'), 'expense-food')
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar despesa' }))
+    await screen.findByText('Despesa salva.')
+    await waitFor(() => expect(entry('Mercado')).toBeTruthy())
+    expect(calls.filter(call => call.method === 'POST')).toHaveLength(1)
+  })
+
+  it('aponta o campo inválido sem chamar a API', async () => {
+    const user = userEvent.setup()
+    const { calls } = api([])
+    renderScreen()
+    await screen.findByText('Nenhum lançamento neste mês.')
+    await user.click(screen.getByRole('button', { name: 'Registrar' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar despesa' }))
+    expect(screen.getByRole('alert').textContent).toBe('Informe uma descrição.')
+    expect(document.activeElement).toBe(screen.getByLabelText('Descrição'))
+    expect(calls.every(call => call.method === 'GET')).toBe(true)
+  })
+
+  it('edita um lançamento existente e devolve o foco à linha', async () => {
+    const user = userEvent.setup()
+    const { calls } = api()
+    renderScreen()
+    await user.click(await screen.findByRole('button', { name: /Almoço/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Editar lançamento' })
+    const description = await within(dialog).findByLabelText<HTMLInputElement>('Descrição')
+    expect(description.value).toBe('Almoço')
+    await user.clear(description)
+    await user.type(description, 'Jantar')
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }))
+    await screen.findByText('Lançamento atualizado.')
+    await waitFor(() => expect(document.activeElement).toBe(entry('Jantar')))
+    expect(calls.find(call => call.method === 'PUT')?.body).toMatchObject({ description: 'Jantar' })
+  })
+
+  it('exclui depois da confirmação', async () => {
+    const user = userEvent.setup()
+    const { calls } = api()
+    renderScreen()
+    await user.click(await screen.findByRole('button', { name: /Salário/ }))
+    await screen.findByRole('dialog', { name: 'Editar lançamento' })
+    await user.click(await screen.findByRole('button', { name: 'Excluir lançamento' }))
+    const confirm = screen.getByRole('dialog', { name: 'Excluir lançamento?' })
+    expect(confirm.textContent).toContain('Salário')
+    await user.click(within(confirm).getByRole('button', { name: 'Excluir' }))
+    await screen.findByText('Lançamento excluído.')
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Salário/ })).toBeNull())
+    expect(calls.filter(call => call.method === 'DELETE')).toHaveLength(1)
+  })
+
+  it('falha de leitura mantém o recorte anterior identificado e permite tentar de novo', async () => {
+    const user = userEvent.setup()
+    const server = api()
+    renderScreen()
+    await screen.findByRole('button', { name: /Almoço/ })
+    server.failNextMonthly()
+    await user.click(screen.getByRole('button', { name: 'Próximo mês' }))
+    await screen.findByText('Não foi possível carregar o resumo.')
+    expect(document.getElementById('confirmed-scope')?.textContent).toContain('Exibindo dados anteriores')
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    await waitFor(() => expect(screen.queryByText('Não foi possível carregar o resumo.')).toBeNull())
+  })
+
+  it('navega por Análises, Lançamentos filtrados, Cartões e Configurações', async () => {
+    const user = userEvent.setup()
+    api()
+    renderScreen()
+    await screen.findByRole('button', { name: /Almoço/ })
+    const nav = () => within(screen.getAllByRole('navigation', { name: 'Navegação financeira' })[0] as HTMLElement)
+
+    await user.click(nav().getByRole('button', { name: 'Análises' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Análises financeiras' })).toBeTruthy()
+    expect(window.location.search).toBe('?area=analises')
+    expect(screen.getByRole('heading', { name: 'Fluxo de caixa' })).toBeTruthy()
+    const reading = await screen.findByRole('region', { name: 'Leitura do período' })
+    await user.click(within(reading).getByRole('button', { name: 'Ver lançamentos de Alimentação' }))
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Lançamentos' })).toBeTruthy()
+    await waitFor(() => expect(document.getElementById('confirmed-scope')?.textContent).toContain('Alimentação'))
+    expect(screen.queryByRole('button', { name: /Salário/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Voltar a Análises' }))
+    await screen.findByRole('heading', { level: 1, name: 'Análises financeiras' })
+
+    await user.click(nav().getByRole('button', { name: 'Cartões' }))
+    expect(screen.getByRole('heading', { name: 'Meus cartões' })).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Ver fluxo de caixa' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Análises financeiras' })).toBeTruthy()
+
+    await user.click(nav().getByRole('button', { name: 'Configurações' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Configurações' })).toBeTruthy()
+    expect(screen.getAllByText('pessoa@exemplo.test').length).toBeGreaterThan(0)
+  })
+
+  it('sair com o editor limpo encerra a sessão; com rascunho, pede confirmação', async () => {
+    const user = userEvent.setup()
+    api()
+    const { signOut } = renderScreen()
+    await screen.findByRole('button', { name: /Almoço/ })
+    await user.click(screen.getByRole('button', { name: 'Registrar' }))
+    await user.type(screen.getByLabelText('Descrição'), 'Rascunho')
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    expect(signOut).not.toHaveBeenCalled()
+    const confirm = screen.getByRole('dialog', { name: 'Sair da conta?' })
+    await user.click(within(confirm).getByRole('button', { name: /Sair/ }))
+    expect(signOut).toHaveBeenCalledOnce()
+  })
+})

@@ -77,7 +77,7 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 		t.Fatal("could not configure local monthly probe pool")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	assertProbeRole(t, ctx, pool)
+	assertProbeRole(ctx, t, pool)
 	t.Cleanup(func() { removeProbeRows(t, pool, accounts, ids) })
 	verifier, err := auth.New(env.GetString("EZ_TEST_AUTH_URL", "http://127.0.0.1:55321"), publicKey, 3*time.Second)
 	if err != nil {
@@ -95,7 +95,7 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 	const month = "2001-02"
 	assertMonth := func(account probeAccount, query string, want monthProbe) {
 		t.Helper()
-		got := getMonthProbe(t, ctx, routes, account, query)
+		got := getMonthProbe(ctx, t, routes, account, query)
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("monthly %s: got %+v, want %+v", query, got, want)
 		}
@@ -208,7 +208,7 @@ func TestLocalSupabaseMonthly(t *testing.T) {
 	}
 	assertMonth(a, month, before)
 	close(commit)
-	got := getMonthProbe(t, ctx, routes, a, month)
+	got := getMonthProbe(ctx, t, routes, a, month)
 	if !reflect.DeepEqual(got, before) && !reflect.DeepEqual(got, after) {
 		t.Fatalf("monthly list and totals disagree around concurrent commit: %+v", got)
 	}
@@ -235,8 +235,8 @@ func insertMonthProbe(ctx context.Context, tx *sql.Tx, item monthProbeItem) erro
 }
 
 func getMonthProbe(
-	t *testing.T,
 	ctx context.Context,
+	t *testing.T,
 	routes http.Handler,
 	account probeAccount,
 	query string,

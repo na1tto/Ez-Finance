@@ -13,7 +13,8 @@ func WithIdentity(ctx context.Context, pool *sql.DB, subject string, work func(*
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	// Cleanup after commit returns sql.ErrTxDone. Keep any original work error.
+	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx, `SET LOCAL ROLE authenticated`); err != nil {
 		return err
 	}
