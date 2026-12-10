@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { panel, primary, title } from '../ui/classes'
+import '../styles/fonts.css'
+import '../styles/theme.css'
 
 type Probe = 'loading' | 'online' | 'offline' | 'unavailable' | 'unknown'
 const labels: Record<Probe, string> = {
@@ -27,20 +30,20 @@ export function DiagnosticsPage() {
       .then(result => { if (!controller.signal.aborted) setStates(result) })
     return () => controller.abort()
   }, [attempt])
-  return <main className="mx-auto max-w-xl px-5 py-16">
+  return <main className="stage min-h-screen bg-(--canvas) text-(--ink)"><div className="mx-auto max-w-xl px-5 py-16">
     <div className="flex flex-wrap justify-between gap-2">
-      <p className="font-semibold text-[#065f46]">Ez Finance</p>
-      <a className="underline" href="/">Voltar para Ez Finance</a>
+      <p className="font-(family-name:--display) font-bold text-(--action-hover)">Ez Finance</p>
+      <a className="font-bold text-(--link)" href="/">Voltar para Ez Finance</a>
     </div>
-    <h1 className="mt-2 text-3xl font-semibold">Conexão local</h1>
-    <dl aria-live="polite" className="my-6 rounded-xl border border-[#e5e7eb] bg-white px-5 [&>div+div]:border-t [&>div+div]:border-inherit">
+    <h1 className={`mt-2 ${title}`}>Conexão local</h1>
+    <dl aria-live="polite" className={`my-6 px-5 [&>div+div]:border-t [&>div+div]:border-(--line) ${panel}`}>
       {['API', 'Banco de dados'].map((name, i) => <div key={name} className="flex flex-wrap justify-between gap-2 py-4">
         <dt>{name}</dt><dd className="font-medium">{labels[states[i]]}</dd>
       </div>)}
     </dl>
-    <button className="rounded-lg bg-[#064e3b] px-4 py-3 font-semibold text-white focus-visible:outline-offset-4 disabled:opacity-60"
+    <button className={primary}
       disabled={states[0] === 'loading'} onClick={() => { setStates(['loading', 'loading']); retry(n => n + 1) }}>
       Verificar novamente
     </button>
-  </main>
+  </div></main>
 }
