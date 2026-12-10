@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Brand, primary, secondary, title as titleStyle } from './finance-style'
+import { Brand } from './ui/Brand'
+import { primary, secondary, title as titleStyle } from './ui/classes'
 import { Icon } from './ui/Icon'
 
 const destinations = {

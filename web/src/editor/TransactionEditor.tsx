@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { amountText, categoriesFor, parseAmount, today, type Draft } from '../finance'
-import { destructiveOutline, eyebrow, feedback, field, fields, label, notice, panel, primary, secondary, subtitle } from '../finance-style'
+import { destructiveOutline, eyebrow, feedback, field, fields, label, notice, panel, primary, secondary, subtitle } from '../ui/classes'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { useTransactionEditor } from './useTransactionEditor'
 

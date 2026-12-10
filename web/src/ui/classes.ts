@@ -17,15 +17,3 @@ const message = 'rounded-xl p-3 text-sm [overflow-wrap:anywhere]'
 export const feedback = `${message} border-s-4 border-(--error-text) bg-(--error-paper) text-(--error-text)`
 export const notice = `${message} bg-(--wash) text-(--ink)`
 export const dialogActions = 'mt-3 flex flex-wrap gap-2'
-
-export function Brand() {
-  return <div className="flex items-center gap-2.5 whitespace-nowrap font-(family-name:--display) font-bold text-(--balance)"><b className="rounded-sm bg-(--balance) px-2 py-1 text-base text-(--logo)">EZ$</b><span>Ez Finance</span></div>
-}
-
-export function ReceiptArt({ className }: { className: string }) {
-  return <svg aria-hidden="true" focusable="false" viewBox="0 0 104 80" className={className}>
-    <circle cx="52" cy="40" r="35" fill="var(--hover)" />
-    <path d="M33 14h38v51l-5-4-5 4-5-4-5 4-5-4-5 4-4-4-4 4z" fill="var(--paper)" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-    <path d="M41 30h22M41 38h22M41 49h12m5 0h5M22 53v10m-5-5h10m50-35h10m-5-5v10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-  </svg>
-}

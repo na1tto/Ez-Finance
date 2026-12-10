@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { eyebrow, panel, subtitle } from './finance-style'
+import { eyebrow, panel, subtitle } from './ui/classes'
 import { TransactionEditor } from './editor/TransactionEditor'
 import { useTransactionEditor } from './editor/useTransactionEditor'
 import { CardsWorkspace } from './FinanceOverview'

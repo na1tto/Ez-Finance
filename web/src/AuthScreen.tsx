@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { field, label, primary } from './finance-style'
+import { field, label, primary } from './ui/classes'
 import type { AuthResult } from './session'
 
 const controlLayout = 'mt-5 grid min-w-0 gap-4 sm:mt-6 sm:gap-5'

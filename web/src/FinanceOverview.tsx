@@ -1,6 +1,6 @@
 import { money, type Monthly } from './finance'
 import { Icon } from './ui/Icon'
-import { eyebrow, panel, secondary, subtitle } from './finance-style'
+import { eyebrow, panel, secondary, subtitle } from './ui/classes'
 
 export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean }) {
   const firstDay = new Date(`${data.month}-01T00:00:00Z`)

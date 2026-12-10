@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { destructive, dialogActions, panel, secondary, subtitle } from '../finance-style'
+import { destructive, dialogActions, panel, secondary, subtitle } from '../ui/classes'
 import type { Confirmation } from './useTransactionEditor'
 
 const sessionWarning = 'A operação pode já ter sido gravada. Confira o resumo antes de repetir.'
