@@ -7,18 +7,10 @@ import { FinanceShell, type FinanceView } from './FinanceShell'
 import { MonthlySummary } from './MonthlySummary'
 import { useMonthly } from './finance/useMonthly'
 import { balanceSign, money, type Category } from './finance'
+import { replaceArea, viewFromUrl } from './routes'
 
 type Props = { email?: string; token: string; lifetime: AbortSignal; expire: (token: string) => void; signOut: () => void }
 const toastDuration = 2000
-const areaByView: Record<FinanceView, string> = {
-  wallet: '', cards: 'cartoes', analytics: 'analises', transactions: 'lancamentos', settings: 'configuracoes',
-}
-
-function viewFromUrl(): FinanceView {
-  const area = new URLSearchParams(window.location.search).get('area')
-  return (Object.keys(areaByView) as FinanceView[]).find(view => areaByView[view] === area) ?? 'wallet'
-}
-
 function playOnce(node: HTMLElement, className: string, animationName: string) {
   if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return
   const stop = () => {
@@ -192,12 +184,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
   }
 
   function showView(next: FinanceView) {
-    const url = new URL(window.location.href)
-    const area = areaByView[next]
-    if (area) url.searchParams.set('area', area)
-    else url.searchParams.delete('area')
-    // Store only the destination for reloads, without creating new history entries for editor workflows.
-    if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url)
+    replaceArea(next)
     setView(next)
   }
 

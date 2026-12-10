@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
+import { isDiagnosticsPath } from './routes'
 
 type Probe = 'loading' | 'online' | 'offline' | 'unavailable' | 'unknown'
 const labels: Record<Probe, string> = {
@@ -47,9 +48,8 @@ function Diagnostics() {
   </main>
 }
 
-const diagnostics = window.location.pathname === '/diagnostico' || window.location.pathname === '/diagnostico/'
 const root = createRoot(document.getElementById('root')!)
-if (diagnostics) {
+if (isDiagnosticsPath()) {
   root.render(<Diagnostics />)
 } else {
   void import('./App').then(({ App }) => root.render(<App />)).catch(() => {

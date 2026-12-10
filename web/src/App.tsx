@@ -3,6 +3,7 @@ import { configurationError, useSession } from './session'
 import { AuthFrame, AuthScreen } from './AuthScreen'
 import { Brand } from './ui/Brand'
 import { dialogActions, feedback, panel, primary, secondary, title } from './ui/classes'
+import { clearArea, isAuthCallbackPath } from './routes'
 import './stage.css'
 
 const entrance = `mx-auto mt-[clamp(1rem,7vh,5rem)] w-full max-w-md p-[clamp(1.125rem,4vw,2rem)] ${panel}`
@@ -10,13 +11,9 @@ const intro = 'mb-6 mt-3 text-(--muted)'
 export function App() {
   const auth = useSession()
   const { identity } = auth
-  const callback = window.location.pathname === '/auth/callback' || window.location.pathname === '/auth/callback/'
+  const callback = isAuthCallbackPath()
   function signOut() {
-    const url = new URL(window.location.href)
-    if (url.searchParams.has('area')) {
-      url.searchParams.delete('area')
-      window.history.replaceState(window.history.state, '', url)
-    }
+    clearArea()
     void auth.signOut()
   }
   return <main className={`stage min-h-screen bg-(--canvas) text-(--ink) ${identity ? '' : 'p-[clamp(1rem,4vw,2.5rem)]'}`}>

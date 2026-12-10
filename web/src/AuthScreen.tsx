@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { field, label, primary } from './ui/classes'
+import { authCallbackParams, authLink, clearAuthCallbackParams, isAuthCallbackPath, isSignupRequested } from './routes'
 import type { AuthResult } from './session'
 
 const controlLayout = 'mt-5 grid min-w-0 gap-4 sm:mt-6 sm:gap-5'
@@ -7,14 +8,6 @@ const titleStyle = 'font-(family-name:--display) text-2xl leading-tight font-bol
 const passwordSymbols = "!@#$%^&*()_+-=[]{};'\\:\"|<>?,./`~"
 const passwordRequirements = (password: string) => /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(password) &&
   [...password].some(character => passwordSymbols.includes(character))
-
-function authLink(signup: boolean) {
-  const url = new URL(window.location.href)
-  if (signup) url.searchParams.set('acesso', 'cadastro')
-  else url.searchParams.delete('acesso')
-  url.pathname = '/'
-  return url.pathname + url.search
-}
 
 export function AuthFrame({ children }: { children: ReactNode }) {
   return <div className="auth-frame relative isolate grid min-h-dvh grid-rows-[1fr_auto_1fr] gap-4 px-4 py-4">
@@ -34,12 +27,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
 }
 
 function CallbackScreen({ verify, message }: { verify: (tokenHash: string, type: string) => Promise<AuthResult>; message: string }) {
-  const [callback] = useState(() => {
-    const params = new URLSearchParams(window.location.search)
-    const tokenHash = params.get('token_hash') ?? ''
-    const type = params.get('type') ?? ''
-    return { tokenHash, type }
-  })
+  const [callback] = useState(authCallbackParams)
   const { tokenHash, type } = callback
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<AuthResult | null>(null)
@@ -48,7 +36,7 @@ function CallbackScreen({ verify, message }: { verify: (tokenHash: string, type:
   const confirmed = result?.kind === 'verified' && !result.neutral
   const eligible = Boolean(tokenHash && type === 'email')
   useEffect(() => {
-    if (window.location.search || window.location.hash) window.history.replaceState(window.history.state, '', window.location.pathname)
+    clearAuthCallbackParams()
     heading.current?.focus()
   }, [])
 
@@ -83,7 +71,7 @@ export function AuthScreen({ signIn, signUp, verify, message }: {
   verify: (tokenHash: string, type: string) => Promise<AuthResult>
   message: string
 }) {
-  if (window.location.pathname === '/auth/callback' || window.location.pathname === '/auth/callback/') return <CallbackScreen verify={verify} message={message} />
+  if (isAuthCallbackPath()) return <CallbackScreen verify={verify} message={message} />
   return <AccessScreen signIn={signIn} signUp={signUp} message={message} />
 }
 
@@ -92,7 +80,7 @@ function AccessScreen({ signIn, signUp, message }: {
   signUp: (email: string, password: string) => Promise<AuthResult>
   message: string
 }) {
-  const signup = new URLSearchParams(window.location.search).get('acesso') === 'cadastro'
+  const signup = isSignupRequested()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [confirmation, setConfirmation] = useState(false)
