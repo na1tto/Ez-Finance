@@ -80,7 +80,7 @@ if ($manual) {
 }
 $fixture = if ($Transactions) { 'Transaction' } elseif ($Monthly) { 'Monthly' } elseif ($Expenses) { 'Expense' } else { 'RLS' }
 Write-Host "$fixture fixture run ID (save for interrupted cleanup): $run"
-$go = (Get-Command go -CommandType Application).Source
+$go = Get-LocalCommandPath go
 # Build a SCRAM verifier locally: plaintext never enters SQL, server logs or argv.
 $rng = [Security.Cryptography.RandomNumberGenerator]
 $password = [Convert]::ToHexString($rng::GetBytes(32))

@@ -68,6 +68,13 @@ function Get-LocalExecutableName([string]$Name, [bool]$WindowsHost = $IsWindows)
     return $Name
 }
 
+# PATH can list the same command more than once (e.g. the Linux runner has Go from the
+# tool cache and from the system). Use the first match, as the shell would.
+function Get-LocalCommandPath([string]$Name) {
+    $command = Get-Command $Name -CommandType Application -ErrorAction Stop | Select-Object -First 1
+    return $command.Source
+}
+
 function Get-LocalContainer([string]$Endpoint, [string]$Service, [string]$ContainerPort, [string]$HostPort) {
     $name = "supabase_${Service}_$script:LocalProject"
     $items = @(Invoke-Checked docker @('--host', $Endpoint, 'inspect', '--type', 'container', $name) | ConvertFrom-Json)

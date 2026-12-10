@@ -106,6 +106,14 @@ try {
 Assert-True ((Get-LocalExecutableName 'api' $true) -ceq 'api.exe') 'Windows binary name must retain .exe.'
 Assert-True ((Get-LocalExecutableName 'api' $false) -ceq 'api') 'Linux binary name must omit .exe.'
 & {
+    # The GitHub Linux runner lists Go three times on PATH; a joined array is not a valid file name.
+    function Get-Command {
+        [pscustomobject]@{ Source = '/opt/hostedtoolcache/go/bin/go' }
+        [pscustomobject]@{ Source = '/usr/bin/go' }
+    }
+    Assert-True ((Get-LocalCommandPath 'go') -ceq '/opt/hostedtoolcache/go/bin/go') 'Must use the first command found on PATH.'
+}
+& {
     . (Join-Path $PSScriptRoot 'dev.ps1')
     $calls = [Collections.Generic.List[string]]::new()
     function Invoke-Checked([string]$Command, [string[]]$Arguments) {
