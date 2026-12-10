@@ -29,6 +29,8 @@ A interface abaixo é o contrato dos helpers; confira `make help` no clone. Os r
 | `make test-web-stage2-pilot` | Rodar a Etapa 2 e exigir a conclusão das provas do piloto da Carteira. Requer a mesma stack e Chromium. |
 | `make smoke` | Login real, despesa e resumo exato por HTTP na API temporária 8084, com limpeza; sem iniciar Chromium. |
 
+Os testes web ficam em [`web/tests/unit/`](../web/tests/unit/), as jornadas Playwright em [`web/tests/e2e/`](../web/tests/e2e/) e os orquestradores em [`web/tests/runners/`](../web/tests/runners/).
+
 ## Cadastro local com confirmação real
 
 `make test-signup` executa a prova completa pelo runner `scripts/integration/signup.ps1` em um projeto Supabase descartável, com portas próprias (Auth `57321`, Mailpit `57324`, Go API `58384` e Vite `58385`). O runner verifica Docker e portas antes de iniciar; não usa nem reinicia a stack `ez-finance-go`. Ele roda a integração Go em `api/internal/integration` e depois a jornada Playwright com Auth, Mailpit e API reais. A configuração temporária reduz a expiração do OTP para 30 segundos para provar expiração; não altera `supabase/config.toml` nem o comportamento da stack local normal.

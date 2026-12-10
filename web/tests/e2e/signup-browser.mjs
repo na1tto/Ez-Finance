@@ -8,7 +8,7 @@ import { createServer } from 'vite'
 const authOrigin = process.env.EZ_WEB_TEST_AUTH_ORIGIN ?? 'http://127.0.0.1:55321'
 process.env.VITE_SUPABASE_URL = authOrigin
 process.env.VITE_SUPABASE_PUBLIC_KEY = process.env.EZ_WEB_TEST_PUBLIC_KEY ?? 'sb_publishable_e2e_public_key'
-const root = fileURLToPath(new URL('../', import.meta.url))
+const root = fileURLToPath(new URL('../../', import.meta.url))
 const server = await createServer({ root, server: { host: '127.0.0.1', port: 0 } })
 let browser
 let context

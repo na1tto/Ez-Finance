@@ -123,10 +123,10 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <task>
         test-monthly { Test-Probe Monthly }
         test-transactions { Test-Probe Transactions }
         test-signup { & (Join-Path $PSScriptRoot 'integration/signup.ps1') }
-        test-web { & (Join-Path $script:RepoRoot 'web/tests/stage1-local.ps1') }
+        test-web { & (Join-Path $script:RepoRoot 'web/tests/runners/stage1-local.ps1') }
         test-web-stage2 {
             $previous = $env:EZ_WEB_TEST_STAGE2
-            try { $env:EZ_WEB_TEST_STAGE2 = '1'; & (Join-Path $script:RepoRoot 'web/tests/stage1-local.ps1') } finally { $env:EZ_WEB_TEST_STAGE2 = $previous }
+            try { $env:EZ_WEB_TEST_STAGE2 = '1'; & (Join-Path $script:RepoRoot 'web/tests/runners/stage1-local.ps1') } finally { $env:EZ_WEB_TEST_STAGE2 = $previous }
         }
         test-web-stage2-pilot {
             $previous = $env:EZ_WEB_TEST_PILOT
@@ -141,6 +141,6 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <task>
                 if (!$pilotCompleted) { throw 'Required Wallet pilot did not complete: missing OK E2 PILOT: PASS.' }
             } finally { $env:EZ_WEB_TEST_PILOT = $previous }
         }
-        smoke { & (Join-Path $script:RepoRoot 'web/tests/stage1-local.ps1') -Smoke }
+        smoke { & (Join-Path $script:RepoRoot 'web/tests/runners/stage1-local.ps1') -Smoke }
     }
 } finally { Pop-Location }

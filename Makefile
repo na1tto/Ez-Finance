@@ -105,7 +105,7 @@ test-api:
 
 # Executar os testes unitários web.
 test-web-unit:
-	node --experimental-strip-types --test web/tests/finance.test.mjs
+	node --experimental-strip-types --test web/tests/unit/finance.test.mjs
 
 # Compilar API e web.
 build: build-api build-web

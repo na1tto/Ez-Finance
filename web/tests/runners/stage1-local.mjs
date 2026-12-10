@@ -6,8 +6,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
-import { browseStage1, checkDiagnostics } from './stage1-browser.mjs'
-import { browseStage2 } from './stage2-browser.mjs'
+import { browseStage1, checkDiagnostics } from '../e2e/stage1-browser.mjs'
+import { browseStage2 } from '../e2e/stage2-browser.mjs'
 
 const base = process.env.EZ_LOCAL_AUTH_URL
 const dbHost = process.env.EZ_LOCAL_DB_HOST
@@ -129,7 +129,7 @@ try {
   const viteEnv = { VITE_SUPABASE_URL: base, VITE_SUPABASE_PUBLIC_KEY: publicKey }
   await start(exe, [], { ...goEnv, API_ADDR: `127.0.0.1:${apiPort}`, DATABASE_URL: `postgres://${role}:${password}@${dbHost}/postgres?sslmode=disable&connect_timeout=2` }, `${origin(apiPort)}/v1/health`, resolve('../api'))
   if (smokeOnly) {
-    const { smokeHttp } = await import('../../scripts/smoke-http.mjs')
+    const { smokeHttp } = await import('../../../scripts/smoke-http.mjs')
     await smokeHttp({ authBase: base, apiBase: origin(apiPort), publicKey, user: users[0] })
     console.log('OK: smoke HTTP real — login, lançamento persistido e resumo mensal exato.')
   }

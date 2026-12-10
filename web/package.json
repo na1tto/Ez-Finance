@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test:contrast": "node tests/visual-contrast.mjs",
+    "test:contrast": "node tests/e2e/visual-contrast.mjs",
     "build": "npm run typecheck && vite build"
   },
   "dependencies": {

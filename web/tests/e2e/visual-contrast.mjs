@@ -7,7 +7,7 @@ const browser = await chromium.launch()
 try {
   const page = await browser.newPage()
   await page.setContent('<main class="stage"></main>')
-  await page.addStyleTag({ content: await readFile(new URL('../src/styles/theme.css', import.meta.url), 'utf8') })
+  await page.addStyleTag({ content: await readFile(new URL('../../src/styles/theme.css', import.meta.url), 'utf8') })
   const groups = [
     ['ink body-ink muted action-hover link', 'paper canvas wash hover', 4.5],
     ['paper', 'action action-hover', 4.5],

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 
-const root = fileURLToPath(new URL('../', import.meta.url))
+const root = fileURLToPath(new URL('../../', import.meta.url))
 process.env.VITE_SUPABASE_URL = process.env.EZ_WEB_TEST_AUTH_ORIGIN ?? 'http://127.0.0.1:55321'
 process.env.VITE_SUPABASE_PUBLIC_KEY = process.env.EZ_WEB_TEST_PUBLIC_KEY ?? 'sb_publishable_zoom_fixture'
 const scratch = await mkdtemp(join(tmpdir(), 'ez-signup-zoom-'))

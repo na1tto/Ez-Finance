@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-const transactionModule = import.meta.resolve('../src/finance/model/transaction.ts')
-const moneyModule = import.meta.resolve('../src/finance/model/money.ts')
+const transactionModule = import.meta.resolve('../../src/finance/model/transaction.ts')
+const moneyModule = import.meta.resolve('../../src/finance/model/money.ts')
 
 test('normaliza uma despesa em centavos inteiros e preserva o dia civil', async () => {
   const { normalizeTransaction } = await import(transactionModule)
