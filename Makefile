@@ -6,18 +6,14 @@ RACE ?=
 # make setup BROWSER=0 skips Chromium installation.
 BROWSER ?= 1
 
-.PHONY: format verify-go-modules test-api test-web-unit build-api build-web install-browser doctor db-start db-stop db-status migration test-sql help setup tools check test test-helpers api web build supabase-start supabase-stop supabase-status migrate-up integration test-rls test-expenses test-monthly test-transactions test-web test-web-stage2 smoke
-.PHONY: test-web-stage2-pilot
+# Setup
+.PHONY: help setup install-browser tools doctor
+
+# Listar os comandos locais.
 help:
 	@$(LOCAL) help
-doctor: tools
-db-start: supabase-start
-db-stop: supabase-stop
-db-status: supabase-status
-migration:
-	@$(LOCAL) migration -Name "$(name)"
-test-sql:
-	@$(LOCAL) test-sql
+
+# Instalar dependências e ferramentas.
 setup:
 	npm ci
 	npm --prefix web ci
@@ -25,56 +21,142 @@ setup:
 ifeq ($(BROWSER),1)
 	@$(LOCAL) install-browser
 endif
+
+# Instalar o Chromium do Playwright.
 install-browser:
 	@$(LOCAL) install-browser
+
+# Exibir versões das ferramentas.
 tools:
 	@$(LOCAL) tools
+
+# Alias de tools.
+doctor: tools
+
+# Stack local
+.PHONY: supabase-start supabase-stop supabase-status db-start db-stop db-status migration migrate-up
+
+# Iniciar a stack deste clone.
+supabase-start:
+	@$(LOCAL) supabase-start
+
+# Parar a stack e preservar os dados.
+supabase-stop:
+	@$(LOCAL) supabase-stop
+
+# Conferir a stack e exibir as URLs.
+supabase-status:
+	@$(LOCAL) supabase-status
+
+# Alias de supabase-start.
+db-start: supabase-start
+
+# Alias de supabase-stop.
+db-stop: supabase-stop
+
+# Alias de supabase-status.
+db-status: supabase-status
+
+# Criar um arquivo de migração.
+migration:
+	@$(LOCAL) migration -Name "$(name)"
+
+# Aplicar as migrações pendentes.
+migrate-up:
+	@$(LOCAL) migrate-up
+
+# Execução
+.PHONY: api web
+
+# Executar a API em primeiro plano.
+api:
+	@$(LOCAL) api
+
+# Executar o Vite em primeiro plano.
+web:
+	@$(LOCAL) web
+
+# Gate
+.PHONY: check format test-helpers verify-go-modules test test-api test-web-unit build build-api build-web
+
+# Executar as verificações offline.
+check: format test-helpers verify-go-modules test build
+
+# Conferir a formatação Go.
 format:
 	@$(LOCAL) format
-check: format test-helpers verify-go-modules test build
+
+# Validar os helpers locais.
+test-helpers:
+	@$(LOCAL) test-helpers
+
+# Baixar e verificar os módulos Go.
 verify-go-modules:
 	go -C api mod download
 	go -C api mod verify
+
+# Executar os testes unitários.
 test: test-api test-web-unit
+
+# Executar testes Go e vet.
 test-api:
 	go -C api test $(RACE) ./...
 	go -C api vet ./...
+
+# Executar os testes unitários web.
 test-web-unit:
 	node --experimental-strip-types --test web/tests/finance.test.mjs
-test-helpers:
-	@$(LOCAL) test-helpers
-api:
-	@$(LOCAL) api
-web:
-	@$(LOCAL) web
+
+# Compilar API e web.
 build: build-api build-web
+
+# Compilar os pacotes da API.
 build-api:
 	go -C api build ./...
+
+# Gerar o bundle web de produção.
 build-web:
 	npm --prefix web run build
-supabase-start:
-	@$(LOCAL) supabase-start
-supabase-stop:
-	@$(LOCAL) supabase-stop
-supabase-status:
-	@$(LOCAL) supabase-status
-migrate-up:
-	@$(LOCAL) migrate-up
+
+# Provas locais
+.PHONY: test-sql integration test-rls test-expenses test-monthly test-transactions test-web test-web-stage2 test-web-stage2-pilot smoke
+
+# Executar os testes pgTAP.
+test-sql:
+	@$(LOCAL) test-sql
+
+# Executar as provas Go de integração.
 integration:
 	@$(LOCAL) integration
+
+# Verificar o isolamento de identidades no PostgreSQL.
 test-rls:
 	@$(LOCAL) test-rls
+
+# Verificar a criação de despesas por HTTP.
 test-expenses:
 	@$(LOCAL) test-expenses
+
+# Verificar o resumo mensal por HTTP.
 test-monthly:
 	@$(LOCAL) test-monthly
+
+# Verificar as operações HTTP de transações.
 test-transactions:
 	@$(LOCAL) test-transactions
+
+# Executar a jornada no navegador.
 test-web:
 	@$(LOCAL) test-web
+
+# Executar a jornada do estágio 2.
 test-web-stage2:
 	@$(LOCAL) test-web-stage2
+
+# Exigir a aprovação do piloto Wallet.
 test-web-stage2-pilot:
 	@$(LOCAL) test-web-stage2-pilot
+
+# Executar a prova HTTP com limpeza de fixtures.
 smoke:
 	@$(LOCAL) smoke
