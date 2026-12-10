@@ -6,29 +6,18 @@ export const incomeCategories = {
   'income-salary': 'Salário', 'income-extra': 'Trabalho extra', 'income-yield': 'Rendimentos', 'income-other': 'Outras receitas',
 }
 export const categories = { ...expenseCategories, ...incomeCategories }
-type ExpenseCategory = keyof typeof expenseCategories
 export type Category = keyof typeof categories
 export type Draft = { description: string; amount: string; date: string; category: string }
-export type ExpenseInput = { id: string; description: string; amountCents: number; occurredOn: string; categoryId: ExpenseCategory }
 export type Kind = 'income' | 'expense'
 export type TransactionDraft = Draft & { kind: Kind }
-export type TransactionFields = Omit<ExpenseInput, 'id' | 'categoryId'> & { kind: Kind; categoryId: Category }
+export type TransactionFields = { kind: Kind; description: string; amountCents: number; occurredOn: string; categoryId: Category }
 export type Item = TransactionFields & { id: string }
 export type Monthly = { month: string; items: Item[]; totals: { incomeCents: number; expenseCents: number; balanceCents: number } }
 
 const civilClock = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
 export const today = () => civilClock.format(new Date())
-export const emptyDraft = (): Draft => ({ description: '', amount: '', date: today(), category: '' })
-
-export function normalizeExpense(draft: Draft, maximumDate: string): Omit<ExpenseInput, 'id'> | { field: keyof Draft; message: string } {
-  const result = normalizeTransaction({ ...draft, kind: 'expense' }, maximumDate)
-  if ('field' in result) return result
-  return { description: result.description, amountCents: result.amountCents,
-    occurredOn: result.occurredOn, categoryId: result.categoryId as ExpenseCategory }
-}
-
 export const categoriesFor = (kind: Kind) => kind === 'expense' ? expenseCategories : incomeCategories
-export const emptyTransaction = (): TransactionDraft => ({ ...emptyDraft(), kind: 'expense' })
+export const emptyTransaction = (): TransactionDraft => ({ description: '', amount: '', date: today(), category: '', kind: 'expense' })
 
 export function draftFromItem(item: Item): TransactionDraft {
   return { kind: item.kind, description: item.description, date: item.occurredOn, category: item.categoryId,
