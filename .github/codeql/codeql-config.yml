@@ -1,0 +1,22 @@
+# Diretrizes do CodeQL para o Ez-Finance (usado por .github/workflows/codeql.yml).
+name: Ez-Finance CodeQL
+
+# security-and-quality = segurança estendida + consultas de qualidade
+# (código morto, comparações inúteis, erros ignorados etc.). O objetivo é
+# barrar também código de baixa qualidade, não só vulnerabilidades.
+queries:
+  - uses: security-and-quality
+
+# Só para linguagens interpretadas (JS/TS e Actions). O Go é extraído
+# pelo build manual do workflow, que compila apenas api/.
+paths:
+  - web/src
+  - web/tests
+  - web/vite.config.ts
+  - scripts
+  - .github/workflows
+
+paths-ignore:
+  - '**/node_modules'
+  - web/dist
+  - prototypes
