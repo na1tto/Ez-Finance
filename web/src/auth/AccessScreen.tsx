@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type SubmitEvent } from 'react'
 import { authLink, isSignupRequested } from '../routes'
 import type { AuthResult } from './useSession'
 import { authTitle, field, label, primary } from '../ui/classes'
@@ -26,18 +26,19 @@ export function AccessScreen({
   const [confirmationPassword, setConfirmationPassword] = useState('')
   const flight = useRef(false)
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (flight.current) return
     const form = event.currentTarget
     const data = new FormData(form)
-    const rawPassword = String(data.get('password') ?? '')
-    if (
-      signup &&
-      (rawPassword !== String(data.get('confirmation-password') ?? '') || !passwordRequirements(rawPassword))
-    ) {
+    const text = (name: string) => {
+      const value = data.get(name)
+      return typeof value === 'string' ? value : ''
+    }
+    const rawPassword = text('password')
+    if (signup && (rawPassword !== text('confirmation-password') || !passwordRequirements(rawPassword))) {
       setError(
-        rawPassword !== String(data.get('confirmation-password') ?? '')
+        rawPassword !== text('confirmation-password')
           ? 'As senhas não coincidem.'
           : 'A senha deve ter ao menos 8 caracteres e incluir letra maiúscula, minúscula, número e símbolo.',
       )
@@ -48,7 +49,7 @@ export function AccessScreen({
     setError('')
     try {
       if (signup) {
-        const outcome = await signUp(String(data.get('email')), rawPassword)
+        const outcome = await signUp(text('email'), rawPassword)
         if (outcome.kind === 'error') setError(outcome.message)
         else if (outcome.neutral) {
           setConfirmationEmail('')
@@ -57,13 +58,13 @@ export function AccessScreen({
           setPassword('')
           setConfirmationPassword('')
         } else {
-          setConfirmationEmail(String(data.get('email')).trim())
+          setConfirmationEmail(text('email').trim())
           setSignupNotice('')
           setConfirmation(true)
           setPassword('')
           setConfirmationPassword('')
         }
-      } else setError(await signIn(String(data.get('email')), rawPassword))
+      } else setError(await signIn(text('email'), rawPassword))
     } catch {
       setError(
         signup
@@ -97,7 +98,7 @@ export function AccessScreen({
           {error || message}
         </p>
       )}
-      <form className={controlLayout} onSubmit={submit} aria-busy={busy}>
+      <form className={controlLayout} onSubmit={event => void submit(event)} aria-busy={busy}>
         <fieldset className="grid min-w-0 gap-4 sm:gap-5" disabled={busy} aria-label="Credenciais da conta">
           <label className={`${label} text-(--body-ink)`}>
             Email
