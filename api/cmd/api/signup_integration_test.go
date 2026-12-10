@@ -21,6 +21,7 @@ import (
 
 	"ez-finance/api/internal/auth"
 	"ez-finance/api/internal/db"
+	"ez-finance/api/internal/server"
 )
 
 // TestLocalSignupConfirmation exercises the local GoTrue + Mailpit contract. It
@@ -63,7 +64,7 @@ func TestLocalSignupConfirmation(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not configure isolated Auth verifier")
 	}
-	api := httptest.NewServer(apiRoutes(slog.New(slog.NewTextHandler(io.Discard, nil)), verifier, db.NewStore(pool)))
+	api := httptest.NewServer(server.Routes(slog.New(slog.NewTextHandler(io.Discard, nil)), verifier, db.NewStore(pool)))
 	defer api.Close()
 	month := time.Now().Format("2006-01")
 	monthly := func(token string) signupResponse {

@@ -25,6 +25,7 @@ import (
 	"ez-finance/api/internal/db"
 	"ez-finance/api/internal/env"
 	"ez-finance/api/internal/httpapi"
+	"ez-finance/api/internal/server"
 )
 
 const (
@@ -96,7 +97,7 @@ func TestLocalSupabaseExpenses(t *testing.T) {
 	store := db.NewStore(pool)
 	app := httpapi.New(httpapi.Dependencies{
 		Logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
-		ProbeDatabase: readinessProbe(store.CheckReadiness),
+		ProbeDatabase: server.ReadinessProbe(store.CheckReadiness),
 		VerifySession: verifier.Verify,
 		CreateExpense: store.CreateExpense,
 		GetMonth:      store.GetMonth,

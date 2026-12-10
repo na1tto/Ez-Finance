@@ -14,6 +14,7 @@ import (
 
 	"ez-finance/api/internal/db"
 	"ez-finance/api/internal/env"
+	"ez-finance/api/internal/server"
 )
 
 const (
@@ -55,15 +56,15 @@ func run(logger *slog.Logger) error {
 	} else {
 		logger.Info("database probe", "ready", true)
 	}
-	server := http.Server{
+	httpServer := http.Server{
 		Addr:              env.GetString("API_ADDR", "127.0.0.1:8080"),
-		Handler:           apiRoutes(logger, sessions, store),
+		Handler:           server.Routes(logger, sessions, store),
 		ReadHeaderTimeout: readHeaderTimeout,
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
 	}
 	done := make(chan error, 1)
-	go func() { done <- server.ListenAndServe() }()
+	go func() { done <- httpServer.ListenAndServe() }()
 	select {
 	case err := <-done:
 		var opErr *net.OpError
@@ -74,8 +75,8 @@ func run(logger *slog.Logger) error {
 	case <-ctx.Done():
 		shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
-		if err := server.Shutdown(shutdown); err != nil {
-			_ = server.Close()
+		if err := httpServer.Shutdown(shutdown); err != nil {
+			_ = httpServer.Close()
 			return err
 		}
 		return nil

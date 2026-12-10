@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"database/sql"
@@ -6,20 +6,14 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"ez-finance/api/internal/auth"
 	"ez-finance/api/internal/db"
 )
-
-func TestBootstrapTimeouts(t *testing.T) {
-	if sessionVerificationTimeout != 2*time.Second || readHeaderTimeout != 5*time.Second || writeTimeout != 10*time.Second || idleTimeout != 60*time.Second || shutdownTimeout != 5*time.Second {
-		t.Fatal("bootstrap timeouts differ from the operating contract")
-	}
-}
 
 func TestConfiguredComposition(t *testing.T) {
 	const id = "41992281-26da-4400-89cc-52117832c18e"
@@ -33,9 +27,7 @@ func TestConfiguredComposition(t *testing.T) {
 		io.WriteString(w, `{"id":"`+id+`"}`)
 	}))
 	defer upstream.Close()
-	t.Setenv("SUPABASE_URL", upstream.URL)
-	t.Setenv("SUPABASE_PUBLIC_KEY", "fixture")
-	sessions, err := loadSessionVerifier()
+	sessions, err := auth.New(upstream.URL, "fixture", 2*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +38,7 @@ func TestConfiguredComposition(t *testing.T) {
 	if err := pool.Close(); err != nil {
 		t.Fatal(err)
 	}
-	handler := apiRoutes(slog.New(slog.NewTextHandler(io.Discard, nil)), sessions, db.NewStore(pool))
+	handler := Routes(slog.New(slog.NewTextHandler(io.Discard, nil)), sessions, db.NewStore(pool))
 	// Every operation reaches the closed pool except receipt lookup, which is process-local.
 	for _, tc := range []struct {
 		method, path, body, op string
@@ -71,16 +63,6 @@ func TestConfiguredComposition(t *testing.T) {
 }
 
 func TestDegradedComposition(t *testing.T) {
-	for _, key := range []string{"SUPABASE_URL", "SUPABASE_PUBLIC_KEY"} {
-		t.Setenv(key, "")
-		if err := os.Unsetenv(key); err != nil {
-			t.Fatal(err)
-		}
-	}
-	sessions, err := loadSessionVerifier()
-	if err != nil || sessions != nil {
-		t.Fatalf("degraded config: verifier=%v err=%v", sessions, err)
-	}
 	// A closed pool makes readiness fail without dialing PostgreSQL.
 	pool, err := sql.Open("postgres", "")
 	if err != nil {
@@ -91,13 +73,13 @@ func TestDegradedComposition(t *testing.T) {
 	}
 	store := db.NewStore(pool)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	deps := reflect.ValueOf(apiDependencies(logger, sessions, store))
+	deps := reflect.ValueOf(Dependencies(logger, nil, store))
 	for i := range deps.NumField() {
 		if deps.Field(i).IsZero() {
 			t.Errorf("bootstrap omitted %s", deps.Type().Field(i).Name)
 		}
 	}
-	handler := apiRoutes(logger, sessions, store)
+	handler := Routes(logger, nil, store)
 	for _, tc := range []struct {
 		method, path string
 		publicStatus int

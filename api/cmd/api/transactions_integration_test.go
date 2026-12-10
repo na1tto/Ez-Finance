@@ -23,6 +23,7 @@ import (
 	"ez-finance/api/internal/db"
 	"ez-finance/api/internal/env"
 	"ez-finance/api/internal/finance"
+	"ez-finance/api/internal/server"
 )
 
 const transactionProbePath = "/v1/transactions/"
@@ -65,10 +66,10 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		t.Fatal("could not configure local Supabase verifier")
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	mounted := apiRoutes(logger, verifier, db.NewStore(pool))
+	mounted := server.Routes(logger, verifier, db.NewStore(pool))
 	var loseNext atomic.Bool
 	lostStatus := make(chan int, 1)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !loseNext.Swap(false) {
 			mounted.ServeHTTP(w, r)
 			return
@@ -78,12 +79,12 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		lostStatus <- buffer.Code
 		panic(http.ErrAbortHandler)
 	}))
-	t.Cleanup(server.Close)
-	client := server.Client()
+	t.Cleanup(testServer.Close)
+	client := testServer.Client()
 	client.Timeout = 8 * time.Second
 	type request struct{ method, path, opID, body string }
 	call := func(who probeAccount, r request) expenseProbeResponse {
-		req, err := http.NewRequestWithContext(ctx, r.method, server.URL+r.path, strings.NewReader(r.body))
+		req, err := http.NewRequestWithContext(ctx, r.method, testServer.URL+r.path, strings.NewReader(r.body))
 		if err != nil {
 			return expenseProbeResponse{err: err}
 		}
@@ -214,7 +215,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 		assertExpenseProbeError(t, call(a, request{method: "DELETE", path: path, opID: op}), 409, "conflict")
 
 		// A new store models process restart: it sees the same RLS state but has no receipt memory.
-		restarted := apiRoutes(logger, verifier, db.NewStore(pool))
+		restarted := server.Routes(logger, verifier, db.NewStore(pool))
 		req := httptest.NewRequest("GET", path, nil)
 		req.Header.Set("Authorization", "Bearer "+a.token)
 		req.Header.Set("X-Operation-Id", op)
