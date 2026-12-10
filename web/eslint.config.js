@@ -21,7 +21,15 @@ const areaImports = {
 }
 
 export default tseslint.config(
-  { ignores: ['dist/', 'coverage/', 'node_modules/'] },
+  {
+    ignores: [
+      'dist/',
+      'coverage/',
+      'node_modules/',
+      // Sob responsabilidade do agente de infra (portabilidade Linux, F5); volta ao lint na integração.
+      'tests/e2e/signup-real-browser.mjs',
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   {

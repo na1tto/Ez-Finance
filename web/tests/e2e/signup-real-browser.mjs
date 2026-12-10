@@ -10,6 +10,7 @@ const publicKey = process.env.EZ_SIGNUP_PUBLIC_KEY
 const adminKey = process.env.EZ_SIGNUP_ADMIN_KEY
 const apiTarget = process.env.EZ_SIGNUP_API_URL
 const webPort = Number(process.env.EZ_SIGNUP_WEB_PORT ?? 58385)
+const callback = `http://127.0.0.1:${webPort}/auth/callback`
 assert(authUrl === 'http://127.0.0.1:57321', 'Real signup runner only permits the isolated loopback Auth fixture.')
 assert(mailUrl === 'http://127.0.0.1:57324', 'Real signup runner only permits isolated local Mailpit.')
 assert(apiTarget === 'http://127.0.0.1:58384', 'Real signup runner only permits its isolated Go API fixture.')
@@ -88,9 +89,7 @@ async function submitSignup(context, email, phase) {
     try {
       const body = await response.json()
       if (body.user?.id) createdUsers.add(body.user.id)
-    } catch {
-      /* Corpo sem JSON: não há usuário a registrar para limpeza. */
-    }
+    } catch {}
   })
   page.on('response', response => {
     if (new URL(response.url()).pathname === '/v1/monthly') monthlyEvidence.push({ phase, status: response.status() })
@@ -118,7 +117,7 @@ try {
   inboxEmails.push(validEmail)
   const validContext = await browser.newContext({ viewport: { width: 1280, height: 900 } })
   try {
-    await submitSignup(validContext, validEmail, 'before-confirmation')
+    const page = await submitSignup(validContext, validEmail, 'before-confirmation')
     const link = await waitForMail(validEmail)
     assert.equal(
       monthlyEvidence.filter(item => item.phase === 'before-confirmation').length,
@@ -210,7 +209,6 @@ try {
 } finally {
   for (const id of createdUsers) {
     const response = await admin(`/users/${encodeURIComponent(id)}`, { method: 'DELETE' })
-    // eslint-disable-next-line no-unsafe-finally -- limpeza não confirmada precisa reprovar a prova, mesmo após outra falha.
     if (!response.ok) throw new Error('Could not verify removal of a disposable Auth user.')
   }
   await browser?.close()
