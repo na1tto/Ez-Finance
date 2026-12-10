@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
-// Called only with disposable, run-marked accounts prepared by stage1-local.ps1.
+// Called only with disposable, run-marked accounts prepared by run-browser-suite.ps1.
 export async function smokeHttp({ authBase, apiBase, publicKey, user }) {
   const request = (url, options = {}) => fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(8000) })
   const login = await request(`${authBase}/auth/v1/token?grant_type=password`, {

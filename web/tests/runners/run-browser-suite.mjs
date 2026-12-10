@@ -6,8 +6,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright'
-import { browseStage1, checkDiagnostics } from '../e2e/stage1-browser.mjs'
-import { browseStage2 } from '../e2e/stage2-browser.mjs'
+import { browseCoreJourney, checkDiagnostics } from '../e2e/journey-core.mjs'
+import { browseEditDeleteJourney } from '../e2e/journey-edit-delete.mjs'
 
 const base = process.env.EZ_LOCAL_AUTH_URL
 const dbHost = process.env.EZ_LOCAL_DB_HOST
@@ -21,13 +21,13 @@ const publicKey = process.env.EZ_WEB_TEST_PUBLIC
 const admin = process.env.EZ_WEB_TEST_ADMIN
 // Never inherit the fixture admin key in the browser, Vite, Go or Docker.
 delete process.env.EZ_WEB_TEST_ADMIN
-assert(publicKey && admin, 'Execute via stage1-local.ps1 com o Supabase local.')
+assert(publicKey && admin, 'Execute via run-browser-suite.ps1 com o Supabase local.')
 const scratch = process.env.EZ_WEB_TEST_TMP
 assert(scratch, 'Diretório temporário não configurado.')
 // PowerShell's shared guard verified the endpoint, clone ID and port bindings.
 const endpoint = process.env.EZ_LOCAL_DOCKER_ENDPOINT
 const db = process.env.EZ_LOCAL_DB_CONTAINER
-assert(!process.env.DOCKER_HOST && ['npipe:////./pipe/docker_engine', 'npipe:////./pipe/dockerDesktopLinuxEngine'].includes(endpoint), 'Execute via stage1-local.ps1 (Docker Desktop local).')
+assert(!process.env.DOCKER_HOST && ['npipe:////./pipe/docker_engine', 'npipe:////./pipe/dockerDesktopLinuxEngine'].includes(endpoint), 'Execute via run-browser-suite.ps1 (Docker Desktop local).')
 assert(/^[0-9a-f]{64}$/.test(db ?? ''), 'ID imutável do banco local ausente.')
 const docker = ['--host', endpoint]
 const sql = input => execFileSync('docker', [...docker, 'exec', '-i', db, 'psql', '-X', '-qAt', '-w', '-v', 'ON_ERROR_STOP=1', '-h', '/var/run/postgresql', '-U', 'supabase_admin', '-d', 'postgres'], { input, encoding: 'utf8' }).trim()
@@ -175,9 +175,9 @@ try {
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
     })
     const screenshots = process.env.EZ_WEB_TEST_SCREENSHOTS
-    await browseStage1(browser, users, screenshots, origin(webPort))
+    await browseCoreJourney(browser, users, screenshots, origin(webPort))
     await checkDiagnostics(browser, [webPort, degradedWebPort, brokenWebPort])
-    if (process.env.EZ_WEB_TEST_STAGE2 === '1') await browseStage2(browser, users, screenshots, origin(webPort))
+    if (process.env.EZ_WEB_TEST_STAGE2 === '1') await browseEditDeleteJourney(browser, users, screenshots, origin(webPort))
   }
 } finally {
   await cleanup()

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-export async function browseWalletPilot(page, screenshots, item, origin) {
+export async function browseWalletPilotJourney(page, screenshots, item, origin) {
   const role = (type, name) => page.getByRole(type, { name, exact: true })
   const button = name => role('button', name)
   const focus = locator => locator.evaluate(node => node === document.activeElement)

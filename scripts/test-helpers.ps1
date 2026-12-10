@@ -79,5 +79,5 @@ try {
 Write-Host "OK: $script:passed PowerShell helper assertions (offline; no stack changes)."
 & node --test (Join-Path $PSScriptRoot 'smoke-http.test.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Node helper tests failed.' }
-& node --check (Join-Path $script:RepoRoot 'web/tests/runners/stage1-local.mjs')
+& node --check (Join-Path $script:RepoRoot 'web/tests/runners/run-browser-suite.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Browser runner syntax check failed.' }

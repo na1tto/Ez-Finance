@@ -8,7 +8,7 @@ if (!$keys.Admin) { throw 'Chave administrativa local de fixture ausente.' }
 $node = Get-Command node -CommandType Application | Select-Object -First 1
 $runner = [Diagnostics.ProcessStartInfo]::new($node.Source)
 $runner.UseShellExecute = $false
-$runner.ArgumentList.Add((Join-Path $PSScriptRoot 'stage1-local.mjs'))
+$runner.ArgumentList.Add((Join-Path $PSScriptRoot 'run-browser-suite.mjs'))
 $runner.WorkingDirectory = (Join-Path $script:RepoRoot 'web')
 foreach ($name in @($runner.Environment.Keys)) {
     if ($name -match '^(PG.*|DATABASE_URL|GOFLAGS|SUPABASE_SERVICE_ROLE_KEY|EZ_AUTH_TEST_SERVICE_ROLE_KEY)$') { [void]$runner.Environment.Remove($name) }
