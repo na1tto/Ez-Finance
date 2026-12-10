@@ -11,18 +11,15 @@ function Assert-Throws([scriptblock]$Action, [string]$Message) {
     try { $null = & $Action } catch { $failed = $true }
     Assert-True $failed $Message
 }
-# Parse every owned PowerShell entrypoint without executing any runner or Docker command.
-$files = @((Get-ChildItem $PSScriptRoot -Filter '*.ps1').FullName) + @(
-    (Join-Path $PSScriptRoot 'integration/run.ps1'),
-    (Join-Path $PSScriptRoot 'integration/http-fixtures.ps1'),
-    (Join-Path $PSScriptRoot 'integration/signup.ps1'),
-    (Join-Path $script:RepoRoot 'web/tests/stage1-local.ps1')
-)
-foreach ($file in $files) {
+# Parse every tracked PowerShell script without executing a runner or Docker command.
+$files = @(Invoke-Checked git @('-C', $script:RepoRoot, '-c', 'core.quotepath=false', 'ls-files', '--', '*.ps1'))
+foreach ($path in $files) {
+    $file = Join-Path $script:RepoRoot $path
     $tokens = $null; $errors = $null
     $null = [Management.Automation.Language.Parser]::ParseFile($file, [ref]$tokens, [ref]$errors)
     Assert-True (!$errors.Count) "Parse errors in ${file}: $errors"
 }
+Write-Host "OK: parsed $($files.Count) tracked PowerShell scripts."
 $config = Get-Content -Raw -LiteralPath (Join-Path $script:RepoRoot 'supabase/config.toml')
 Assert-LocalConfig $config
 Assert-Throws { Assert-LocalConfig ($config.Replace($script:LocalProject, 'ez-finance')) } 'Must refuse another project.'
