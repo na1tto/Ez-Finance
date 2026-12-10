@@ -1,13 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { eyebrow, panel, subtitle } from './ui/classes'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { TransactionEditor } from './editor/TransactionEditor'
 import { useTransactionEditor } from './editor/useTransactionEditor'
 import { CardsWorkspace } from './finance/cards/CardsWorkspace'
 import { FinanceShell, type FinanceView } from './finance/shell/FinanceShell'
 import { MonthlySummary } from './MonthlySummary'
+import { SettingsPanel } from './finance/settings/SettingsPanel'
 import { useMonthly } from './finance/useMonthly'
 import { balanceSign, money, type Category } from './finance'
 import { replaceArea, viewFromUrl } from './routes'
+import { Toast, type ToastMessage } from './ui/Toast'
 
 type Props = { email?: string; token: string; lifetime: AbortSignal; expire: (token: string) => void; signOut: () => void }
 const toastDuration = 2000
@@ -30,13 +31,8 @@ function playOnce(node: HTMLElement, className: string, animationName: string) {
 export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props) {
   const monthly = useMonthly(token, lifetime, expire)
   const [view, setView] = useState(viewFromUrl)
-  const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
-
-  useEffect(() => {
-    if (!toast) return
-    const timer = window.setTimeout(() => setToast(current => current === toast ? null : current), toastDuration)
-    return () => window.clearTimeout(timer)
-  }, [toast])
+  const [toast, setToast] = useState<ToastMessage | null>(null)
+  const expireToast = useCallback((expired: ToastMessage) => setToast(current => current === expired ? null : current), [])
 
   const saveFocus = useRef<{ notice: { message: string }; view: FinanceView; returnId: string; listener: AbortController } | null>(null)
   const controller = useTransactionEditor({ token, lifetime, expire, signOut, onSaved: ({ message, returnId, fields }) => {
@@ -214,13 +210,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
   }
 
   return <FinanceShell view={view} email={email} busy={Boolean(controller.busy)} select={select} signOut={() => controller.choose({ action: 'exit' })} editor={showEditor} onRegister={register}>
-    {view === 'cards' ? <CardsWorkspace openAnalytics={() => select('analytics')} /> : view === 'settings' ? <section className={`min-w-0 p-5 ${panel}`}>
-      <p className={eyebrow}>Preferências</p>
-      <h2 className={subtitle}>Minha conta</h2>
-      <p className="mt-3 text-sm [overflow-wrap:anywhere]">{email}</p>
-      <p className="mt-2 text-sm text-(--muted)">Mais opções de configuração em breve.</p>
-      <div className="mt-4 bg-(--canvas) px-3"><a className="inline-flex min-h-11 items-center text-sm font-bold text-(--link)" href="/diagnostico">Diagnóstico local</a></div>
-    </section> : <>
+    {view === 'cards' ? <CardsWorkspace openAnalytics={() => select('analytics')} /> : view === 'settings' ? <SettingsPanel email={email} /> : <>
       {view === 'transactions' && analyticsOrigin ? <div>
         <button type="button" className="min-h-11 font-bold text-(--action-hover) underline disabled:opacity-60" disabled={Boolean(controller.busy || controller.pendingAction)} onClick={returnToAnalytics}>Voltar a Análises</button>
         {controller.pendingAction ? <p className="text-sm text-(--muted)">Resolva a operação antes de voltar a Análises.</p> : null}
@@ -229,13 +219,6 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
         openCards={() => select('cards')} openCategory={openCategory} register={register} report={report} balanceVisual={balanceVisual} />
     </>}
     <TransactionEditor controller={controller} />
-    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 sm:start-auto sm:w-88">
-      {toast && <div key={toast.id} className="overflow-hidden rounded-lg border border-(--action-hover) bg-(--success-paper) text-(--action-hover) shadow-lg">
-        <div aria-hidden="true" className="h-1 bg-current/20">
-          <div className="toast-countdown h-full origin-left bg-current" style={{ animationDuration: `${toastDuration}ms` }} />
-        </div>
-        <p className="px-4 py-3 text-sm font-semibold [overflow-wrap:anywhere]">{toast.message}</p>
-      </div>}
-    </div>
+    <Toast toast={toast} duration={toastDuration} onExpire={expireToast} />
   </FinanceShell>
 }
