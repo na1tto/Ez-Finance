@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { TransactionEditor } from './editor/TransactionEditor'
 import { useTransactionEditor } from './editor/useTransactionEditor'
 import { CardsWorkspace } from './finance/cards/CardsWorkspace'
@@ -6,27 +6,14 @@ import { FinanceShell, type FinanceView } from './finance/shell/FinanceShell'
 import { MonthlySummary } from './finance/summary/MonthlySummary'
 import { SettingsPanel } from './finance/settings/SettingsPanel'
 import { useMonthly } from './finance/useMonthly'
-import { balanceSign, money, type Category } from './finance'
+import type { Category } from './finance'
+import { useBalanceCount } from './finance/useBalanceCount'
 import { replaceArea, viewFromUrl } from './routes'
+import { playOnce } from './ui/motion'
 import { Toast, type ToastMessage } from './ui/Toast'
 
 type Props = { email?: string; token: string; lifetime: AbortSignal; expire: (token: string) => void; signOut: () => void }
 const toastDuration = 2000
-function playOnce(node: HTMLElement, className: string, animationName: string) {
-  if (!matchMedia('(prefers-reduced-motion: no-preference)').matches) return
-  const stop = () => {
-    node.classList.remove(className)
-    node.removeEventListener('animationend', finish)
-    node.removeEventListener('animationcancel', finish)
-  }
-  function finish(event: AnimationEvent) {
-    if (event.target === node && event.animationName === animationName) stop()
-  }
-  node.addEventListener('animationend', finish)
-  node.addEventListener('animationcancel', finish)
-  node.classList.add(className)
-  return stop
-}
 
 export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props) {
   const monthly = useMonthly(token, lifetime, expire)
@@ -59,79 +46,9 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
   const animatedSave = useRef<typeof controller.saved>(null)
   const report = useRef<HTMLDivElement>(null)
   const balanceVisual = useRef<HTMLSpanElement>(null)
-  const balanceView = useRef<FinanceView | null>(null)
-  const previousBalance = useRef<{ result: NonNullable<typeof monthly.display>; scope: string; cents: number } | null>(null)
-  const countedResult = useRef<typeof monthly.display>(undefined)
-  const interruptedCount = useRef(false)
   const revealed = useRef<typeof monthly.display>(undefined)
 
-  useLayoutEffect(() => {
-    const result = monthly.display
-    if (monthly.failed || (view !== 'wallet' && view !== 'analytics')) {
-      balanceView.current = view
-      previousBalance.current = null
-      interruptedCount.current = false
-      return
-    }
-    const entering = balanceView.current !== view
-    if (!result?.data || (!entering && previousBalance.current?.result === result)) return
-    balanceView.current = view
-    const prior = previousBalance.current
-    const scope = `${result.query.month}:${result.query.category}`
-    const cents = result.data.totals.balanceCents
-    previousBalance.current = { result, scope, cents }
-    const interrupted = interruptedCount.current
-    interruptedCount.current = false
-    const visual = balanceVisual.current
-    const motion = matchMedia('(prefers-reduced-motion: reduce)')
-    const from = entering ? 0 : prior?.scope === scope ? prior.cents : undefined
-    if (!visual || motion.matches || (!entering && interrupted) || from === undefined || from === cents) return
-
-    countedResult.current = result
-    const start = performance.now()
-    const delta = cents - from
-    const duration = Math.abs(delta) > 10 ? 550 : 300
-    const surface = visual.closest<HTMLElement>('.balance-surface')
-    const initialSign = balanceSign(from)
-    const confirmedSign = balanceSign(cents)
-    if (surface && initialSign !== confirmedSign) {
-      surface.dataset.balanceTone = initialSign
-      // A confirmed read can remount the card. Resolve its starting colors before the first frame.
-      void getComputedStyle(surface).backgroundImage
-    }
-    let displayed = from
-    let frame = 0
-    let running = true
-    const finish = () => {
-      running = false
-      cancelAnimationFrame(frame)
-      motion.removeEventListener('change', finish)
-      visual.textContent = money(cents)
-      delete visual.dataset.counting
-      if (surface) delete surface.dataset.balanceTone
-    }
-    const draw = (time: number) => {
-      const t = Math.max(0, Math.min(1, (time - start) / duration))
-      if (t === 1) return finish()
-      const target = from + Math.round(delta * (1 - (1 - t) ** 3))
-      displayed = Math.abs(delta) <= 10 && Math.abs(target - displayed) > 1 ? displayed + Math.sign(delta) : target
-      visual.textContent = money(displayed)
-      if (surface?.dataset.balanceTone && balanceSign(displayed) === confirmedSign) {
-        if (initialSign !== 'zero' && confirmedSign !== 'zero') surface.dataset.balanceCrossing = initialSign
-        delete surface.dataset.balanceTone
-      }
-      frame = requestAnimationFrame(draw)
-    }
-    visual.dataset.counting = 'true'
-    visual.textContent = money(from)
-    motion.addEventListener('change', finish)
-    frame = requestAnimationFrame(draw)
-    return () => {
-      interruptedCount.current = running
-      if (surface) delete surface.dataset.balanceCrossing
-      finish()
-    }
-  }, [monthly.display, monthly.failed, view])
+  const countedResult = useBalanceCount({ display: monthly.display, failed: monthly.failed, view, visualRef: balanceVisual })
 
   useEffect(() => {
     const result = monthly.display
