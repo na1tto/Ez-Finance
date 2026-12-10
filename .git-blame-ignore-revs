@@ -1,0 +1,5 @@
+# Commits só de formatação, ignorados pelo git blame.
+# Uso local: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style(web): aplicar a formatação inicial do Prettier
+6448549d4b6b1ca750319645ee7bf078153e44e2
