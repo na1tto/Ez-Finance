@@ -117,7 +117,7 @@ COMMIT;
         $start.ArgumentList.Add('-run')
         $test = if ($Transactions) { '^TestLocalSupabaseTransactions$' } elseif ($Monthly) { '^TestLocalSupabaseMonthly$' } else { '^TestLocalSupabaseExpenses$' }
         $start.ArgumentList.Add($test)
-        $start.ArgumentList.Add('./cmd/api')
+        $start.ArgumentList.Add('./internal/integration')
         Set-ExpenseTestEnvironment $start.Environment $password
     } else {
         $start.ArgumentList.Add('./internal/db')
