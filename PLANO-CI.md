@@ -172,6 +172,24 @@ F8 acompanha F1/F2
 
 F0 vem primeiro e é pequeno. F1, F2, F4 e F6 são independentes e podem andar em paralelo. F5 é o maior risco técnico (portabilidade dos scripts) e deve começar cedo.
 
+## Status da implementação (10/12/2026)
+
+Implementado na branch `na1tto/CI-e-Quality-Gates`, ainda sem push. A frente de infra foi feita por GPT-6.2-Sol e a frente web e de agentes por Claude Sonnet 5.5; a integração e a revisão ficaram com o orquestrador.
+
+| Fase | Estado | Evidência na árvore integrada |
+| --- | --- | --- |
+| F0 | Feita, **exceto a proteção da `main`** (ação do dono) | `test-sql` corrigido, com teste dos argumentos; reintroduzir o bug faz o `test-helpers` falhar. `ci-ok` agregador. `AGENTS.md` versionado, template de PR, `CODEOWNERS`. |
+| F1 | Feita | golangci-lint com 0 achados; cobertura por pacote acima dos mínimos; ferramentas em `api/tools.mod`, sem afetar as dependências de runtime. |
+| F2 | Feita | ESLint 0 erros e 0 avisos, Prettier, `tsconfig` estrito; arquivos grandes divididos por responsabilidade, com o mesmo DOM. |
+| F3 | Feita | 154 testes Vitest; cobertura de linhas 91% (`auth`) e 98% (`finance`); valibot nas respostas; property tests; mutação de `mutation.ts` quebra 7 testes. |
+| F4 | Feita | Go 1.26.0 + toolchain go1.26.12, chi v5.5.0, vite 6.4.6; `govulncheck` e `npm audit` zerados; Dependabot; gitleaks; CodeQL na `main`. |
+| F5 | Feita localmente; **falta a primeira execução hospedada** | `integration.yml` (noturno e manual, fora do `ci-ok`). Windows e WSL: pgTAP (63), integração, smoke e jornadas verdes. |
+| F6 | Feita | actionlint, PSScriptAnalyzer, spectral, oasdiff, commitlint, JUnit dos testes Go, matriz `windows-2025`. |
+| F7 | Não iniciada | Bloqueada pelas decisões de infraestrutura (GCP e Supabase). |
+| F8 | Feita | Hooks do Claude Code em `.claude/settings.json`: formatação no `PostToolUse` e gate rápido no `Stop`, que devolve as falhas ao agente. |
+
+Próximos passos: push e PR; configurar a proteção da `main` exigindo `ci-ok`; disparar o `integration.yml` manualmente e, depois de 2 semanas sem flakes, incluí-lo no `ci-ok`; decidir a infraestrutura da F7.
+
 ## Decisões
 
 | # | Tema | Decisão (10/12/2026) |
