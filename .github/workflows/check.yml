@@ -98,7 +98,7 @@ jobs:
 
   windows:
     name: Windows / ${{ matrix.task }}
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 10
     strategy:
       fail-fast: false
