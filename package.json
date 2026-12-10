@@ -7,7 +7,7 @@
     "@commitlint/cli": "20.4.4",
     "@commitlint/config-conventional": "20.4.4",
     "@stoplight/spectral-cli": "6.17.1",
-    "supabase": "2.120.0"
+    "supabase": "2.122.1"
   },
   "scripts": {
     "lint:openapi": "spectral lint --ruleset scripts/spectral.yml --fail-severity warn contracts/openapi.yaml",
