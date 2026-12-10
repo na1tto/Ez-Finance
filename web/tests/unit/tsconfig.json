@@ -1,0 +1,8 @@
+{
+  // Testes rodam no Node (jsdom) e leem arquivos do repositório; só eles recebem os tipos do Node.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node"]
+  },
+  "include": [".", "../../src"]
+}

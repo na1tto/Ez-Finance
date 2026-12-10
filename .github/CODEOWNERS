@@ -1,0 +1,8 @@
+# Mudanças nestes caminhos pedem revisão do mantenedor.
+# Contrato HTTP, banco e automação do repositório:
+/contracts/ @na1tto
+/supabase/ @na1tto
+/.github/ @na1tto
+# Testes: alterar ou remover asserções exige atenção (ver AGENTS.md).
+**/*_test.go @na1tto
+/web/tests/ @na1tto

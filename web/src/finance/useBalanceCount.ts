@@ -6,8 +6,16 @@ import type { useMonthly } from './useMonthly'
 type Display = ReturnType<typeof useMonthly>['display']
 
 // Counts the balance from its previous value (or zero when entering a view), following DESIGN.md's motion matrix.
-export function useBalanceCount({ display, failed, view, visualRef }: {
-  display: Display; failed: boolean; view: FinanceView; visualRef: RefObject<HTMLSpanElement | null>
+export function useBalanceCount({
+  display,
+  failed,
+  view,
+  visualRef,
+}: {
+  display: Display
+  failed: boolean
+  view: FinanceView
+  visualRef: RefObject<HTMLSpanElement | null>
 }) {
   const balanceView = useRef<FinanceView | null>(null)
   const previousBalance = useRef<{ result: NonNullable<Display>; scope: string; cents: number } | null>(null)
@@ -46,7 +54,7 @@ export function useBalanceCount({ display, failed, view, visualRef }: {
     if (surface && initialSign !== confirmedSign) {
       surface.dataset.balanceTone = initialSign
       // A confirmed read can remount the card. Resolve its starting colors before the first frame.
-      void getComputedStyle(surface).backgroundImage
+      void getComputedStyle(surface).getPropertyValue('background-image')
     }
     let displayed = from
     let frame = 0
@@ -80,7 +88,7 @@ export function useBalanceCount({ display, failed, view, visualRef }: {
       if (surface) delete surface.dataset.balanceCrossing
       finish()
     }
-  }, [display, failed, view])
+  }, [display, failed, view, visualRef])
 
   return countedResult
 }

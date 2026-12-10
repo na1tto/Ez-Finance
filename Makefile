@@ -90,7 +90,12 @@ ci-go: format verify-go-modules build-api
 	go -C api test -tags=integration -run "^$$" ./...
 	go -C api tool -modfile=tools.mod golangci-lint run ./...
 
-ci-web: test-web-unit build-web
+# Gate web (sem Docker): formatação, ESLint sem avisos, tipos, Vitest com cobertura e bundle.
+ci-web:
+	npm --prefix web run format:check
+	npm --prefix web run lint
+	npm --prefix web run test:coverage
+	npm --prefix web run build
 
 ci-repo: test-helpers
 	@$(PWSH) -NoLogo -NoProfile -File scripts/check-repo.ps1
@@ -126,7 +131,7 @@ test-api:
 
 # Executar os testes unitários web.
 test-web-unit:
-	node --experimental-strip-types --test web/tests/unit/finance.test.mjs web/tests/unit/categories-consistency.test.mjs
+	npm --prefix web test
 
 # Compilar API e web.
 build: build-api build-web
