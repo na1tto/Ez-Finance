@@ -19,6 +19,12 @@ export type Monthly = {
   totals: { incomeCents: number; expenseCents: number; balanceCents: number }
 }
 
+// A data existe no calendário (rejeita 2023-02-29). Date inválida não tem ISO, daí o getTime().
+function sameCalendarDay(date: string) {
+  const parsed = new Date(`${date}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date
+}
+
 export const emptyTransaction = (): TransactionDraft => ({
   description: '',
   amount: '',
@@ -47,11 +53,7 @@ export function normalizeTransaction(
   if (amountCents === null || amountCents < 1 || amountCents > 99999999)
     return { field: 'amount', message: 'Informe um valor de R$ 0,01 a R$ 999.999,99.' }
   const date = draft.date
-  if (
-    !/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(date) ||
-    date > maximumDate ||
-    new Date(`${date}T00:00:00Z`).toJSON()?.slice(0, 10) !== date
-  ) {
+  if (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(date) || date > maximumDate || !sameCalendarDay(date)) {
     return { field: 'date', message: 'Informe uma data válida, até hoje.' }
   }
   if (!Object.hasOwn(categoriesFor(draft.kind), draft.category)) {

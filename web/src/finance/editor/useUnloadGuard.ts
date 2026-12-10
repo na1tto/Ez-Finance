@@ -5,8 +5,8 @@ export function useUnloadGuard(active: boolean) {
   useEffect(() => {
     if (!active) return
     const warn = (event: BeforeUnloadEvent) => {
+      // preventDefault é o pedido padrão de confirmação; returnValue está obsoleto.
       event.preventDefault()
-      event.returnValue = true
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)

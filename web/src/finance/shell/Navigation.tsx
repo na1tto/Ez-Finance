@@ -46,7 +46,6 @@ export function Navigation({
         {close && (
           <button
             type="button"
-            autoFocus
             aria-label="Fechar navegação"
             onClick={close}
             className="grid size-11 place-items-center rounded-full bg-(--rail-hover)"

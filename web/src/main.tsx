@@ -3,7 +3,9 @@ import './styles/index.css'
 import { DiagnosticsPage } from './diagnostics/DiagnosticsPage'
 import { isDiagnosticsPath } from './routes'
 
-const root = createRoot(document.getElementById('root')!)
+const container = document.getElementById('root')
+if (!container) throw new Error('Elemento #root ausente em index.html.')
+const root = createRoot(container)
 if (isDiagnosticsPath()) {
   root.render(<DiagnosticsPage />)
 } else {

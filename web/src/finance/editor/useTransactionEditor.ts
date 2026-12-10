@@ -125,6 +125,7 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     void (editor.mode === 'edit'
       ? run({ action: 'update', operation: newOperation(editor.item.id, 'PUT'), body })
       : run({ action: 'create', item: { id: crypto.randomUUID(), ...body } }))
+    return undefined
   }
 
   async function run(mutation: Mutation, verify = false) {

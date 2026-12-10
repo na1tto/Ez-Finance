@@ -52,7 +52,7 @@ export function useMonthly(token: string, lifetime: AbortSignal, expire: (token:
         setConfirmed({ query, data })
         setResult({ query, data })
       })
-      .catch(error => {
+      .catch((error: unknown) => {
         if (signal.aborted) return
         setResult({ query })
         if (error instanceof ApiError && error.status === 401) expire(token)

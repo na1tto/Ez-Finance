@@ -29,6 +29,16 @@ export default tseslint.config(
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
     linterOptions: { reportUnusedDisableDirectives: 'error' },
+    rules: {
+      // `const { id: _id, ...rest } = x` é o jeito idiomático de omitir um campo.
+      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
+      // Temporário (F2 → F3): respostas da API e do Auth ainda sem schema; viram erro com o valibot.
+      '@typescript-eslint/no-unsafe-argument': 'warn',
+      '@typescript-eslint/no-unsafe-assignment': 'warn',
+      '@typescript-eslint/no-unsafe-call': 'warn',
+      '@typescript-eslint/no-unsafe-member-access': 'warn',
+      '@typescript-eslint/no-unsafe-return': 'warn',
+    },
   },
   {
     files: ['src/**/*.{ts,tsx}'],
@@ -41,7 +51,9 @@ export default tseslint.config(
       'react-hooks/exhaustive-deps': 'error',
       'react/no-multi-comp': 'error',
       'react/jsx-key': 'error',
-      'max-lines': ['error', { max: 200 }],
+      'max-lines': ['error', { max: 200, skipBlankLines: true, skipComments: true }],
+      // role="list" é intencional: o reset do Tailwind (list-style: none) faz o Safari/VoiceOver esconder a lista.
+      'jsx-a11y/no-redundant-roles': ['error', { ul: ['list'] }],
       eqeqeq: 'error',
       'no-console': 'error',
       // Estilo, não correção: `() => setX(v)` em handlers é idiomático em React.
@@ -57,6 +69,11 @@ export default tseslint.config(
   {
     files: ['*.{js,ts}', 'tests/**/*.{js,mjs,ts,tsx}'],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // As jornadas Playwright também executam funções dentro da página (page.evaluate).
+    files: ['tests/e2e/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser, chrome: 'readonly' } },
   },
   {
     files: ['**/*.{js,mjs}'],

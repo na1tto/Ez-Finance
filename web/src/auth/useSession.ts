@@ -159,7 +159,7 @@ export function useSession() {
       .then(({ data, error }) => {
         if (obsolete || candidateLifetime.signal.aborted || tokenToVerify !== current.current?.session.access_token)
           return
-        if (!error && data.user?.id === current.current?.session.user.id && data.user) {
+        if (!error && data.user.id === current.current.session.user.id) {
           setVerified(candidateLifetime)
         } else if (
           error &&

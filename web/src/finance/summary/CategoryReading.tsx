@@ -19,7 +19,8 @@ export function CategoryReading({
   const ranked = [...totals].sort(
     ([a, amountA], [b, amountB]) => amountB - amountA || categories[a].localeCompare(categories[b], 'pt-BR'),
   )
-  const featured = ranked.filter(([, total]) => total === ranked[0][1])
+  const top = ranked[0]?.[1]
+  const featured = ranked.filter(([, total]) => total === top)
   const description = category
     ? 'Total da categoria neste recorte.'
     : featured.length > 1

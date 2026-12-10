@@ -91,7 +91,7 @@ export function MonthlySummary({
           </button>
         </div>
       ) : null}
-      {data && display ? (
+      {display && data ? (
         <div ref={report} className="report">
           <div
             ref={scope}

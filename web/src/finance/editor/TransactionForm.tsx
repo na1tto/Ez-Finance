@@ -1,4 +1,4 @@
-import type { ChangeEvent, FormEvent } from 'react'
+import type { ChangeEvent, SubmitEvent } from 'react'
 import { categoriesFor } from '../model/categories'
 import { today } from '../model/dates'
 import type { Draft } from '../model/transaction'
@@ -18,7 +18,7 @@ export function TransactionForm({ controller }: Props) {
   const { editor, draft, busy, error, pendingAction, change, choose } = controller
   const { descriptionInput, submitButton, verifyButton } = controller.focus
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const invalid = controller.save()
     if (invalid) event.currentTarget.querySelector<HTMLElement>(`[name=${invalid}]`)?.focus()
