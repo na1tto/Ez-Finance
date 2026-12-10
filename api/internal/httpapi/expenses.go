@@ -32,17 +32,16 @@ func (app *Handler) createExpenseHandler(w http.ResponseWriter, r *http.Request)
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), financialOperationTimeout)
 	defer cancel()
-	expense, created, err := app.deps.CreateExpense(ctx, subject, input)
-	switch {
-	case errors.Is(err, finance.ErrCreateConflict):
-		writeError(w, http.StatusConflict, "conflict")
-	case err != nil:
-		writeError(w, http.StatusServiceUnavailable, "unavailable")
-	case created:
-		writeJSON(w, http.StatusCreated, transactionDTO(expense))
-	default:
-		writeJSON(w, http.StatusOK, transactionDTO(expense))
+	row, created, err := app.deps.CreateExpense(ctx, subject, input)
+	if err != nil {
+		writeTransactionError(w, err)
+		return
 	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, transactionDTO(row))
 }
 
 func decodeExpense(body io.Reader, now time.Time) (finance.Transaction, error) {
