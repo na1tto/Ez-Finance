@@ -1,12 +1,12 @@
 #requires -Version 7.2
 <#
 From the repo root, with the local Supabase stack running:
-  pwsh -NoProfile -File api/testdata/integration.ps1
+  pwsh -NoProfile -File scripts/integration/run.ps1
 If interrupted, stop the original test/runner first, then use its printed run ID:
-  pwsh -NoProfile -File api/testdata/integration.ps1 -CleanupRun <run-id>
+  pwsh -NoProfile -File scripts/integration/run.ps1 -CleanupRun <run-id>
 For the HTTP expense proof, using the clone-local Supabase project:
-  pwsh -NoProfile -File api/testdata/integration.ps1 -Expenses
-  pwsh -NoProfile -File api/testdata/integration.ps1 -Expenses -CleanupRun <run-id>
+  pwsh -NoProfile -File scripts/integration/run.ps1 -Expenses
+  pwsh -NoProfile -File scripts/integration/run.ps1 -Expenses -CleanupRun <run-id>
 For the monthly or CRUD HTTP proof, use -Monthly or -Transactions instead of -Expenses (also for cleanup).
 HTTP modes use a separate disposable login and two real Auth accounts.
 Cleanup requires matching run markers on the role and any test users it finds.
@@ -27,7 +27,7 @@ if (@($Expenses, $Monthly, $Transactions).Where({ $_ }).Count -gt 1) {
     throw 'Choose only one of -Expenses, -Monthly or -Transactions.'
 }
 $httpProbe = $Expenses -or $Monthly -or $Transactions
-. (Join-Path $PSScriptRoot '../../scripts/local.ps1')
+. (Join-Path $PSScriptRoot '../local.ps1')
 $stack = Get-LocalStack -Gateway:$httpProbe
 $endpoint = $stack.Endpoint
 $container = $stack.Database
@@ -103,7 +103,7 @@ COMMIT;
 "@
     $created = $true
     $start = [Diagnostics.ProcessStartInfo]::new($go)
-    $start.WorkingDirectory = (Split-Path -Parent $PSScriptRoot)
+    $start.WorkingDirectory = Join-Path $script:RepoRoot 'api'
     $start.UseShellExecute = $false
     foreach ($arg in 'test','-tags=integration','-count=1','-v') { $start.ArgumentList.Add($arg) }
     foreach ($name in @($start.Environment.Keys)) {

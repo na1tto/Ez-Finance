@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '../../scripts/local.ps1')
+. (Join-Path $PSScriptRoot '../local.ps1')
 $endpoint = Get-LocalDockerEndpoint
 $repo = $script:RepoRoot
 $cli = Join-Path $repo 'node_modules/supabase/dist/supabase.js'

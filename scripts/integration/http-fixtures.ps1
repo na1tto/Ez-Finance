@@ -1,4 +1,4 @@
-# Loaded by integration.ps1 after it verifies the local Docker endpoint and DB.
+# Loaded by run.ps1 after it verifies the local Docker endpoint and DB.
 # Legacy role, email and marker names allow cleanup of previously interrupted runs.
 $authBase = $script:LocalAuthUrl
 $keys = Get-LocalKeys

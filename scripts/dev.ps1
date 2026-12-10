@@ -8,7 +8,7 @@ function In-Directory([string]$Directory, [scriptblock]$Action) {
     try { & $Action } finally { Pop-Location }
 }
 function Test-Probe([string]$Mode) {
-    $args = @('-NoLogo', '-NoProfile', '-File', (Join-Path $script:RepoRoot 'api/testdata/integration.ps1'))
+    $args = @('-NoLogo', '-NoProfile', '-File', (Join-Path $PSScriptRoot 'integration/run.ps1'))
     if ($Mode) { $args += "-$Mode" }
     Invoke-Checked pwsh $args
 }
@@ -67,7 +67,7 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <target>
         test { Invoke-Checked make @('test') }
         test-helpers { & (Join-Path $PSScriptRoot 'test-helpers.ps1') }
         build { Invoke-Checked make @('build') }
-        api { & (Join-Path $script:RepoRoot 'api/start-local.ps1') }
+        api { & (Join-Path $PSScriptRoot 'api-local.ps1') }
         web {
             $null = Get-LocalStack -Gateway
             $keys = Get-LocalKeys

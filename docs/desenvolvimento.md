@@ -18,7 +18,7 @@ A interface abaixo é o contrato dos helpers; confira `make help` no clone. Resu
 | `make db-status` | Conferir identidade e URLs locais; o helper não imprime chaves. O status bruto do CLI continua sensível. |
 | `make migrate-up` | Aplicar migrations locais pendentes, sem reset e sem usar projeto remoto vinculado. |
 | `make migration name=nome_da_mudanca` | Criar SQL versionado em `supabase/migrations/`; revisar antes de aplicar. |
-| `make api` | Executar launcher da API, provisionando login local dedicado. Processo de longa duração. |
+| `make api` | Executar `scripts/api-local.ps1`, provisionando login local dedicado. Processo de longa duração. |
 | `make web` | Executar Vite em 127.0.0.1:5173. Processo de longa duração. |
 | `make check` | Helpers offline; Go: formato, verificação dos módulos, build, vet e unitários; web: testes sem navegador, typecheck e build. `RACE=-race` ativa o detector de corridas e exige compilador C. Não requer banco/segredos. |
 | `make integration` | Provar operações HTTP/RLS contra Supabase local com fixtures descartáveis. Requer stack já iniciada. |
@@ -30,7 +30,7 @@ A interface abaixo é o contrato dos helpers; confira `make help` no clone. Resu
 
 ## Cadastro local com confirmação real
 
-`pwsh -NoProfile -File api/testdata/signup.ps1` executa a prova completa em um projeto Supabase descartável, com portas próprias (Auth `57321`, Mailpit `57324`, Go API `58384` e Vite `58385`). O runner verifica Docker e portas antes de iniciar; não usa nem reinicia a stack `ez-finance-go`. Ele roda a integração Go em `api/internal/integration` e depois a jornada Playwright com Auth, Mailpit e API reais. A configuração temporária reduz a expiração do OTP para 30 segundos para provar expiração; não altera `supabase/config.toml` nem o comportamento da stack local normal.
+`pwsh -NoProfile -File scripts/integration/signup.ps1` executa a prova completa em um projeto Supabase descartável, com portas próprias (Auth `57321`, Mailpit `57324`, Go API `58384` e Vite `58385`). O runner verifica Docker e portas antes de iniciar; não usa nem reinicia a stack `ez-finance-go`. Ele roda a integração Go em `api/internal/integration` e depois a jornada Playwright com Auth, Mailpit e API reais. A configuração temporária reduz a expiração do OTP para 30 segundos para provar expiração; não altera `supabase/config.toml` nem o comportamento da stack local normal.
 
 O harness passa apenas a chave pública ao Vite. A chave administrativa fica no processo descartável e só apaga usuários de fixture; não entra no bundle nem nos logs. A confirmação chega somente ao Mailpit local, sem entrega externa. O runner confirma a jornada válida, replay e expiração, depois encerra apenas a stack com o ID aleatório da execução e verifica a remoção dos recursos. Se o processo for interrompido, confira o marcador `Verified no isolated resources remain` antes de repetir; não use comandos de parada global.
 

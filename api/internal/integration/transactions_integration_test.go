@@ -34,7 +34,7 @@ func TestLocalSupabaseTransactions(t *testing.T) {
 	ids := strings.Fields(os.Getenv("EZ_EXPENSE_IDS"))
 	password, publicKey := os.Getenv("EZ_EXPENSE_DB_PASSWORD"), os.Getenv("EZ_EXPENSE_PUBLIC_KEY")
 	if len(ids) != 4 || password == "" || publicKey == "" || a.id == b.id {
-		t.Fatal("prepare local fixtures with testdata/integration.ps1 -Transactions")
+		t.Fatal("prepare local fixtures with scripts/integration/run.ps1 -Transactions")
 	}
 	seen := map[string]bool{}
 	for _, id := range append([]string{a.id, b.id}, ids...) {

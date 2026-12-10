@@ -32,7 +32,7 @@ Este é o mapa da implementação vigente. O contrato público está em [`contra
 
 ## Mapa das provas locais
 
-O [`Makefile`](../Makefile) delega para [`scripts/dev.ps1`](../scripts/dev.ps1). `make integration` executa, em série, os quatro modos de [`api/testdata/integration.ps1`](../api/testdata/integration.ps1) com `go test -tags=integration -count=1 -v`:
+O [`Makefile`](../Makefile) delega para [`scripts/dev.ps1`](../scripts/dev.ps1). `make integration` executa, em série, os quatro modos de [`scripts/integration/run.ps1`](../scripts/integration/run.ps1) com `go test -tags=integration -count=1 -v`:
 
 | Alvo individual | Modo / seletor | Pacote e prova |
 | --- | --- | --- |
@@ -41,6 +41,6 @@ O [`Makefile`](../Makefile) delega para [`scripts/dev.ps1`](../scripts/dev.ps1).
 | `make test-monthly` | `-Monthly`, `^TestLocalSupabaseMonthly$` | `./internal/integration`: recorte, ordenação, totais e isolamento |
 | `make test-transactions` | `-Transactions`, `^TestLocalSupabaseTransactions$` | `./internal/integration`: receita, CRUD e comprovantes |
 
-Os modos HTTP carregam [`http-fixtures.ps1`](../api/testdata/http-fixtures.ps1) e verificam a remoção das contas e do login descartável. Após interrupção, encerre o runner original e invoque `integration.ps1` com o mesmo modo e `-CleanupRun <run-id>`; os identificadores legados de fixtures foram mantidos para essa recuperação. Não execute contra banco remoto.
+Os modos HTTP carregam [`http-fixtures.ps1`](../scripts/integration/http-fixtures.ps1) e verificam a remoção das contas e do login descartável. Após interrupção, encerre o runner original e execute `pwsh -NoProfile -File scripts/integration/run.ps1` com o mesmo modo e `-CleanupRun <run-id>`; os identificadores legados de fixtures foram mantidos para essa recuperação. Não execute contra banco remoto.
 
 `make test-sql` é um alvo separado: `scripts/dev.ps1` chama `supabase test db --local` sobre os testes pgTAP [001 — fundação financeira](../supabase/tests/001_financial_foundation.test.sql) e [004 — UUID de intenção](../supabase/tests/004_transaction_intent.test.sql). `make integration` não executa pgTAP nem o teste opcional de Auth isolado em `internal/auth`.

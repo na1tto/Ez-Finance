@@ -4,7 +4,7 @@
 param()
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '../scripts/local.ps1')
+. (Join-Path $PSScriptRoot 'local.ps1')
 $stack = Get-LocalStack -Gateway
 $keys = Get-LocalKeys
 $endpoint = $stack.Endpoint
@@ -16,7 +16,7 @@ $created = $false
 $id = [Guid]::NewGuid().ToString('N')
 $role = "ez_api_local_$id"
 $marker = "ez-finance-dev-api:$id"
-Push-Location $PSScriptRoot
+Push-Location -LiteralPath (Join-Path $script:RepoRoot 'api')
 try {
     $env:API_ADDR = '127.0.0.1:8080'
     $env:SUPABASE_URL = $script:LocalAuthUrl
