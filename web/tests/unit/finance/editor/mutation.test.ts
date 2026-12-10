@@ -122,6 +122,10 @@ describe('describeFailure', () => {
     })
   })
 
+  it('404 na verificação nunca descarta a tentativa, mesmo sem a marca de pendência', () => {
+    expect(describeFailure(remove(), 404, true, false).pending).toBe(true)
+  })
+
   it('com uma operação já pendente, nem 404 descarta a tentativa', () => {
     expect(describeFailure(remove(), 404, false, true).pending).toBe(true)
   })
