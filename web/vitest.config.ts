@@ -1,0 +1,24 @@
+import { defineConfig } from 'vitest/config'
+
+// Testes de comportamento da web (`npm test`, `make ci-web`). As jornadas Playwright ficam em tests/e2e.
+export default defineConfig({
+  test: {
+    environment: 'jsdom',
+    include: ['tests/unit/**/*.test.{ts,tsx}'],
+    setupFiles: ['tests/unit/setup.ts'],
+    restoreMocks: true,
+    unstubGlobals: true,
+    unstubEnvs: true,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      reporter: ['text-summary', 'text'],
+      reportsDirectory: 'coverage',
+      // Piso por área (F3 do PLANO-CI.md); suba junto com os testes, nunca desça para o gate passar.
+      thresholds: {
+        'src/finance/**': { lines: 70 },
+        'src/auth/**': { lines: 70 },
+      },
+    },
+  },
+})

@@ -40,6 +40,8 @@ export default tseslint.config(
     rules: {
       // `const { id: _id, ...rest } = x` é o jeito idiomático de omitir um campo.
       '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
+      // Estilo, não correção: `() => setX(v)` em handlers é idiomático em React.
+      '@typescript-eslint/no-confusing-void-expression': 'off',
     },
   },
   {
@@ -58,8 +60,6 @@ export default tseslint.config(
       'jsx-a11y/no-redundant-roles': ['error', { ul: ['list'] }],
       eqeqeq: 'error',
       'no-console': 'error',
-      // Estilo, não correção: `() => setX(v)` em handlers é idiomático em React.
-      '@typescript-eslint/no-confusing-void-expression': 'off',
       // Estilo: números e booleanos em template literal são intencionais nas mensagens e classes.
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true, allowBoolean: true }],
     },
