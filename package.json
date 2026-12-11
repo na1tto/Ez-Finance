@@ -4,8 +4,8 @@
   "version": "0.1.0",
   "description": "Pinned development and repository checks for Ez-Finance",
   "devDependencies": {
-    "@commitlint/cli": "20.4.4",
-    "@commitlint/config-conventional": "20.4.4",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@stoplight/spectral-cli": "6.17.1",
     "supabase": "2.120.0"
   },
