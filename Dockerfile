@@ -2,7 +2,7 @@
 # Imagem única da API Go e da SPA, servidas na mesma origem (ver docs/plano-de-deployment.md).
 # As bases são fixadas por digest; o Dependabot (ecossistema docker) propõe as atualizações.
 
-FROM node:22.18.0-bookworm-slim@sha256:752ea8a2f758c34002a0461bd9f1cee4f9a3c36d48494586f60ffce1fc708e0e AS web
+FROM node:26.14.0-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
