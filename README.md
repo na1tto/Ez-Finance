@@ -88,7 +88,8 @@ Para entender como as camadas se encaixam, consulte o [panorama da arquitetura n
 | --- | --- | --- |
 | `DATABASE_URL` | API | URL do login dedicado. O ambiente tem precedência sobre o valor em `api/.env`; o launcher define sua própria URL. |
 | `SUPABASE_URL`, `SUPABASE_PUBLIC_KEY` | API | URL e chave pública do Supabase para verificar sessões. |
-| `API_ADDR` | API | Endereço HTTP; padrão `127.0.0.1:8080`. |
+| `API_ADDR` | API | Endereço HTTP; padrão `127.0.0.1:8080`. Sem ele, um `PORT` injetado pela plataforma (Cloud Run) abre `0.0.0.0:$PORT`. |
+| `WEB_DIR` | API | Pasta do bundle web servido na mesma origem (definida na imagem Docker). Ausente, a API serve só `/v1`. |
 | `DB_MAX_OPEN`, `DB_MAX_IDLE`, `DB_MAX_IDLE_TIME` | API | Limites do pool; padrões `5`, `2` e `5m`. |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLIC_KEY` | Web | URL e chave pública do mesmo projeto Supabase. |
 | `EZ_API_TARGET` | Vite | Destino do proxy `/v1`; padrão `http://127.0.0.1:8080`. |
@@ -145,10 +146,11 @@ make check
 | `make ci-web` | Prettier, ESLint sem avisos (tipos estritos, hooks, acessibilidade e limite de 200 linhas), `tsc`, Vitest com cobertura mínima e `vite build`. |
 | `make ci-repo` | Testes dos helpers PowerShell, hashes de `supabase/migrations` e `supabase/tests`, sintaxe dos scripts e lint do contrato OpenAPI. |
 | `make ci-security` | `govulncheck` e `npm audit` (nível alto). |
+| `make ci-container` | Constrói a imagem do [Dockerfile](Dockerfile) e confere a origem única (SPA + `/v1`), os cabeçalhos de cache e o usuário não root. Exige Docker; fora do `make check`. |
 
 No GitHub, cada pull request para a `main` passa por:
 
-- **[Check](.github/workflows/check.yml)**: jobs `go`, `web`, `repo` (com actionlint, PSScriptAnalyzer, `oasdiff` contra a `main` e commitlint), `windows`, `security` e `secrets` (gitleaks). O job `ci-ok` agrega todos e é o único check exigido pela proteção da `main`.
+- **[Check](.github/workflows/check.yml)**: jobs `go`, `web`, `repo` (com actionlint, PSScriptAnalyzer, `oasdiff` contra a `main` e commitlint), `windows`, `security`, `secrets` (gitleaks) e `container` (smoke da imagem de deploy). O job `ci-ok` agrega todos e é o único check exigido pela proteção da `main`.
 - **[CodeQL](.github/workflows/codeql.yml)**: Go, TypeScript e workflows, com a suíte `security-and-quality`. Alertas altos bloqueiam o merge.
 - **[Integração local](.github/workflows/integration.yml)**: sobe o Supabase no runner e roda pgTAP, integração Go, smoke e as jornadas Playwright. Roda toda noite e sob demanda; ainda não bloqueia o merge.
 

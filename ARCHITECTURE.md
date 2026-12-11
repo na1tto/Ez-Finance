@@ -167,7 +167,8 @@ O mapeamento está em `writeTransactionError` (`transactions.go`), exceto em `cr
 | --- | --- | --- |
 | `DATABASE_URL` | — (fallback: `api/.env`, somente esta chave) | `cmd/api/config.go` |
 | `SUPABASE_URL`, `SUPABASE_PUBLIC_KEY` | Ausentes ⇒ modo degradado (rotas financeiras 503) | `cmd/api/config.go` |
-| `API_ADDR` | `127.0.0.1:8080` | `cmd/api/main.go` |
+| `API_ADDR` | `127.0.0.1:8080`; sem ele, `0.0.0.0:$PORT` se `PORT` existir | `cmd/api/config.go` |
+| `WEB_DIR` | Ausente ⇒ só `/v1` (a web roda no Vite) | `cmd/api/config.go`, `server/web.go` |
 | `DB_MAX_OPEN`, `DB_MAX_IDLE`, `DB_MAX_IDLE_TIME` | `5`, `2`, `5m` | `cmd/api/config.go` |
 
 | Tempo | Valor | Onde |
@@ -276,7 +277,8 @@ Os testes de integração reutilizam nomes legados (`expenseProbe*`, `EZ_EXPENSE
 ## 10. CI/CD e implantação
 
 - Workflow [`check.yml`](.github/workflows/check.yml): Ubuntu 24.04, Actions fixadas por SHA, `contents: read`, `npm ci --prefix web` e `make check RACE=-race`. Não executa SQL, integração nem navegador (os runners exigem Docker Desktop do Windows).
-- Deploy: inexistente. A [proposta](docs/plano-de-deployment.md) prevê imagem única no Cloud Run com Supabase Free. Bloqueios conhecidos: a allowlist de Auth em `web/src/session.ts` aceita apenas loopback; comprovantes em memória não sobrevivem a reinício nem a múltiplas réplicas; `API_ADDR` não lê `PORT`.
+- Imagem: o [`Dockerfile`](Dockerfile) gera um container distroless, não root, com a API e o bundle web; `server.WithWeb` serve a SPA na mesma origem (`/v1` sempre vai ao Chi). O job `container` do Check constrói a imagem e roda `scripts/smoke-container.mjs`.
+- Deploy: inexistente. A [proposta](docs/plano-de-deployment.md) prevê imagem única no Cloud Run com Supabase Free. Bloqueios conhecidos: a allowlist de Auth em `web/src/auth/client.ts` aceita apenas loopback; comprovantes em memória não sobrevivem a reinício nem a múltiplas réplicas.
 
 ## 11. Segurança (resumo)
 
