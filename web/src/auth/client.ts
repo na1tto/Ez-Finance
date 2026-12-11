@@ -7,12 +7,16 @@ const url = text(import.meta.env.VITE_SUPABASE_URL)
 const publicKey = text(import.meta.env.VITE_SUPABASE_PUBLIC_KEY)
 const JwtPayloadSchema = v.object({ role: v.literal('anon') })
 export const storageKey = 'ez-finance-local-auth-v1'
+// Projetos Supabase hospedados (staging e produção), aceitos só no build de produção e só com
+// chave publishable. Trocar ou incluir um projeto exige um PR revisado (ver docs/ci-cd.md).
+export const hostedAuthUrls = ['https://agyurnhpfjfxzmcjbbys.supabase.co', 'https://wyujvbmugndduhysglsu.supabase.co']
 
 function configure() {
   const localTestAuth =
     import.meta.env.DEV && import.meta.env.VITE_EZ_FINANCE_TEST_MODE === '1' && url === 'http://127.0.0.1:57321'
+  const hostedAuth = import.meta.env.PROD && hostedAuthUrls.includes(url) && publicKey.startsWith('sb_publishable_')
   if (
-    (!['http://127.0.0.1:55321', 'http://localhost:55321'].includes(url) && !localTestAuth) ||
+    (!['http://127.0.0.1:55321', 'http://localhost:55321'].includes(url) && !localTestAuth && !hostedAuth) ||
     !publicKey ||
     publicKey.startsWith('sb_secret_')
   ) {

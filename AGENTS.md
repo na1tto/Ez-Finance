@@ -44,7 +44,7 @@ Sistema visual: [DESIGN.md](DESIGN.md). Gate e deploy: [docs/ci-cd.md](docs/ci-c
    `transaction-dialog`, `entry-<id>`, `category-<id>`, `confirmed-scope`, `summary-category`), classes
    `.stage .ledger .totals .report .balance-surface .auth-card`, `data-balance*`, textos em português
    e o log `OK E2 PILOT: PASS`.
-9. Não relaxar as guardas de `scripts/local.ps1` nem a allowlist de Auth (`55321`/`57321`).
+9. Não relaxar as guardas de `scripts/local.ps1` nem a allowlist de Auth (`55321`/`57321` e `hostedAuthUrls`).
    Portas só em `local.ps1`.
 10. Tailwind só varre os globs de `@source` em `web/src/styles/index.css`; ao mover classes para
     um `.ts` fora deles, adicione o glob ou o estilo some sem erro.

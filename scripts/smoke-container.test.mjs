@@ -19,7 +19,7 @@ function fakeSite(fault) {
       res.end(JSON.stringify(body))
     }
     if (pathname === '/v1/health') return api(200, { status: 'ok' })
-    if (pathname === '/v1/ready') return api(503, { status: 'unavailable' })
+    if (pathname === '/v1/ready') return fault === 'ready' ? api(200, { status: 'ready' }) : api(503, { status: 'unavailable' })
     if (pathname === '/v1/monthly') return api(401, { code: 'invalid_session' }, { 'WWW-Authenticate': 'Bearer' })
     if (pathname === '/v1' || pathname.startsWith('/v1/')) {
       if (fault === 'api fallback') return send(200, 'text/html', index, 'no-cache')
@@ -46,3 +46,15 @@ for (const fault of ['', 'api fallback', 'cached 404', 'asset fallback', 'cached
     }
   })
 }
+
+test('smoke do serviço publicado exige /v1/ready 200', async () => {
+  const server = fakeSite('ready').listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const base = `http://127.0.0.1:${server.address().port}`
+  try {
+    await smokeContainer(base, { ready: 200 })
+    await assert.rejects(smokeContainer(base), assert.AssertionError)
+  } finally {
+    server.close()
+  }
+})

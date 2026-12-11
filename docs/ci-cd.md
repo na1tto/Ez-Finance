@@ -78,7 +78,7 @@ Na validação local, Windows e Ubuntu 24.04 no WSL passaram os 63 testes pgTAP 
 
 Ainda falta observar a primeira execução dos jobs em runners descartáveis do GitHub. Essa execução cobre a subida e a parada pelo wrapper de CI, o cadastro real em projeto separado e o upload dos artefatos em falha.
 
-## Contrato do futuro deploy
+## Contrato do deploy
 
 Veja o [plano de deployment](plano-de-deployment.md) para a topologia proposta, os gates da primeira publicação e o roteiro de reversão.
 
@@ -90,11 +90,11 @@ Veja o [plano de deployment](plano-de-deployment.md) para a topologia proposta, 
 | Web | `WEB_DIR=/app/web` liga `server.WithWeb`: `/v1` e `/v1/*` sempre chegam ao Chi; caminhos sem extensão recebem o `index.html` (`no-cache`); arquivos ausentes e qualquer coisa em `/assets/` ausente dão 404; `/assets/*` existente sai com `immutable`. Só `GET` e `HEAD` fora de `/v1`. `X-Content-Type-Options: nosniff` e `X-Frame-Options: DENY` na web. |
 | Cache da API | Todo `/v1` sai com `Cache-Control: no-store`, inclusive o 404/405 do Chi para rotas desconhecidas. |
 
-Ainda falta, para a publicação: a CSP com `connect-src` restrito à origem e ao Supabase exato, que depende da allowlist HTTPS do Auth, e a varredura da imagem por vulnerabilidades.
+Ainda falta: a CSP com `connect-src` restrito à origem e ao Supabase exato, e a varredura da imagem por vulnerabilidades.
 
 **O bundle não substitui um servidor de borda.** A web usa caminhos relativos `/v1`. Hoje o Vite usa `EZ_API_TARGET` no proxy de desenvolvimento; em produção, o host HTTPS da web deve servir `web/dist` e encaminhar `/v1/*` à API Go antes do fallback da SPA. Preservar caminho, query, método, status e os headers `Authorization` e `X-Operation-Id`; não cachear tráfego financeiro autenticado. Uma API em outra origem exigiria contrato explícito de URL e CORS — não é o comportamento atual. O navegador acessa o Supabase Auth diretamente; o Go verifica a sessão no mesmo projeto e usa PostgreSQL com RLS.
 
-**Bloqueio de login publicado:** `web/src/auth/client.ts` recusa Auth fora de `127.0.0.1:55321` ou `localhost:55321`. Só definir `VITE_SUPABASE_URL` remota não basta. Antes do primeiro deploy, acordar e testar a validação de uma origem HTTPS autorizada, preservando a rejeição de chaves privilegiadas e a proteção do fluxo local. Configurar o projeto Auth e confirmar o login real em staging. Este trabalho não altera a guarda.
+**Auth publicado:** `web/src/auth/client.ts` aceita, além do Supabase local, só as URLs de `hostedAuthUrls` (projetos de staging e produção), e só no build de produção com chave `sb_publishable_`. Uma URL fora da lista, HTTP, chave anon legada ou chave secreta continuam recusadas. Incluir ou trocar um projeto é um PR que edita essa lista.
 
 | Classe | Valores e responsabilidade |
 | --- | --- |
@@ -104,9 +104,30 @@ Ainda falta, para a publicação: a CSP com `connect-src` restrito à origem e a
 | Credencial de migrations | Identidade PostgreSQL separada, com só o acesso DDL/requisitos do histórico, disponível exclusivamente ao job de migrations do ambiente aprovado. Se o provedor/CLI ainda exigir token próprio, tratar separadamente. Não colocar no runtime da API ou no CI de PR. |
 | Identidade de deploy | Assume permissões mínimas somente para publicar/atualizar os artefatos. Preferir [OIDC com tokens de curta duração](https://docs.github.com/en/actions/concepts/security/openid-connect) se o provedor suportar; restringir confiança a repositório, ref/ambiente e audiência esperados. `id-token: write` só no job autorizado de deploy, nunca neste Check. Sem OIDC, usar credencial segregada, de escopo mínimo e rotacionada. |
 
+## Deploy
+
+O workflow [Deploy](../.github/workflows/deploy.yml) roda depois de cada Check verde de push na `main`, e também sob demanda (só a partir da `main`). Antes de qualquer passo, ele exige que o commit tenha `ci-ok` verde. Cada ambiente passa pelo [workflow reutilizável](../.github/workflows/deploy-environment.yml), primeiro `staging` e, se tudo passar, `production`.
+
+| Job | Identidade | O que faz |
+| --- | --- | --- |
+| Migrations | segredo `MIGRATIONS_DATABASE_URL` do environment; sem token do GCP | Confere `SHA256SUMS`, lista as pendentes (`supabase db push --dry-run`) e aplica com o CLI fixado em 2.120.0. |
+| Deploy | OIDC/WIF com `ez-deployer` (sem acesso ao banco nem aos segredos) | Constrói a imagem com as variáveis públicas do environment, roda o smoke local, publica no Artifact Registry e cria uma revisão por digest **sem tráfego** (tag `candidate`). Roda o smoke na URL da candidata (com `/v1/ready` = 200), move 100% do tráfego para ela, confere a revisão e o digest ativos e repete o smoke no endereço público. |
+
+Cada job de `production` pede aprovação no environment; um deploy de produção pede duas aprovações: a das migrations e depois a do deploy. Uma candidata reprovada no smoke não recebe tráfego: a revisão anterior continua servindo. A imagem de produção é construída do mesmo SHA, com as variáveis do environment `production`.
+
+| Configuração | Onde |
+| --- | --- |
+| `GCP_PROJECT_ID`, `GCP_REGION`, `WIF_PROVIDER`, `DEPLOY_SERVICE_ACCOUNT` | Variáveis do repositório |
+| `SUPABASE_URL`, `SUPABASE_PUBLIC_KEY` | Variáveis de cada environment (públicas; vão para o bundle e para a API) |
+| `MIGRATIONS_DATABASE_URL` | Segredo de cada environment (usuário `postgres`, Session pooler) |
+| `DATABASE_URL` da API | Secret Manager `ez-database-url-<ambiente>`, legível só por `ez-api-<ambiente>` |
+| Serviços `ez-finance-staging` e `ez-finance-production` | Criados uma vez pelo dono do projeto, com acesso público (`allUsers` como `run.invoker`); o deploy só cria revisões e move tráfego. |
+
+**Rollback:** `gcloud run services update-traffic ez-finance-<ambiente> --region us-east4 --to-revisions <revisão anterior>=100`. O resumo de cada execução registra commit, digest e revisão. Reverter a revisão não reverte migrations: elas precisam ser compatíveis com a versão anterior (expandir → mudar o app → contrair em outro release).
+
 ### Pendências para CD
 
-1. ~~Escolher host da web, runtime Go e estratégia de empacotamento~~ (Cloud Run em `us-east4`, imagem única, Supabase em `us-east-1`); definir domínios HTTPS, roteamento, ambiente de staging e configuração Auth. Definir artefatos identificados pelo SHA, com promoção e rollback explícitos. O build do CI não publica nem empacota um release.
-2. Preparar ambientes protegidos, identidade de deploy, gerenciador de segredos e acesso de migrations em fluxos separados do CI de PR. Não conceder à identidade de deploy acesso automático ao banco.
-3. Executar migrations revisadas e serializadas primeiro em staging; em base existente, seguir [adoção](adocao-base-existente.md), demonstrar backup/restauração, e planejar compatibilidade de schema com a versão anterior. Reverter o artefato não reverte dados ou migrations automaticamente.
-4. Validar pelo domínio publicado: `/v1/health` (processo), `/v1/ready` (banco e papel) e login, criação/leitura e isolamento com contas fictícias de staging. O gate local só compila o bundle; o runner local prova o proxy Vite e não o proxy de produção. Documentar monitoração e critérios de rollback antes de promover.
+1. Smoke real em staging com contas sintéticas (login, criar, repetir POST com `X-Operation-Id`, consultar, editar, excluir e isolamento), além do smoke de roteamento atual.
+2. `sslmode=verify-full` com a CA do Supabase na `DATABASE_URL`, e versão explícita do segredo em vez de `latest`.
+3. CSP, varredura da imagem e limpeza de imagens antigas no Artifact Registry (manter a atual e a anterior).
+4. Backup diário cifrado e restauração demonstrada antes de dados financeiros reais; ver [plano de deployment](plano-de-deployment.md).

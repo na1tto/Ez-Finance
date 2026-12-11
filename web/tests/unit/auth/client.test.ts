@@ -75,6 +75,44 @@ describe('configuração do cliente do Auth', () => {
     expect(module.configurationError).toBeUndefined()
   })
 
+  describe('Auth hospedado', () => {
+    const staging = 'https://agyurnhpfjfxzmcjbbys.supabase.co'
+    const production = 'https://wyujvbmugndduhysglsu.supabase.co'
+
+    it.each([staging, production])('aceita %s no build de produção com chave publishable', async url => {
+      vi.stubEnv('PROD', true)
+      vi.stubEnv('DEV', false)
+      const module = await load({ VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLIC_KEY: 'sb_publishable_x' })
+      expect(module.configurationError).toBeUndefined()
+      expect(createClient).toHaveBeenCalledWith(url, 'sb_publishable_x', expect.anything())
+    })
+
+    it.each([
+      ['projeto fora da allowlist', 'https://outro.supabase.co', 'sb_publishable_x', true],
+      ['projeto permitido em build de desenvolvimento', staging, 'sb_publishable_x', false],
+      ['chave anon legada', staging, jwt({ role: 'anon' }), true],
+      ['chave secreta', production, 'sb_secret_x', true],
+      ['HTTP em vez de HTTPS', 'http://agyurnhpfjfxzmcjbbys.supabase.co', 'sb_publishable_x', true],
+      ['caminho extra na URL', `${staging}/`, 'sb_publishable_x', true],
+    ])('recusa %s', async (_case, url, key, prod) => {
+      vi.stubEnv('PROD', prod)
+      vi.stubEnv('DEV', !prod)
+      const module = await load({ VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLIC_KEY: key })
+      expect(module.configurationError).toBe('Configure a URL e a chave pública do Supabase local. Consulte o README.')
+      expect(createClient).not.toHaveBeenCalled()
+    })
+
+    it('mantém o Supabase local aceito no build de produção', async () => {
+      vi.stubEnv('PROD', true)
+      vi.stubEnv('DEV', false)
+      const module = await load({
+        VITE_SUPABASE_URL: 'http://127.0.0.1:55321',
+        VITE_SUPABASE_PUBLIC_KEY: 'sb_publishable_x',
+      })
+      expect(module.configurationError).toBeUndefined()
+    })
+  })
+
   it('explica quando o navegador bloqueia o armazenamento da sessão', async () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new DOMException('blocked')
