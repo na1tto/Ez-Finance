@@ -278,7 +278,7 @@ Os testes de integração reutilizam nomes legados (`expenseProbe*`, `EZ_EXPENSE
 
 - Workflow [`check.yml`](.github/workflows/check.yml): Ubuntu 24.04, Actions fixadas por SHA, `contents: read`, `npm ci --prefix web` e `make check RACE=-race`. Não executa SQL, integração nem navegador (os runners exigem Docker Desktop do Windows).
 - Imagem: o [`Dockerfile`](Dockerfile) gera um container distroless, não root, com a API e o bundle web; `server.WithWeb` serve a SPA na mesma origem (`/v1` sempre vai ao Chi). O job `container` do Check constrói a imagem e roda `scripts/smoke-container.mjs`.
-- Deploy: workflow [`deploy.yml`](.github/workflows/deploy.yml) para Cloud Run (`us-east4`) e Supabase (`us-east-1`), staging e produção com aprovação; ver [CI/CD](docs/ci-cd.md#deploy). A web aceita o Auth hospedado só pelas URLs de `hostedAuthUrls`. Comprovantes em memória não sobrevivem a reinício nem a múltiplas réplicas (`--max-instances 1`).
+- Deploy: workflow [`deploy.yml`](.github/workflows/deploy.yml) para Cloud Run e Supabase na mesma costa em cada ambiente (staging: `us-west1` + `us-west-2`; produção: `us-east4` + `us-east-1`), staging e produção com aprovação; ver [CI/CD](docs/ci-cd.md#deploy). A web aceita o Auth hospedado só pelas URLs de `hostedAuthUrls`. Comprovantes em memória não sobrevivem a reinício nem a múltiplas réplicas (`--max-instances 1`).
 
 ## 11. Segurança (resumo)
 

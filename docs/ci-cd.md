@@ -117,13 +117,14 @@ Cada job de `production` pede aprovação no environment; um deploy de produçã
 
 | Configuração | Onde |
 | --- | --- |
-| `GCP_PROJECT_ID`, `GCP_REGION`, `WIF_PROVIDER`, `DEPLOY_SERVICE_ACCOUNT` | Variáveis do repositório |
+| `GCP_PROJECT_ID`, `WIF_PROVIDER`, `DEPLOY_SERVICE_ACCOUNT` | Variáveis do repositório |
+| `GCP_REGION` | Variável de cada environment: `us-west1` em staging e `us-east4` em produção, perto do pooler do Supabase de cada um. Cada região tem seu repositório `ez-finance` no Artifact Registry. |
 | `SUPABASE_URL`, `SUPABASE_PUBLIC_KEY` | Variáveis de cada environment (públicas; vão para o bundle e para a API) |
 | `MIGRATIONS_DATABASE_URL` | Segredo de cada environment (usuário `postgres`, Session pooler) |
 | `DATABASE_URL` da API | Secret Manager `ez-database-url-<ambiente>`, legível só por `ez-api-<ambiente>` |
 | Serviços `ez-finance-staging` e `ez-finance-production` | Criados uma vez pelo dono do projeto, com acesso público (`allUsers` como `run.invoker`); o deploy só cria revisões e move tráfego. |
 
-**Rollback:** `gcloud run services update-traffic ez-finance-<ambiente> --region us-east4 --to-revisions <revisão anterior>=100`. O resumo de cada execução registra commit, digest e revisão. Reverter a revisão não reverte migrations: elas precisam ser compatíveis com a versão anterior (expandir → mudar o app → contrair em outro release).
+**Rollback:** `gcloud run services update-traffic ez-finance-<ambiente> --region <região do ambiente> --to-revisions <revisão anterior>=100`. O resumo de cada execução registra commit, digest e revisão. Reverter a revisão não reverte migrations: elas precisam ser compatíveis com a versão anterior (expandir → mudar o app → contrair em outro release).
 
 ### Pendências para CD
 
