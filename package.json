@@ -6,11 +6,11 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
-    "@stoplight/spectral-cli": "6.17.1",
+    "@redocly/cli": "2.90.0",
     "supabase": "2.120.0"
   },
   "scripts": {
-    "lint:openapi": "spectral lint --ruleset scripts/spectral.yml --fail-severity warn contracts/openapi.yaml",
+    "lint:openapi": "redocly lint --config scripts/redocly.yaml contracts/openapi.yaml",
     "lint:commits": "commitlint --config scripts/commitlint.config.cjs"
   }
 }

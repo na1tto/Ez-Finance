@@ -99,6 +99,7 @@ ci-web:
 
 ci-repo: test-helpers
 	@$(PWSH) -NoLogo -NoProfile -File scripts/check-repo.ps1
+	npm run lint:openapi
 
 ci-security: ci-security-go
 	npm --prefix web audit --audit-level=high

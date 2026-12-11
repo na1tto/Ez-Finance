@@ -8,7 +8,7 @@ O workflow [Check](../.github/workflows/check.yml) executa em `push`, `pull_requ
 | --- | --- |
 | `go` | `make ci-go RACE=-race` verifica formatação, módulos, build, testes e vet. A tag `integration` entra no vet, na compilação dos testes e no golangci-lint. O job publica JUnit e um resumo dos resultados. |
 | `web` | Instala o lockfile de `web/` com `npm ci --prefix web` e executa `make ci-web`. |
-| `repo` | `make ci-repo` valida helpers, hashes Supabase e sintaxe dos módulos E2E. O job também roda actionlint, PSScriptAnalyzer (erros) e Spectral. Em PRs, oasdiff e Commitlint usam o merge-base com a branch de destino. |
+| `repo` | `make ci-repo` valida helpers, hashes Supabase, sintaxe dos módulos E2E e o contrato OpenAPI (Redocly, regras em `scripts/redocly.yaml`). O job também roda actionlint e PSScriptAnalyzer (erros). Em PRs, oasdiff e Commitlint usam o merge-base com a branch de destino. |
 | `windows` | A matriz roda a formatação Go e os testes dos helpers no Windows. |
 | `security` | `make ci-security` roda govulncheck e o audit npm da web com limiar alto. |
 | `secrets` | Gitleaks verifica o histórico obtido no checkout e oculta valores sensíveis da saída. |
