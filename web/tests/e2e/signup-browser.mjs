@@ -22,7 +22,7 @@ try {
   const page = await context.newPage()
   const output = process.env.EZ_WEB_TEST_SCREENSHOTS
   const address = `signup-${Date.now()}@example.test`
-  const callbackUrl = `${process.env.EZ_WEB_TEST_APP_ORIGIN ?? 'http://127.0.0.1:5173'}/auth/callback`
+  const callbackUrl = `${process.env.EZ_WEB_TEST_APP_ORIGIN ?? origin}/auth/callback`
   const validPassword = 'TestPass9!'
   const callbacks = []
   let verifyMode = 'success'

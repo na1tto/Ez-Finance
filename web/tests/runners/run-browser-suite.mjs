@@ -243,10 +243,12 @@ try {
       )
     }
     const vite = resolve('node_modules/vite/bin/vite.js')
+    // Três servidores no mesmo projeto (API normal, degradada e quebrada) são intencionais;
+    // desde o Vite 8 a CLI recusa um segundo processo de dev sem --bypass-lock.
     const startVite = (port, target) =>
       start(
         process.execPath,
-        [vite, '--port', String(port), '--strictPort', '--host', '127.0.0.1'],
+        [vite, '--port', String(port), '--strictPort', '--host', '127.0.0.1', '--bypass-lock'],
         { ...viteEnv, EZ_API_TARGET: origin(target) },
         origin(port),
       )
