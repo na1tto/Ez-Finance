@@ -78,7 +78,7 @@ web:
 	@$(LOCAL) web
 
 # Gate
-.PHONY: check ci-go ci-web ci-repo ci-security ci-security-go format test-helpers verify-go-modules test test-api test-web-unit build build-api build-web
+.PHONY: check ci-go ci-web ci-repo ci-security ci-security-go ci-container format test-helpers verify-go-modules test test-api test-web-unit build build-api build-web
 
 # Executar as verificações offline.
 check: ci-go ci-web ci-repo
@@ -106,6 +106,10 @@ ci-security: ci-security-go
 
 ci-security-go:
 	go -C api tool -modfile=tools.mod govulncheck ./...
+
+# Construir a imagem de deploy e conferir a origem única (SPA + /v1). Exige Docker.
+ci-container:
+	node scripts/smoke-container.mjs
 
 # Conferir a formatação Go.
 format:

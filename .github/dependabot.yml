@@ -25,6 +25,16 @@ updates:
       # junto com a guarda (ver PR #19).
       - dependency-name: supabase
 
+  # Bases do Dockerfile, fixadas por digest.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      docker:
+        patterns: ['*']
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
