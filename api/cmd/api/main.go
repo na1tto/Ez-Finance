@@ -13,7 +13,6 @@ import (
 	_ "time/tzdata" // Windows need not have an IANA timezone database installed.
 
 	"ez-finance/api/internal/db"
-	"ez-finance/api/internal/env"
 	"ez-finance/api/internal/server"
 )
 
@@ -31,6 +30,14 @@ func run(logger *slog.Logger) error {
 	}
 	cfg, err := loadDBConfig()
 	if err != nil {
+		return err
+	}
+	listen, err := loadListenConfig()
+	if err != nil {
+		return err
+	}
+	site, err := loadWebSite()
+	if err != nil && !errors.Is(err, errWebDisabled) {
 		return err
 	}
 	pool, err := db.OpenPool(
@@ -61,8 +68,8 @@ func run(logger *slog.Logger) error {
 		logger.Info("database probe", "ready", true)
 	}
 	httpServer := http.Server{
-		Addr:              env.GetString("API_ADDR", "127.0.0.1:8080"),
-		Handler:           server.Routes(logger, sessions, store),
+		Addr:              listen.addr,
+		Handler:           server.WithWeb(server.Routes(logger, sessions, store), site),
 		ReadHeaderTimeout: readHeaderTimeout,
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
@@ -73,7 +80,7 @@ func run(logger *slog.Logger) error {
 	case err := <-done:
 		var opErr *net.OpError
 		if errors.As(err, &opErr) && opErr.Op == "listen" {
-			return errors.New("API_ADDR: could not start HTTP listener")
+			return errors.New(listen.setting + ": could not start HTTP listener")
 		}
 		return err
 	case <-ctx.Done():

@@ -77,6 +77,7 @@ Sistema visual: [DESIGN.md](DESIGN.md). Gate e deploy: [docs/ci-cd.md](docs/ci-c
 - Com Docker e a stack Supabase local: `make integration`, `make test-sql`, `make smoke`,
   `make test-web`, `make test-web-stage2`, `make test-web-signup` (`ci-integration`, `ci-e2e` no CI).
 - Contraste de tema: `npm --prefix web run test:contrast`.
+- Imagem de deploy (exige Docker): `make ci-container` (build do `Dockerfile` + smoke da origem única).
 - Windows: com `core.autocrlf=true`, `gofmt -l` acusa CRLF; use checkout LF para `.go`
   (já forçado pelo `.gitattributes`).
 

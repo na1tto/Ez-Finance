@@ -2,7 +2,7 @@
 
 ## Gate de pull request
 
-O workflow [Check](../.github/workflows/check.yml) executa em `push`, `pull_request` e `workflow_dispatch`. A execução mais nova cancela a anterior do mesmo workflow/ref. O token tem `contents: read` e o checkout descarta as credenciais. O check `ci-ok` exige sucesso dos jobs Go, web, repositório, Windows, segurança e segredos.
+O workflow [Check](../.github/workflows/check.yml) executa em `push`, `pull_request` e `workflow_dispatch`. A execução mais nova cancela a anterior do mesmo workflow/ref. O token tem `contents: read` e o checkout descarta as credenciais. O check `ci-ok` exige sucesso dos jobs Go, web, repositório, Windows, segurança, segredos e container.
 
 | Job | Verificações |
 | --- | --- |
@@ -12,6 +12,7 @@ O workflow [Check](../.github/workflows/check.yml) executa em `push`, `pull_requ
 | `windows` | A matriz roda a formatação Go e os testes dos helpers no Windows. |
 | `security` | `make ci-security` roda govulncheck e o audit npm da web com limiar alto. |
 | `secrets` | Gitleaks verifica o histórico obtido no checkout e oculta valores sensíveis da saída. |
+| `container` | `make ci-container` constrói a imagem do `Dockerfile` e roda `scripts/smoke-container.mjs`: imagem sem shell e não root, `/v1` (inclusive rotas desconhecidas) sempre na API com `no-store`, fallback da SPA só para navegação, assets com hash imutáveis e `index.html` revalidável. Sem banco nem Auth reais. |
 
 O workflow lê a versão Go de `api/go.mod` (toolchain 1.26.12). Os jobs Go e segurança incluem `api/go.sum` e `api/tools.sum` na chave do cache. O Node 22.18.0 é fixado no workflow. O cache npm guarda downloads e cada job instala as dependências de que precisa. Go testa cobertura por pacote: 90% em `finance`, `receipts` e `httpapi`, 70% nos demais pacotes aplicáveis. `db` tem cobertura medida no job de integração com PostgreSQL.
 
@@ -81,6 +82,16 @@ Ainda falta observar a primeira execução dos jobs em runners descartáveis do 
 
 Veja o [plano de deployment](plano-de-deployment.md) para a topologia proposta, os gates da primeira publicação e o roteiro de reversão.
 
+**Imagem (pronta, sem publicação).** O [`Dockerfile`](../Dockerfile) tem três estágios com bases fixadas por digest (Node 22.18.0, Go 1.26.12 e `distroless/static-debian13:nonroot`) e atualizadas pelo Dependabot. O runtime leva só `/app/api` e `/app/web`, roda como `65532` e não tem shell. As variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLIC_KEY` entram como `--build-arg`, o que gera uma imagem por ambiente. O `.dockerignore` é uma lista de permissão, e nenhum `.env` entra no contexto.
+
+| Contrato do container | Comportamento |
+| --- | --- |
+| Porta | `API_ADDR` tem precedência. Sem ele, `PORT` (injetado pelo Cloud Run; a imagem traz `8080` como padrão) abre `0.0.0.0:$PORT`. Sem os dois, a API mantém `127.0.0.1:8080`. `PORT` inválido aborta a partida. |
+| Web | `WEB_DIR=/app/web` liga `server.WithWeb`: `/v1` e `/v1/*` sempre chegam ao Chi; caminhos sem extensão recebem o `index.html` (`no-cache`); arquivos ausentes e qualquer coisa em `/assets/` ausente dão 404; `/assets/*` existente sai com `immutable`. Só `GET` e `HEAD` fora de `/v1`. `X-Content-Type-Options: nosniff` e `X-Frame-Options: DENY` na web. |
+| Cache da API | Todo `/v1` sai com `Cache-Control: no-store`, inclusive o 404/405 do Chi para rotas desconhecidas. |
+
+Ainda falta, para a publicação: a CSP com `connect-src` restrito à origem e ao Supabase exato, que depende da allowlist HTTPS do Auth, e a varredura da imagem por vulnerabilidades.
+
 **O bundle não substitui um servidor de borda.** A web usa caminhos relativos `/v1`. Hoje o Vite usa `EZ_API_TARGET` no proxy de desenvolvimento; em produção, o host HTTPS da web deve servir `web/dist` e encaminhar `/v1/*` à API Go antes do fallback da SPA. Preservar caminho, query, método, status e os headers `Authorization` e `X-Operation-Id`; não cachear tráfego financeiro autenticado. Uma API em outra origem exigiria contrato explícito de URL e CORS — não é o comportamento atual. O navegador acessa o Supabase Auth diretamente; o Go verifica a sessão no mesmo projeto e usa PostgreSQL com RLS.
 
 **Bloqueio de login publicado:** `web/src/auth/client.ts` recusa Auth fora de `127.0.0.1:55321` ou `localhost:55321`. Só definir `VITE_SUPABASE_URL` remota não basta. Antes do primeiro deploy, acordar e testar a validação de uma origem HTTPS autorizada, preservando a rejeição de chaves privilegiadas e a proteção do fluxo local. Configurar o projeto Auth e confirmar o login real em staging. Este trabalho não altera a guarda.
@@ -95,7 +106,7 @@ Veja o [plano de deployment](plano-de-deployment.md) para a topologia proposta, 
 
 ### Pendências para CD
 
-1. Escolher host da web, runtime Go e estratégia de empacotamento; definir domínios HTTPS, roteamento, ambiente de staging e configuração Auth. Definir artefatos identificados pelo SHA, com promoção e rollback explícitos. O build do CI não publica nem empacota um release.
+1. ~~Escolher host da web, runtime Go e estratégia de empacotamento~~ (Cloud Run em `us-east4`, imagem única, Supabase em `us-east-1`); definir domínios HTTPS, roteamento, ambiente de staging e configuração Auth. Definir artefatos identificados pelo SHA, com promoção e rollback explícitos. O build do CI não publica nem empacota um release.
 2. Preparar ambientes protegidos, identidade de deploy, gerenciador de segredos e acesso de migrations em fluxos separados do CI de PR. Não conceder à identidade de deploy acesso automático ao banco.
 3. Executar migrations revisadas e serializadas primeiro em staging; em base existente, seguir [adoção](adocao-base-existente.md), demonstrar backup/restauração, e planejar compatibilidade de schema com a versão anterior. Reverter o artefato não reverte dados ou migrations automaticamente.
 4. Validar pelo domínio publicado: `/v1/health` (processo), `/v1/ready` (banco e papel) e login, criação/leitura e isolamento com contas fictícias de staging. O gate local só compila o bundle; o runner local prova o proxy Vite e não o proxy de produção. Documentar monitoração e critérios de rollback antes de promover.

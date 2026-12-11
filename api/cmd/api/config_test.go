@@ -1,0 +1,88 @@
+package main
+
+import (
+	"errors"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func unsetEnv(t *testing.T, names ...string) {
+	t.Helper()
+	for _, name := range names {
+		t.Setenv(name, "")
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestLoadListenConfig(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		vars      map[string]string
+		addr, set string
+	}{
+		{name: "local default", addr: "127.0.0.1:8080", set: "API_ADDR"},
+		{name: "explicit address", vars: map[string]string{"API_ADDR": "127.0.0.1:9000"}, addr: "127.0.0.1:9000", set: "API_ADDR"},
+		{name: "address wins over port", vars: map[string]string{"API_ADDR": "127.0.0.1:9000", "PORT": "8080"}, addr: "127.0.0.1:9000", set: "API_ADDR"},
+		{name: "platform port", vars: map[string]string{"PORT": "8080"}, addr: "0.0.0.0:8080", set: "PORT"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			unsetEnv(t, "API_ADDR", "PORT")
+			for name, value := range tc.vars {
+				t.Setenv(name, value)
+			}
+			got, err := loadListenConfig()
+			if err != nil || got.addr != tc.addr || got.setting != tc.set {
+				t.Fatalf("got %+v, %v", got, err)
+			}
+		})
+	}
+	for _, port := range []string{"", "0", "65536", "-1", "80a", "DO_NOT_LOG_FIXTURE"} {
+		unsetEnv(t, "API_ADDR")
+		t.Setenv("PORT", port)
+		_, err := loadListenConfig()
+		if err == nil || !strings.HasPrefix(err.Error(), "PORT:") || strings.Contains(err.Error(), "DO_NOT_LOG") {
+			t.Errorf("PORT=%q: got %v", port, err)
+		}
+	}
+}
+
+func TestLoadWebSite(t *testing.T) {
+	unsetEnv(t, "WEB_DIR")
+	if site, err := loadWebSite(); !errors.Is(err, errWebDisabled) || site != nil {
+		t.Fatalf("unset WEB_DIR: %v, %v", site, err)
+	}
+	dir := t.TempDir()
+	for _, value := range []string{"", dir, filepath.Join(dir, "missing")} {
+		t.Setenv("WEB_DIR", value)
+		if _, err := loadWebSite(); err == nil || !strings.HasPrefix(err.Error(), "WEB_DIR:") {
+			t.Errorf("WEB_DIR=%q: got %v", value, err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WEB_DIR", dir)
+	if site, err := loadWebSite(); err != nil || site == nil {
+		t.Fatalf("valid WEB_DIR: %v", err)
+	}
+}
+
+func TestRunRejectsInvalidPlatformConfig(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://fixture@127.0.0.1:1/postgres?sslmode=disable&connect_timeout=1")
+	unsetEnv(t, "API_ADDR", "SUPABASE_URL", "SUPABASE_PUBLIC_KEY", "DB_MAX_OPEN", "DB_MAX_IDLE", "DB_MAX_IDLE_TIME")
+	t.Setenv("PORT", "0")
+	t.Setenv("WEB_DIR", t.TempDir())
+	if err := run(slog.New(slog.NewJSONHandler(io.Discard, nil))); err == nil || !strings.HasPrefix(err.Error(), "PORT:") {
+		t.Fatalf("invalid PORT: %v", err)
+	}
+	t.Setenv("PORT", "8080")
+	if err := run(slog.New(slog.NewJSONHandler(io.Discard, nil))); err == nil || !strings.HasPrefix(err.Error(), "WEB_DIR:") {
+		t.Fatalf("WEB_DIR without index.html: %v", err)
+	}
+}
