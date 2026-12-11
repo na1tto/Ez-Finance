@@ -1,0 +1,155 @@
+name: Deploy de um ambiente
+
+# Chamado pelo deploy.yml, uma vez por ambiente. Migrations e deploy são jobs separados:
+# só o primeiro lê a credencial do banco, e só o segundo recebe o token OIDC do GCP.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+      sha:
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  migrate:
+    name: Migrations (${{ inputs.environment }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.18.0'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Instalar o CLI do Supabase fixado
+        run: npm ci
+      - name: Conferir os hashes das migrations
+        working-directory: supabase
+        run: sha256sum -c SHA256SUMS
+      - name: Listar as migrations pendentes
+        env:
+          DB_URL: ${{ secrets.MIGRATIONS_DATABASE_URL }}
+        run: npx --no-install supabase db push --db-url "$DB_URL" --dry-run
+      - name: Aplicar as migrations
+        env:
+          DB_URL: ${{ secrets.MIGRATIONS_DATABASE_URL }}
+        run: npx --no-install supabase db push --db-url "$DB_URL" --yes
+
+  deploy:
+    name: Deploy (${{ inputs.environment }})
+    needs: migrate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.promote.outputs.url }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      SHA: ${{ inputs.sha }}
+      PROJECT: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION }}
+      SERVICE: ez-finance-${{ inputs.environment }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_PUBLIC_KEY: ${{ vars.SUPABASE_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.18.0'
+      - name: Construir a imagem do ambiente
+        run: |
+          image="$REGION-docker.pkg.dev/$PROJECT/ez-finance/ez-finance:$SHA-$ENVIRONMENT"
+          docker build --provenance=false \
+            --build-arg VITE_SUPABASE_URL="$SUPABASE_URL" \
+            --build-arg VITE_SUPABASE_PUBLIC_KEY="$SUPABASE_PUBLIC_KEY" \
+            --tag "$image" .
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Smoke da imagem antes de publicar
+        run: node scripts/smoke-container.mjs --image "$IMAGE"
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Publicar a imagem por digest
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker push "$IMAGE"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          echo "DIGEST=$digest" >> "$GITHUB_ENV"
+      - name: Criar a revisão candidata sem tráfego
+        run: |
+          gcloud run deploy "$SERVICE" --quiet \
+            --project "$PROJECT" --region "$REGION" --image "$DIGEST" \
+            --service-account "ez-api-$ENVIRONMENT@$PROJECT.iam.gserviceaccount.com" \
+            --set-secrets "DATABASE_URL=ez-database-url-$ENVIRONMENT:latest" \
+            --set-env-vars "SUPABASE_URL=$SUPABASE_URL,SUPABASE_PUBLIC_KEY=$SUPABASE_PUBLIC_KEY,DB_MAX_OPEN=5,DB_MAX_IDLE=2" \
+            --min-instances 0 --max-instances 1 \
+            --no-traffic --tag candidate
+          gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format json \
+            > "$RUNNER_TEMP/service.json"
+          revision=$(jq -r '.status.traffic[] | select(.tag == "candidate") | .revisionName' "$RUNNER_TEMP/service.json")
+          candidate=$(jq -r '.status.traffic[] | select(.tag == "candidate") | .url' "$RUNNER_TEMP/service.json")
+          {
+            echo "REVISION=$revision"
+            echo "CANDIDATE_URL=$candidate"
+          } >> "$GITHUB_ENV"
+      - name: Smoke da revisão candidata
+        run: node scripts/smoke-container.mjs --url "$CANDIDATE_URL"
+      - id: promote
+        name: Mover todo o tráfego para a candidata
+        run: |
+          gcloud run services update-traffic "$SERVICE" --quiet \
+            --project "$PROJECT" --region "$REGION" --to-revisions "$REVISION=100"
+          gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format json \
+            > "$RUNNER_TEMP/service.json"
+          active=$(jq -r '[.status.traffic[] | select(.percent == 100) | .revisionName] | first' "$RUNNER_TEMP/service.json")
+          if [ "$active" != "$REVISION" ]; then
+            echo "Tráfego em $active, esperado $REVISION." >&2
+            exit 1
+          fi
+          image=$(gcloud run revisions describe "$REVISION" --project "$PROJECT" --region "$REGION" \
+            --format 'value(spec.containers[0].image)')
+          if [ "$image" != "$DIGEST" ]; then
+            echo "A revisão ativa roda $image, esperado $DIGEST." >&2
+            exit 1
+          fi
+          echo "url=$(jq -r '.status.url' "$RUNNER_TEMP/service.json")" >> "$GITHUB_OUTPUT"
+      - name: Smoke do endereço público
+        env:
+          URL: ${{ steps.promote.outputs.url }}
+        run: node scripts/smoke-container.mjs --url "$URL"
+      - name: Registrar a publicação
+        if: always()
+        env:
+          URL: ${{ steps.promote.outputs.url }}
+        run: |
+          {
+            echo "### Deploy $ENVIRONMENT"
+            echo
+            echo "| Campo | Valor |"
+            echo "| --- | --- |"
+            echo "| Commit | \`$SHA\` |"
+            echo "| Imagem | \`${DIGEST:-não publicada}\` |"
+            echo "| Revisão | \`${REVISION:-não criada}\` |"
+            echo "| Endereço | ${URL:-sem tráfego novo} |"
+            echo
+            echo "Rollback: \`gcloud run services update-traffic $SERVICE --region $REGION --to-revisions <revisão anterior>=100\`"
+          } >> "$GITHUB_STEP_SUMMARY"
