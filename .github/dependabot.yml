@@ -20,10 +20,10 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
     ignore:
-      # O CLI do Supabase é fixado de propósito: scripts/local.ps1 exige a versão exata.
-      # Um major muda as guardas e o fluxo local e deve ser atualizado à mão.
+      # O CLI do Supabase é fixado de propósito: scripts/local.ps1 exige a versão exata,
+      # então qualquer versão nova (até patch) quebra a integração. Atualizar à mão,
+      # junto com a guarda (ver PR #19).
       - dependency-name: supabase
-        update-types: ['version-update:semver-major']
 
   - package-ecosystem: github-actions
     directory: /
