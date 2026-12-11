@@ -14,7 +14,7 @@ ARG VITE_SUPABASE_PUBLIC_KEY=""
 RUN VITE_SUPABASE_URL="$VITE_SUPABASE_URL" VITE_SUPABASE_PUBLIC_KEY="$VITE_SUPABASE_PUBLIC_KEY" \
     npm exec -- vite build
 
-FROM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS api
+FROM golang:1.27.0-bookworm@sha256:ded31c68586d2e49e760acc2e65a884b23d032e9bbbed0ae0c55abd3fcaf4452 AS api
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOFLAGS=-mod=readonly
 WORKDIR /src/api
 COPY api/go.mod api/go.sum ./
