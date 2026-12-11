@@ -6,5 +6,5 @@ toolchain go1.26.12
 
 require (
 	github.com/go-chi/chi/v5 v5.5.0
-	github.com/lib/pq v1.10.9
+	github.com/lib/pq v1.12.3
 )
