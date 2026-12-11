@@ -82,6 +82,10 @@ jobs:
       - name: Validar scripts PowerShell
         shell: pwsh
         run: |
+          # Algumas imagens do runner sobem sem o PSGallery registrado (PR #31).
+          if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) {
+            Register-PSRepository -Default
+          }
           Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Repository PSGallery -Scope CurrentUser -Force
           ./scripts/check-powershell.ps1
       - name: Verificar compatibilidade e mensagens de commit do PR
