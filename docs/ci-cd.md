@@ -118,7 +118,7 @@ Cada job de `production` pede aprovação no environment; um deploy de produçã
 | Configuração | Onde |
 | --- | --- |
 | `GCP_PROJECT_ID`, `WIF_PROVIDER`, `DEPLOY_SERVICE_ACCOUNT` | Variáveis do repositório |
-| `GCP_REGION` | Variável de cada environment: `us-west1` em staging e `us-east4` em produção, perto do pooler do Supabase de cada um. Cada região tem seu repositório `ez-finance` no Artifact Registry. |
+| `GCP_REGION` | Variável de cada environment: `us-west1` em staging e `us-east4` em produção, perto do pooler do Supabase de cada um. Cada região tem seu repositório `ez-finance` no Artifact Registry, com limpeza automática: as 5 imagens mais recentes são sempre mantidas (rollback), e as demais são apagadas após 7 dias. A limpeza roda uma vez por dia. |
 | `SUPABASE_URL`, `SUPABASE_PUBLIC_KEY` | Variáveis de cada environment (públicas; vão para o bundle e para a API) |
 | `MIGRATIONS_DATABASE_URL` | Segredo de cada environment (usuário `postgres`, Session pooler) |
 | `DATABASE_URL` da API | Secret Manager `ez-database-url-<ambiente>`, legível só por `ez-api-<ambiente>` |
@@ -130,5 +130,5 @@ Cada job de `production` pede aprovação no environment; um deploy de produçã
 
 1. Smoke real em staging com contas sintéticas (login, criar, repetir POST com `X-Operation-Id`, consultar, editar, excluir e isolamento), além do smoke de roteamento atual.
 2. `sslmode=verify-full` com a CA do Supabase na `DATABASE_URL`, e versão explícita do segredo em vez de `latest`.
-3. CSP, varredura da imagem e limpeza de imagens antigas no Artifact Registry (manter a atual e a anterior).
+3. CSP e varredura da imagem.
 4. Backup diário cifrado e restauração demonstrada antes de dados financeiros reais; ver [plano de deployment](plano-de-deployment.md).
