@@ -1,0 +1,7 @@
+# Exceções do lint do OpenAPI (caminhos relativos a este arquivo).
+# /v1/health e /v1/ready são sondas públicas sem sessão nem corpo: não têm
+# resposta 4XX por design. A regra continua valendo para as demais operações.
+../contracts/openapi.yaml:
+  operation-4xx-response:
+    - '#/paths/~1v1~1health/get/responses'
+    - '#/paths/~1v1~1ready/get/responses'

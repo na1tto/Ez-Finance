@@ -1,6 +1,9 @@
 # Ez-Finance
 
-![Go 1.25](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go&logoColor=white)
+[![Check](https://github.com/na1tto/Ez-Finance/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/na1tto/Ez-Finance/actions/workflows/check.yml)
+[![Integração local](https://github.com/na1tto/Ez-Finance/actions/workflows/integration.yml/badge.svg?branch=main)](https://github.com/na1tto/Ez-Finance/actions/workflows/integration.yml)
+[![CodeQL](https://github.com/na1tto/Ez-Finance/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/na1tto/Ez-Finance/actions/workflows/codeql.yml)
+![Go 1.26](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-web-3178C6?logo=typescript&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Auth%20%2B%20PostgreSQL-3FCF8E?logo=supabase&logoColor=white)
@@ -21,7 +24,7 @@ Aplicação web de finanças pessoais. Registre receitas e despesas, edite ou ex
 
 ## 01 · Início rápido
 
-**Pré-requisitos:** Git, GNU Make, Go conforme [api/go.mod](api/go.mod) (1.25.3+), Node.js 22.18+ com npm, PowerShell 7.2+ e Docker Desktop com contêineres Linux. No Windows, use Make em Git Bash e `pwsh` disponível no PATH. Não é necessário projeto Supabase remoto, login no CLI ou credencial de produção. O CLI local está fixado em **2.120.0** pelos helpers.
+**Pré-requisitos:** Git, GNU Make, Go conforme [api/go.mod](api/go.mod) (1.26+), Node.js 22.18+ com npm, PowerShell 7.2+ e Docker Desktop com contêineres Linux. No Windows, use Make em Git Bash e `pwsh` disponível no PATH. Não é necessário projeto Supabase remoto, login no CLI ou credencial de produção. O CLI local está fixado em **2.120.0** pelos helpers.
 
 **1. Preparar o clone**, na raiz:
 
@@ -71,7 +74,7 @@ Abra `http://127.0.0.1:5173`, entre com a conta fictícia e crie um lançamento 
 | `api/internal/db/` | Consultas, transações e identidade PostgreSQL para RLS. |
 | `api/internal/receipts/` | Registro em memória dos comprovantes de PUT e DELETE. |
 | `api/internal/integration/` | Provas HTTP contra o Supabase local, separadas do bootstrap. |
-| `web/` | React 19, TypeScript, Vite e Tailwind CSS 4.3. |
+| `web/` | React 19, TypeScript, Vite 8 e Tailwind CSS 4.3. |
 | `web/src/` | `auth/` (acesso e sessão), `finance/` (tela, editor, resumo e modelo), `ui/` (classes e componentes compartilhados), `styles/` (tema e CSS global) e `diagnostics/`. |
 | `web/tests/` | `unit/` sem navegador, `e2e/` com Chromium e `runners/` para orquestrar a suíte. |
 | `scripts/` | Launchers PowerShell da stack local e runners de integração. |
@@ -134,9 +137,24 @@ make setup
 make check
 ```
 
-O gate verifica formato e módulos Go, roda testes dos helpers sem Docker, `go test`, `go vet`, build Go, testes web sem navegador, typecheck e build web. A [CI](.github/workflows/check.yml) executa `make check RACE=-race`, sem banco nem credenciais de produção. Para reproduzi-la, instale as dependências com `npm ci --prefix web` e execute `make check RACE=-race` com Go, Node, Make, PowerShell e um compilador C no PATH.
+`make check` é o mesmo gate rápido do CI, sem Docker nem credenciais:
 
-Com a stack local já iniciada, as provas explícitas são `make test-sql`, `make integration` e `make test-web` (Chromium precisa ser instalado uma vez). Os runners usam contas fictícias e removem suas próprias fixtures. Não execute contra uma base com dados sem revisão.
+| Alvo | O que verifica |
+| --- | --- |
+| `make ci-go` | `gofmt`, `go mod verify`, `go vet`, golangci-lint (regras em [api/.golangci.yml](api/.golangci.yml), incluindo as fronteiras entre pacotes), `go test` com cobertura mínima por pacote e build. |
+| `make ci-web` | Prettier, ESLint sem avisos (tipos estritos, hooks, acessibilidade e limite de 200 linhas), `tsc`, Vitest com cobertura mínima e `vite build`. |
+| `make ci-repo` | Testes dos helpers PowerShell, hashes de `supabase/migrations` e `supabase/tests`, sintaxe dos scripts e lint do contrato OpenAPI. |
+| `make ci-security` | `govulncheck` e `npm audit` (nível alto). |
+
+No GitHub, cada pull request para a `main` passa por:
+
+- **[Check](.github/workflows/check.yml)**: jobs `go`, `web`, `repo` (com actionlint, PSScriptAnalyzer, `oasdiff` contra a `main` e commitlint), `windows`, `security` e `secrets` (gitleaks). O job `ci-ok` agrega todos e é o único check exigido pela proteção da `main`.
+- **[CodeQL](.github/workflows/codeql.yml)**: Go, TypeScript e workflows, com a suíte `security-and-quality`. Alertas altos bloqueiam o merge.
+- **[Integração local](.github/workflows/integration.yml)**: sobe o Supabase no runner e roda pgTAP, integração Go, smoke e as jornadas Playwright. Roda toda noite e sob demanda; ainda não bloqueia o merge.
+
+A `main` não aceita push direto nem force push: toda mudança entra por PR com `ci-ok` verde e mensagens no padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/). O [Dependabot](.github/dependabot.yml) abre atualizações semanais; patch e minor vêm agrupados e cada major chega em PR próprio. O CLI do Supabase é atualizado à mão.
+
+Com a stack local já iniciada, as provas explícitas são `make test-sql`, `make integration`, `make smoke` e `make test-web` (Chromium precisa ser instalado uma vez). Os runners usam contas fictícias e removem suas próprias fixtures. Não execute contra uma base com dados sem revisão. Agentes de IA seguem as regras de [AGENTS.md](AGENTS.md).
 
 > **Observação:** o teste visual de autenticação `web/tests/e2e/auth-visual.mjs` ainda não está no repositório. Ele será atualizado em breve para refletir o cadastro habilitado e o layout atual do cartão de acesso.
 

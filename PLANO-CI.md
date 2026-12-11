@@ -184,7 +184,7 @@ Implementado no PR #11 (merge em `3a7f1f4`) e no PR #16. A frente de infra foi f
 | F3 | Feita | 154 testes Vitest; cobertura de linhas 91% (`auth`) e 98% (`finance`); valibot nas respostas; property tests; mutação de `mutation.ts` quebra 7 testes. |
 | F4 | Feita | Go 1.26.0 + toolchain go1.26.12, chi v5.5.0, vite 6.4.6; `govulncheck` e `npm audit` zerados; Dependabot; gitleaks; CodeQL na `main`. |
 | F5 | Feita | `integration.yml` (noturno e manual, fora do `ci-ok`). Windows, WSL e runner do GitHub verdes ([run 48666323599](https://github.com/na1tto/Ez-Finance/actions/runs/48666323599)): pgTAP (63), integração, smoke e jornadas. A primeira execução hospedada revelou o `go` duplicado no PATH, corrigido no PR #16. |
-| F6 | Feita | actionlint, PSScriptAnalyzer, spectral, oasdiff, commitlint, JUnit dos testes Go, matriz `windows-2025`. |
+| F6 | Feita | actionlint, PSScriptAnalyzer, Redocly (substituiu o Spectral, que pesava 242 pacotes), oasdiff, commitlint, JUnit dos testes Go, matriz `windows-2025`. |
 | F7 | Não iniciada | Bloqueada pelas decisões de infraestrutura (GCP e Supabase). |
 | F8 | Feita | Hooks do Claude Code em `.claude/settings.json`: formatação no `PostToolUse` e gate rápido no `Stop`, que devolve as falhas ao agente. |
 

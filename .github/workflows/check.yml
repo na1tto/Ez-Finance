@@ -75,6 +75,7 @@ jobs:
           node-version: '22.18.0'
           cache: npm
           cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
       - run: make ci-repo
       - name: Validar workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
@@ -83,8 +84,6 @@ jobs:
         run: |
           Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Repository PSGallery -Scope CurrentUser -Force
           ./scripts/check-powershell.ps1
-      - run: npm ci --ignore-scripts
-      - run: npm run lint:openapi
       - name: Verificar compatibilidade e mensagens de commit do PR
         if: github.event_name == 'pull_request'
         env:

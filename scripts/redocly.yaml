@@ -1,0 +1,7 @@
+# Lint do contrato HTTP (contracts/openapi.yaml). Exceções pontuais ficam em
+# .redocly.lint-ignore.yaml, ao lado deste arquivo.
+extends:
+  - recommended-strict
+rules:
+  # Licença é metadado editorial; o gate valida o contrato.
+  info-license: off
