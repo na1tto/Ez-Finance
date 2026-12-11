@@ -94,7 +94,7 @@ func TestRunNamesInvalidConfigWithoutValues(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("DATABASE_URL", fixtureDSN)
 			t.Setenv("API_ADDR", invalid)
-			for _, name := range []string{"DB_MAX_OPEN", "DB_MAX_IDLE", "DB_MAX_IDLE_TIME", "SUPABASE_URL", "SUPABASE_PUBLIC_KEY"} {
+			for _, name := range []string{"DB_MAX_OPEN", "DB_MAX_IDLE", "DB_MAX_IDLE_TIME", "SUPABASE_URL", "SUPABASE_PUBLIC_KEY", "PORT", "WEB_DIR"} {
 				t.Setenv(name, "")
 				if err := os.Unsetenv(name); err != nil {
 					t.Fatal(err)

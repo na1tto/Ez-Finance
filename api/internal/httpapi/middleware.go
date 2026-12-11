@@ -24,3 +24,12 @@ func (h *Handler) requestLoggerMiddleware(next http.Handler) http.Handler {
 		)
 	})
 }
+
+// noStoreMiddleware keeps every API response out of caches, including Chi's own
+// 404 and 405 for unknown routes, which do not pass through writeJSON.
+func noStoreMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}

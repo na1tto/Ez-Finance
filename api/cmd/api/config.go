@@ -4,17 +4,28 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"net"
 	"os"
 	"strconv"
 	"time"
 
 	"ez-finance/api/internal/auth"
 	"ez-finance/api/internal/env"
+	"ez-finance/api/internal/server"
 )
 
 const sessionVerificationTimeout = 2 * time.Second
 
-var errAuthDisabled = errors.New("session verification is disabled")
+var (
+	errAuthDisabled = errors.New("session verification is disabled")
+	errWebDisabled  = errors.New("web serving is disabled")
+)
+
+type listenConfig struct {
+	addr    string
+	setting string // The variable named in listener errors.
+}
 
 type dbConfig struct {
 	dsn      string
@@ -68,4 +79,36 @@ func loadDBConfig() (dbConfig, error) {
 		return dbConfig{}, errors.New("DB_MAX_IDLE_TIME: must be a positive duration")
 	}
 	return dbConfig{dsn: dsn, maxOpen: open, maxIdle: idle, idleTime: idleTime}, nil
+}
+
+// loadListenConfig keeps loopback by default. API_ADDR wins; otherwise a PORT injected by
+// the platform (Cloud Run) opens every interface on that port.
+func loadListenConfig() (listenConfig, error) {
+	if addr, ok := os.LookupEnv("API_ADDR"); ok {
+		return listenConfig{addr: addr, setting: "API_ADDR"}, nil
+	}
+	port, ok := os.LookupEnv("PORT")
+	if !ok {
+		return listenConfig{addr: "127.0.0.1:8080", setting: "API_ADDR"}, nil
+	}
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		return listenConfig{}, errors.New("PORT: must be a TCP port between 1 and 65535")
+	}
+	return listenConfig{addr: net.JoinHostPort("0.0.0.0", port), setting: "PORT"}, nil
+}
+
+// loadWebSite returns the built SPA named by WEB_DIR, served on the API origin.
+func loadWebSite() (fs.FS, error) {
+	dir, ok := os.LookupEnv("WEB_DIR")
+	if !ok {
+		return nil, errWebDisabled
+	}
+	if dir == "" {
+		return nil, errors.New("WEB_DIR: must not be empty")
+	}
+	site := os.DirFS(dir)
+	if err := server.CheckWeb(site); err != nil {
+		return nil, fmt.Errorf("WEB_DIR: %w", err)
+	}
+	return site, nil
 }
