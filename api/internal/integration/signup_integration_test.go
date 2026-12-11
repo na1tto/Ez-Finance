@@ -71,7 +71,8 @@ func TestLocalSignupConfirmation(t *testing.T) {
 	}
 	api := httptest.NewServer(server.Routes(slog.New(slog.NewTextHandler(io.Discard, nil)), verifier, db.NewStore(pool)))
 	defer api.Close()
-	month := time.Now().Format("2006-01")
+	today := signupToday(t)
+	month := today.Format("2006-01")
 	monthly := func(token string) signupResponse {
 		t.Helper()
 		//nolint:gosec // G704: api.URL points to the local httptest server created above.
@@ -190,7 +191,7 @@ func TestLocalSignupConfirmation(t *testing.T) {
 		t.Fatal("control account login failed")
 	}
 	id := "5f0a9821-3c24-4f61-a044-563178ef6019"
-	transaction := fmt.Sprintf(`{"id":%q,"description":"signup integration control","amountCents":1234,"occurredOn":%q,"categoryId":"expense-food"}`, id, time.Now().Format("2006-01-02"))
+	transaction := fmt.Sprintf(`{"id":%q,"description":"signup integration control","amountCents":1234,"occurredOn":%q,"categoryId":"expense-food"}`, id, today.Format(time.DateOnly))
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, api.URL+"/v1/expenses", strings.NewReader(transaction))
 	if err != nil {
 		t.Fatal("cannot prepare control transaction")
@@ -410,4 +411,17 @@ func extractSignupConfirmationLink(t *testing.T, raw []byte, callback string) st
 	}
 	t.Fatal("could not locate configured callback with token_hash and type=email")
 	return ""
+}
+
+// signupToday returns the current date in the API's business time zone. The API
+// rejects transactions dated after today in São Paulo, so the runner's clock (UTC
+// on GitHub) would make the control transaction a future date between 21:00 and
+// midnight in São Paulo.
+func signupToday(t *testing.T) time.Time {
+	t.Helper()
+	saoPaulo, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		t.Fatal("cannot load America/Sao_Paulo time zone")
+	}
+	return time.Now().In(saoPaulo)
 }
