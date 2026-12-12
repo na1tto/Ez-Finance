@@ -53,5 +53,9 @@ if (failures.length === 0) {
   process.exit(0)
 }
 writeFileSync(marker, fingerprint)
-process.stderr.write(`Gate rápido falhou; corrija antes de encerrar.\n\n${failures.join('\n\n')}\n`)
+process.stderr.write(
+  'Gate rápido falhou. Corrija antes de encerrar as falhas em arquivos que você criou ou alterou; ' +
+    'falha em arquivo que você não tocou (ex.: rascunho não rastreado do usuário) relate ao usuário, sem editá-lo.' +
+    `\n\n${failures.join('\n\n')}\n`,
+)
 process.exit(2)
