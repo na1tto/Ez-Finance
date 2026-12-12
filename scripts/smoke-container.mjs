@@ -1,6 +1,7 @@
 // Smoke da imagem de deploy: sobe o container sem banco nem Auth reais e confere o contrato
 // de roteamento da origem única (SPA + /v1), os cabeçalhos de cache e o usuário não root.
 // Uso: node scripts/smoke-container.mjs [--image <ref>]  (sem --image, constrói do Dockerfile)
+//      node scripts/smoke-container.mjs --url <https://serviço>  (serviço publicado, com banco: ready = 200)
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -10,7 +11,7 @@ import { dirname, join } from 'node:path'
 const html = res => (res.headers.get('content-type') ?? '').startsWith('text/html')
 
 // Asserções sobre um servidor já no ar; exportada para os testes com servidor falso.
-export async function smokeContainer(base) {
+export async function smokeContainer(base, { ready: readyStatus = 503 } = {}) {
   const get = (path, init = {}) => fetch(base + path, { redirect: 'error', signal: AbortSignal.timeout(5000), ...init })
 
   const health = await get('/v1/health')
@@ -19,7 +20,7 @@ export async function smokeContainer(base) {
   assert.equal(health.headers.get('cache-control'), 'no-store', '/v1/health não pode ser cacheado.')
 
   const ready = await get('/v1/ready')
-  assert.equal(ready.status, 503, 'Sem banco, /v1/ready deve responder 503.')
+  assert.equal(ready.status, readyStatus, `/v1/ready deve responder ${readyStatus}.`)
   assert.equal(ready.headers.get('cache-control'), 'no-store')
 
   const session = await get('/v1/monthly?month=2026-01')
@@ -82,6 +83,14 @@ async function waitHealthy(base) {
 }
 
 async function main() {
+  const urlArg = process.argv.indexOf('--url')
+  if (urlArg >= 0) {
+    const base = process.argv[urlArg + 1]
+    if (!base?.startsWith('https://')) throw new Error('Informe a URL HTTPS do serviço depois de --url.')
+    await smokeContainer(base.replace(/\/+$/, ''), { ready: 200 })
+    console.log(`OK smoke do serviço: ${base}`)
+    return
+  }
   const host = process.env.DOCKER_HOST ?? ''
   if (host && !/^(unix|npipe):\/\//.test(host)) throw new Error('Recusado: DOCKER_HOST aponta para um daemon remoto.')
   const imageArg = process.argv.indexOf('--image')
