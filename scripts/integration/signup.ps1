@@ -50,6 +50,7 @@ function Invoke-SignupSupabase([string]$step, [string[]]$arguments) {
 
 $startAttempted = $false
 $apiProcess = $null
+$apiStdout = $null; $apiStderr = $null
 Write-Host "Disposable signup fixture: $project."
 try {
     New-Item -ItemType Directory -Path (Join-Path $work 'supabase/templates') -Force | Out-Null
@@ -142,8 +143,10 @@ GRANT authenticated TO ez_signup_probe;
 } finally {
     if ($apiProcess) {
         if (!$apiProcess.HasExited) { $apiProcess.Kill($true); $apiProcess.WaitForExit() }
-        $null = $apiProcess.StandardOutput.ReadToEndAsync()
-        $null = $apiProcess.StandardError.ReadToEndAsync()
+        # Drain the reads started at launch; a second ReadToEndAsync on the same stream throws.
+        foreach ($pending in @($apiStdout, $apiStderr)) {
+            if ($pending) { try { $null = $pending.Wait(10000) } catch { } }
+        }
         $apiProcess.Dispose()
     }
     if ($startAttempted) {
