@@ -22,6 +22,7 @@ Sistema visual: [DESIGN.md](DESIGN.md). Gate e deploy: [docs/ci-cd.md](docs/ci-c
 - `web/src/finance/{shell,summary,chart,cards,settings,editor}/`: uma área da UI cada.
 - `web/src/ui/`: peças visuais genéricas (`Icon`, `Brand`, `Toast`, `classes.ts`, `motion.ts`).
 - `web/src/styles/`: `index.css` (entrada Tailwind), `theme.css` (tokens), `fonts.css`.
+- `web/src/fonts/`: arquivos de fonte (e licenças) carregados por `styles/fonts.css`.
 - `web/tests/{unit,e2e,runners}/`: Vitest, jornadas Playwright, orquestradores.
 - `contracts/openapi.yaml`: contrato HTTP mantido à mão. `supabase/`: migrations e testes SQL.
 
@@ -91,5 +92,8 @@ Sistema visual: [DESIGN.md](DESIGN.md). Gate e deploy: [docs/ci-cd.md](docs/ci-c
 
 ## Hooks do Claude Code
 
-`.claude/settings.json` formata/corrige o arquivo editado (`gofmt`, `prettier`, `eslint --fix`) e,
-ao parar, roda o gate rápido do que mudou. Se o hook devolver falhas, corrija-as antes de encerrar.
+`.claude/settings.json` formata/corrige o arquivo editado (`gofmt`, `prettier`, `eslint --fix`). Ao
+parar, qualquer mudança em `web/` (inclusive arquivo não rastreado) roda `make ci-web` inteiro, e `.go`
+alterado roda `gofmt -l` nesses arquivos mais `go vet`/`go test` em `api/`. Se o hook devolver falhas,
+corrija antes de encerrar as que estão em arquivos que você criou ou alterou; falha em arquivo que você
+não tocou (ex.: rascunho não rastreado do usuário) se relata ao usuário, sem editar o arquivo.
