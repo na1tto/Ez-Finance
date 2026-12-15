@@ -80,7 +80,7 @@ Abra `http://127.0.0.1:5173`, entre com a conta fictícia e crie um lançamento 
 | `scripts/` | Launchers PowerShell da stack local e runners de integração. |
 | `contracts/` | Especificação OpenAPI. |
 
-Para entender como as camadas se encaixam, consulte o [panorama da arquitetura na base da refatoração](ARCHITECTURE.md). Para acompanhar o fluxo atual de uma requisição, consulte o [índice de rotas, handlers, stores e testes da API](docs/arquitetura-api.md#composição-e-rotas).
+Para entender como as camadas se encaixam, consulte o [panorama da arquitetura na base da refatoração](docs/contexto/ARCHITECTURE.md). Para acompanhar o fluxo atual de uma requisição, consulte o [índice de rotas, handlers, stores e testes da API](docs/arquitetura-api.md#composição-e-rotas).
 
 ## 03 · Configuração
 
@@ -163,7 +163,7 @@ Com a stack local já iniciada, as provas explícitas são `make test-sql`, `mak
 
 - [Guia de desenvolvimento e comandos](docs/desenvolvimento.md)
 - [Gate de CI, integração e contrato de deploy](docs/ci-cd.md)
-- [Panorama da arquitetura na base da refatoração](ARCHITECTURE.md)
+- [Panorama da arquitetura na base da refatoração](docs/contexto/ARCHITECTURE.md)
 - [Arquitetura e fronteiras da API](docs/arquitetura-api.md)
 - [Proposta e comparação com Go-Social](docs/historico/fundacao-engenharia.md)
 - [Adoção segura de bases existentes](docs/adocao-base-existente.md)

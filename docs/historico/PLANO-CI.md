@@ -1,7 +1,7 @@
 # Plano: resolver as pendências do CI e montar uma pipeline CI/CD robusta
 
 > Base: o diagnóstico em [CI.md](CI.md). Cada item abaixo cita o ponto fraco que resolve (`#n` da seção 3 do `CI.md`).
-> Alvo de deploy: o já decidido em [docs/plano-de-deployment.md](docs/plano-de-deployment.md) (Cloud Run + Artifact Registry + Supabase).
+> Alvo de deploy: o já decidido em [docs/plano-de-deployment.md](../plano-de-deployment.md) (Cloud Run + Artifact Registry + Supabase).
 
 ## Princípios
 

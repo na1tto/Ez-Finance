@@ -18,10 +18,13 @@ supabase/.temp/
 !/docs/ci-cd.md
 !/docs/plano-de-deployment.md
 !/docs/adocao-base-existente.md
+!/docs/contexto/
 !/docs/historico/
 /docs/historico/*
 !/docs/historico/fundacao-engenharia.md
 !/docs/historico/prova-fundacao-engenharia.md
+!/docs/historico/CI.md
+!/docs/historico/PLANO-CI.md
 
 # Planejamento local da refatoração (não publicar)
 /REFACTOR_PLAN.md

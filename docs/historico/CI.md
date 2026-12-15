@@ -2,7 +2,7 @@
 
 > Revisão de 10/12/2026, na branch `na1tto/CI-e-Quality-Gates`. As medições foram feitas no checkout da `main` (`109023a`).
 > Objetivo: retratar o que o CI garante hoje, onde ele é fraco e por que código gerado por IA pode passar "verde" mesmo sendo ruim.
-> Complementa [docs/ci-cd.md](docs/ci-cd.md), que descreve o gate e o contrato de deploy. A seção 6 mostra como reproduzir as medições.
+> Complementa [docs/ci-cd.md](../ci-cd.md), que descreve o gate e o contrato de deploy. A seção 6 mostra como reproduzir as medições.
 
 ## Resumo
 

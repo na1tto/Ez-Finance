@@ -1,8 +1,8 @@
 # AGENTS.md — Ez-Finance
 
 Fonte única de regras para agentes de IA (o `CLAUDE.md` só importa este arquivo).
-Arquitetura e fluxos: [ARCHITECTURE.md](ARCHITECTURE.md) e [docs/arquitetura-api.md](docs/arquitetura-api.md).
-Sistema visual: [DESIGN.md](DESIGN.md). Gate e deploy: [docs/ci-cd.md](docs/ci-cd.md). Não repita aqui o que está lá.
+Arquitetura e fluxos: [docs/contexto/ARCHITECTURE.md](docs/contexto/ARCHITECTURE.md) e [docs/arquitetura-api.md](docs/arquitetura-api.md).
+Sistema visual: [docs/contexto/DESIGN.md](docs/contexto/DESIGN.md). Gate e deploy: [docs/ci-cd.md](docs/ci-cd.md). Não repita aqui o que está lá.
 
 ## Estrutura (uma responsabilidade por diretório)
 

@@ -1,6 +1,6 @@
 # Arquitetura do Ez-Finance — retrato da base
 
-> Retrato do repositório em `na1tto/Main-Branch` (base `2872c1e`, dezembro de 2026). Para a implementação vigente da API, consulte o [índice detalhado de rotas, handlers, stores e testes](docs/arquitetura-api.md).
+> Retrato do repositório em `na1tto/Main-Branch` (base `2872c1e`, dezembro de 2026). Para a implementação vigente da API, consulte o [índice detalhado de rotas, handlers, stores e testes](../arquitetura-api.md).
 
 ## 1. Visão geral
 
@@ -12,7 +12,7 @@ O Ez-Finance é uma aplicação web de finanças pessoais em **beta local**. A p
 | Backend | Um binário Go 1.25 (`api/cmd/api`), Chi v5, `database/sql` + `lib/pq`, sem ORM. |
 | Frontend | SPA React 19 + TypeScript 5.7 + Vite 6 + Tailwind CSS **4** (`@tailwindcss/vite`). |
 | Auth e banco | Supabase local (CLI 2.120.0, projeto `ez-finance-go`): GoTrue para sessão, PostgreSQL 17 com RLS. |
-| Ambiente | Somente local, Windows-first (PowerShell 7.2+, Docker Desktop via named pipe). Não há deploy; existe um [plano](docs/plano-de-deployment.md). |
+| Ambiente | Somente local, Windows-first (PowerShell 7.2+, Docker Desktop via named pipe). Não há deploy; existe um [plano](../plano-de-deployment.md). |
 | CI | GitHub Actions `Check`: `make check RACE=-race`, sem banco, sem segredos. |
 
 Tamanho aproximado: ~1.600 linhas de Go de produção, ~2.800 de testes Go, ~1.800 de TS/TSX, ~2.300 de testes web e ~850 de PowerShell.
@@ -37,9 +37,8 @@ Tamanho aproximado: ~1.600 linhas de Go de produção, ~2.800 de testes Go, ~1.8
 ├── supabase/                    config.toml, 2 migrations, 2 testes pgTAP, template de e-mail, SHA256SUMS
 ├── contracts/openapi.yaml       Contrato HTTP público (mantido à mão)
 ├── scripts/                     dev.ps1 (dispatcher), local.ps1 (guardas), test-helpers.ps1, smoke HTTP
-├── docs/                        Guias vigentes e relatórios históricos (whitelist no .gitignore)
+├── docs/                        Guias vigentes, contexto (contexto/: arquitetura e design) e relatórios históricos (whitelist no .gitignore)
 ├── Makefile                     Entrada única; quase todos os alvos delegam a scripts/dev.ps1
-├── DESIGN.md                    Sistema visual "Verde editorial" (tokens, movimento, estados)
 └── package.json                 Fixa apenas o Supabase CLI 2.120.0
 ```
 
@@ -87,7 +86,7 @@ A injeção é feita por **campos-função** em `httpapi.Dependencies` (não por
 
 ### 4.2 Rotas
 
-Todas sob `/v1`, montadas em [`httpapi/routes.go`](api/internal/httpapi/routes.go). Respostas sempre JSON com `Cache-Control: no-store`; cada requisição recebe `X-Request-ID` e uma linha de log estruturado.
+Todas sob `/v1`, montadas em [`httpapi/routes.go`](../../api/internal/httpapi/routes.go). Respostas sempre JSON com `Cache-Control: no-store`; cada requisição recebe `X-Request-ID` e uma linha de log estruturado.
 
 | Método e caminho | Handler | Operação injetada | Sessão |
 | --- | --- | --- | --- |
@@ -140,10 +139,10 @@ Ordem garantida: **sessão antes de qualquer interpretação de entrada** (testa
 
 | Mecanismo | Onde | Comportamento |
 | --- | --- | --- |
-| Identidade básica | [`db/identity.go`](api/internal/db/identity.go) `WithIdentity` | Transação `READ COMMITTED`, `SET LOCAL ROLE authenticated`, claims locais com o sujeito; commit ou rollback. Exportada (usada também pelos testes de integração). Usada por `GetMonth`. |
-| Identidade estrita | `db/identity_strict.go`, `withTransactionIdentity` (hoje em [`db/identity_verified.go`](api/internal/db/identity_verified.go)) | Igual, mais uma consulta que prova: papel efetivo `authenticated`, `auth.uid()` correto, login `NOINHERIT` sem superpoderes, membro só de `authenticated`, RLS ativa e sem grants diretos. Usada por criação, leitura individual, PUT, DELETE e prontidão. |
+| Identidade básica | [`db/identity.go`](../../api/internal/db/identity.go) `WithIdentity` | Transação `READ COMMITTED`, `SET LOCAL ROLE authenticated`, claims locais com o sujeito; commit ou rollback. Exportada (usada também pelos testes de integração). Usada por `GetMonth`. |
+| Identidade estrita | `db/identity_strict.go`, `withTransactionIdentity` (hoje em [`db/identity_verified.go`](../../api/internal/db/identity_verified.go)) | Igual, mais uma consulta que prova: papel efetivo `authenticated`, `auth.uid()` correto, login `NOINHERIT` sem superpoderes, membro só de `authenticated`, RLS ativa e sem grants diretos. Usada por criação, leitura individual, PUT, DELETE e prontidão. |
 | Replay de criação | `db/transactions.go` `insertOrResumeTransaction` | Mesmo UUID e mesmos campos normalizados → `200`; divergente ou UUID de outra conta → mesmo `409`. |
-| Comprovantes PUT/DELETE | `db/receipts.go` (hoje em [`receipts/registry.go`](api/internal/receipts/registry.go)) | `X-Operation-Id` obrigatório. Reserva por (sujeito, operação) **antes** do I/O; publica comprovante só após commit confirmado. Até 4.096 entradas, TTL de 10 min, **somente em memória do processo**. `GET /transactions/{id}` com o cabeçalho consulta o comprovante sem tocar no banco. |
+| Comprovantes PUT/DELETE | `db/receipts.go` (hoje em [`receipts/registry.go`](../../api/internal/receipts/registry.go)) | `X-Operation-Id` obrigatório. Reserva por (sujeito, operação) **antes** do I/O; publica comprovante só após commit confirmado. Até 4.096 entradas, TTL de 10 min, **somente em memória do processo**. `GET /transactions/{id}` com o cabeçalho consulta o comprovante sem tocar no banco. |
 | Prontidão | `db/readiness.go` | Executa a identidade estrita com um sujeito sintético; `FailureReason` converte erros em rótulos fixos e seguros para log. |
 
 Ausência e titularidade alheia retornam o **mesmo `404`**; o cliente nunca distingue os casos.
@@ -237,7 +236,7 @@ Tailwind 4 com variáveis CSS (`bg-(--paper)`), tokens descritos em [DESIGN.md](
 
 ## 7. Contrato HTTP
 
-[`contracts/openapi.yaml`](contracts/openapi.yaml) (OpenAPI 3.0.3) documenta as oito operações, exemplos e códigos de erro. É mantido manualmente: não há geração de código nem teste automático que compare o arquivo às rotas. A conformidade é garantida por testes de contrato escritos à mão em `httpapi/*_test.go`, que comparam corpos byte a byte.
+[`contracts/openapi.yaml`](../../contracts/openapi.yaml) (OpenAPI 3.0.3) documenta as oito operações, exemplos e códigos de erro. É mantido manualmente: não há geração de código nem teste automático que compare o arquivo às rotas. A conformidade é garantida por testes de contrato escritos à mão em `httpapi/*_test.go`, que comparam corpos byte a byte.
 
 ## 8. Ferramentas de desenvolvimento
 
@@ -276,9 +275,9 @@ Os testes de integração reutilizam nomes legados (`expenseProbe*`, `EZ_EXPENSE
 
 ## 10. CI/CD e implantação
 
-- Workflow [`check.yml`](.github/workflows/check.yml): Ubuntu 24.04, Actions fixadas por SHA, `contents: read`, `npm ci --prefix web` e `make check RACE=-race`. Não executa SQL, integração nem navegador (os runners exigem Docker Desktop do Windows).
-- Imagem: o [`Dockerfile`](Dockerfile) gera um container distroless, não root, com a API e o bundle web; `server.WithWeb` serve a SPA na mesma origem (`/v1` sempre vai ao Chi). O job `container` do Check constrói a imagem e roda `scripts/smoke-container.mjs`.
-- Deploy: workflow [`deploy.yml`](.github/workflows/deploy.yml) para Cloud Run e Supabase na mesma costa em cada ambiente (staging: `us-west1` + `us-west-2`; produção: `us-east4` + `us-east-1`), staging e produção com aprovação; ver [CI/CD](docs/ci-cd.md#deploy). A web aceita o Auth hospedado só pelas URLs de `hostedAuthUrls`. Comprovantes em memória não sobrevivem a reinício nem a múltiplas réplicas (`--max-instances 1`).
+- Workflow [`check.yml`](../../.github/workflows/check.yml): Ubuntu 24.04, Actions fixadas por SHA, `contents: read`, `npm ci --prefix web` e `make check RACE=-race`. Não executa SQL, integração nem navegador (os runners exigem Docker Desktop do Windows).
+- Imagem: o [`Dockerfile`](../../Dockerfile) gera um container distroless, não root, com a API e o bundle web; `server.WithWeb` serve a SPA na mesma origem (`/v1` sempre vai ao Chi). O job `container` do Check constrói a imagem e roda `scripts/smoke-container.mjs`.
+- Deploy: workflow [`deploy.yml`](../../.github/workflows/deploy.yml) para Cloud Run e Supabase na mesma costa em cada ambiente (staging: `us-west1` + `us-west-2`; produção: `us-east4` + `us-east-1`), staging e produção com aprovação; ver [CI/CD](../ci-cd.md#deploy). A web aceita o Auth hospedado só pelas URLs de `hostedAuthUrls`. Comprovantes em memória não sobrevivem a reinício nem a múltiplas réplicas (`--max-instances 1`).
 
 ## 11. Segurança (resumo)
 
@@ -303,7 +302,7 @@ Observações registradas na base da refatoração.
 6. `finance.MonthItem` duplica `finance.Transaction` campo a campo; `month.go` usa literais `"income"`/`"expense"` em vez das constantes; `ValidExpenseCategory` é exportada e `validIncomeCategory` não.
 7. `db.New` abre um `*sql.DB` e `db.NewStore` cria o Store: nomes pouco distintos.
 8. A composição (`apiRoutes`, `readinessProbe`) está no pacote `main`, o que obriga os testes de integração HTTP a viverem em `cmd/api`.
-9. Os runners PowerShell ficavam em `testdata/` no módulo Go, com `start-local.ps1` na raiz do módulo. As entradas atuais estão no [guia de desenvolvimento](docs/desenvolvimento.md#comandos).
+9. Os runners PowerShell ficavam em `testdata/` no módulo Go, com `start-local.ps1` na raiz do módulo. As entradas atuais estão no [guia de desenvolvimento](../desenvolvimento.md#comandos).
 10. Helpers de teste com prefixo `expenseProbe` são usados por todos os domínios.
 
 **Web**
