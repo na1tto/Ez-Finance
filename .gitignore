@@ -2,7 +2,9 @@
 web/node_modules/
 web/dist/
 web/coverage/
-api/*.exe
+# Binários do go build (Windows e Linux) nunca entram no repositório.
+api/**/*.exe
+api/cmd/api/api
 .env
 .env.*
 !.env.example
