@@ -1,8 +1,14 @@
 name: Check
 
+# PRs e a main. Push em outras branches não roda: o PR já cobre (antes, cada commit rodava duas vezes).
+# A agenda diária só repassa as auditorias de dependências, porque vulnerabilidades novas
+# aparecem sem mudança no código. Quais jobs rodam em cada diff: scripts/ci-changes.mjs.
 on:
   push:
+    branches: [main]
   pull_request:
+  schedule:
+    - cron: '47 5 * * *'
   workflow_dispatch:
 
 permissions:
@@ -13,7 +19,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Escolher os jobs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.classify.outputs.go }}
+      web: ${{ steps.classify.outputs.web }}
+      repo: ${{ steps.classify.outputs.repo }}
+      windows: ${{ steps.classify.outputs.windows }}
+      security: ${{ steps.classify.outputs.security }}
+      container: ${{ steps.classify.outputs.container }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.18.0'
+      - id: classify
+        name: Classificar o diff
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request)
+              node scripts/ci-changes.mjs --base "$(git merge-base "$PR_BASE" "$PR_HEAD")" --head "$PR_HEAD" ;;
+            push)
+              node scripts/ci-changes.mjs --base "$BEFORE" --head "$GITHUB_SHA" ;;
+            schedule)
+              # Só as auditorias: o resto já rodou no commit.
+              printf '%s\n' go=false web=false repo=false windows=false security=true container=false >> "$GITHUB_OUTPUT" ;;
+            *)
+              node scripts/ci-changes.mjs --all ;;
+          esac
+
   go:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -44,6 +91,8 @@ jobs:
           retention-days: 7
 
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -59,6 +108,8 @@ jobs:
       - run: make ci-web
 
   repo:
+    needs: changes
+    if: needs.changes.outputs.repo == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -88,7 +139,7 @@ jobs:
           }
           Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Repository PSGallery -Scope CurrentUser -Force
           ./scripts/check-powershell.ps1
-      - name: Verificar compatibilidade e mensagens de commit do PR
+      - name: Verificar a compatibilidade do contrato com a branch de destino
         if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -99,10 +150,34 @@ jobs:
           git show "$HEAD:contracts/openapi.yaml" > "$RUNNER_TEMP/openapi-head.yaml"
           go run github.com/oasdiff/oasdiff@v1.43.0 breaking --fail-on WARN --allow-external-refs=false \
             "$RUNNER_TEMP/openapi-base.yaml" "$RUNNER_TEMP/openapi-head.yaml"
-          npm run lint:commits -- --from "$merge_base" --to "$HEAD"
+
+  # Separado do repo para rodar em todo PR, até nos que só mudam documentação.
+  commits:
+    name: Mensagens de commit
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.18.0'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: Validar as mensagens do PR
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: npm run lint:commits -- --from "$(git merge-base "$BASE" "$HEAD")" --to "$HEAD"
 
   windows:
     name: Windows / ${{ matrix.task }}
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
     runs-on: windows-2025
     timeout-minutes: 10
     strategy:
@@ -128,6 +203,8 @@ jobs:
         run: ./scripts/dev.ps1 $env:DEV_TASK
 
   security:
+    needs: changes
+    if: needs.changes.outputs.security == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -145,7 +222,9 @@ jobs:
           node-version: '22.18.0'
       - run: make ci-security
 
+  # Sempre, inclusive em PR só de documentação: um segredo vaza em qualquer arquivo.
   secrets:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -160,6 +239,8 @@ jobs:
       - run: go run github.com/zricethezav/gitleaks/v8@v8.30.1 git --redact --no-banner .
 
   container:
+    needs: changes
+    if: needs.changes.outputs.container == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -171,19 +252,27 @@ jobs:
           node-version: '22.18.0'
       - run: make ci-container
 
+  # Único check exigido pela main. Job pulado conta como sucesso, porque quem decide
+  # pular é o changes; se o próprio changes falhar, o gate falha.
   ci-ok:
-    needs: [go, web, repo, windows, security, secrets, container]
+    needs: [changes, go, web, repo, windows, security, secrets, container, commits]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Exigir sucesso de todos os jobs
+      - name: Exigir sucesso de todos os jobs que rodaram
         env:
+          CHANGES: ${{ needs.changes.result }}
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
+          printf 'Resultados do gate: %s\n' "$RESULTS"
+          if [ "$CHANGES" != success ]; then
+            echo 'O job changes não concluiu; sem ele não dá para saber o que pular.' >&2
+            exit 1
+          fi
           for result in $RESULTS; do
-            if [ "$result" != success ]; then
-              printf 'Resultados do gate: %s\n' "$RESULTS" >&2
-              exit 1
-            fi
+            case "$result" in
+              success | skipped) ;;
+              *) exit 1 ;;
+            esac
           done

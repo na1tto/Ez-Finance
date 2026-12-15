@@ -8,17 +8,40 @@ A `main` não aceita push direto nem force push. Toda mudança entra por PR, com
 
 ## Gate de pull request
 
-O workflow [Check](../../.github/workflows/check.yml) roda em `push`, `pull_request` e `workflow_dispatch`. A execução mais nova cancela a anterior do mesmo workflow e ref. O token tem só `contents: read`, e o checkout descarta as credenciais. O job `ci-ok` exige sucesso de todos os jobs abaixo e é o único check exigido pela proteção da `main`.
+O workflow [Check](../../.github/workflows/check.yml) roda em `pull_request`, em `push` na `main`, numa agenda diária e por `workflow_dispatch`. Push em outras branches não dispara o Check: o PR já cobre o mesmo commit. A execução mais nova cancela a anterior do mesmo workflow e ref. O token tem só `contents: read`, e o checkout descarta as credenciais. O job `ci-ok` é o único check exigido pela proteção da `main`: exige que `changes` tenha concluído e que todos os outros jobs tenham passado ou sido pulados.
 
 | Job | Verificações |
 | --- | --- |
+| `changes` | Roda `scripts/ci-changes.mjs` sobre o diff (merge-base do PR até o head, ou `before` até o commit no push da `main`) e decide quais jobs abaixo rodam. |
 | `go` | `make ci-go RACE=-race`: formatação, módulos, build, testes com `-race`, cobertura por pacote, vet e golangci-lint. A tag `integration` entra no vet, na compilação dos testes e no lint. Publica JUnit e um resumo dos testes. |
 | `web` | `npm ci --prefix web` e `make ci-web`: Prettier, ESLint com 0 avisos, `tsc`, Vitest com cobertura e `vite build`. |
-| `repo` | `make ci-repo`: helpers PowerShell, hashes do Supabase (`SHA256SUMS`), sintaxe dos módulos E2E e contrato OpenAPI (Redocly, regras em `scripts/redocly.yaml`). Também roda actionlint e PSScriptAnalyzer (erros). Em PRs, oasdiff e commitlint comparam com o merge-base da branch de destino. |
+| `repo` | `make ci-repo`: helpers PowerShell e Node, hashes do Supabase (`SHA256SUMS`), sintaxe dos módulos E2E e contrato OpenAPI (Redocly, regras em `scripts/redocly.yaml`). Também roda actionlint e PSScriptAnalyzer (erros). Em PRs, o oasdiff compara o contrato com o merge-base da branch de destino. |
 | `windows` | Matriz em `windows-2025`: formatação Go e testes dos helpers. |
 | `security` | `make ci-security`: govulncheck e `npm audit` da web com limiar alto. |
-| `secrets` | Gitleaks no histórico do checkout, com valores sensíveis ocultos na saída. |
+| `secrets` | Gitleaks no histórico do checkout, com valores sensíveis ocultos na saída. Roda sempre. |
+| `commits` | Commitlint nas mensagens do PR, a partir do merge-base. Roda em todo PR. |
 | `container` | `make ci-container`: constrói o `Dockerfile` e roda `scripts/smoke-container.mjs` (detalhes em [Imagem](#imagem)). Sem banco nem Auth reais. |
+
+### O que cada mudança dispara
+
+O mapa fica em [`scripts/ci-changes.mjs`](../../scripts/ci-changes.mjs), com testes em `scripts/ci-changes.test.mjs`. A primeira regra que casa com o arquivo decide, e o resultado é a união dos arquivos do diff. **Arquivo que nenhuma regra conhece liga todos os jobs**, então um caminho novo nunca escapa do gate em silêncio. Ao criar uma pasta ou um tipo de arquivo, inclua a regra e o teste.
+
+| Mudou | Jobs |
+| --- | --- |
+| Documentação: `docs/`, Markdown fora de `web/`, `assets/readme/`, `.claude/`, template de PR, CODEOWNERS | Nenhum além de `secrets` e `commits`; também não publica |
+| `Makefile`, `.gitattributes`, `check.yml`, o próprio classificador, ou caminho desconhecido | Todos |
+| Go de produção (`api/cmd`, `api/internal`) | `go`, `windows`, `security`, `container` |
+| Testes Go e `api/internal/integration/` | `go`, `windows` |
+| `api/go.mod`/`go.sum` · `api/tools.*` · demais de `api/` | `go`, `security`, `container` · `go`, `security` · `go` |
+| `web/` que entra na imagem (lista do `.dockerignore`, menos testes) | `web`, `container` |
+| `web/package*.json` | `web`, `security`, `container` |
+| `web/tests/e2e/`, `web/tests/runners/` | `web`, `repo` |
+| Demais de `web/` (testes, configuração de lint e Vitest) | `web` |
+| `scripts/` | `repo`, `windows`; mais `container` para `smoke-container.mjs` e `go` para os scripts de cobertura Go |
+| `supabase/`, `contracts/`, `package*.json` da raiz, outros arquivos de `.github/` | `repo` |
+| `Dockerfile`, `.dockerignore` | `container` |
+
+A agenda diária (05h47 UTC) roda só `security`: vulnerabilidades novas aparecem sem mudança no código. `workflow_dispatch` roda todos os jobs. O CodeQL não usa o filtro, porque a proteção da `main` exige resultado de code scanning em todo PR.
 
 **Versões.** Go vem de `api/go.mod` (toolchain 1.26.12) e Node 22.18.0 é fixado no workflow. Os jobs Go e `security` usam `api/go.sum` e `api/tools.sum` na chave do cache. O cache npm guarda downloads, e cada job instala só o que usa.
 
