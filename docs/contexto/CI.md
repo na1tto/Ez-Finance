@@ -103,7 +103,7 @@ A web usa caminhos relativos `/v1` e é servida na mesma origem da API. Em desen
 
 ## Deploy
 
-O workflow [Deploy](../../.github/workflows/deploy.yml) roda depois de cada Check verde de push na `main`, e também sob demanda (só a partir da `main`). Antes de tudo, exige `ci-ok` verde no commit. Cada ambiente passa pelo [workflow reutilizável](../../.github/workflows/deploy-environment.yml): primeiro `staging` e, se tudo passar, `production`.
+O workflow [Deploy](../../.github/workflows/deploy.yml) roda depois de cada Check verde de push na `main`, e também sob demanda (só a partir da `main`). Antes de tudo, exige `ci-ok` verde no commit. Depois compara o commit com o da última execução concluída com sucesso (o SHA fica no título, `Deploy <sha>`) e só publica se mudou algo que vai para a imagem ou para o banco: Go e web de produção, manifests de dependências, `Dockerfile`, `.dockerignore`, `supabase/migrations/`, o CLI fixado na raiz, `scripts/smoke-container.mjs` ou os workflows de deploy. Caso contrário, `staging` e `production` são pulados. Um deploy que falhou ou foi recusado não conta, então a mudança volta na próxima comparação. O disparo manual sempre publica. Cada ambiente passa pelo [workflow reutilizável](../../.github/workflows/deploy-environment.yml): primeiro `staging` e, se tudo passar, `production`.
 
 | Job | Identidade | O que faz |
 | --- | --- | --- |
