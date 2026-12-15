@@ -2,7 +2,9 @@
 web/node_modules/
 web/dist/
 web/coverage/
-api/*.exe
+# Binários do go build (Windows e Linux) nunca entram no repositório.
+api/**/*.exe
+api/cmd/api/api
 .env
 .env.*
 !.env.example
@@ -15,9 +17,9 @@ supabase/.temp/
 /docs/*
 !/docs/arquitetura-api.md
 !/docs/desenvolvimento.md
-!/docs/ci-cd.md
 !/docs/plano-de-deployment.md
 !/docs/adocao-base-existente.md
+!/docs/contexto/
 !/docs/historico/
 /docs/historico/*
 !/docs/historico/fundacao-engenharia.md

@@ -5,7 +5,7 @@ import type { useMonthly } from './useMonthly'
 
 type Display = ReturnType<typeof useMonthly>['display']
 
-// Counts the balance from its previous value (or zero when entering a view), following DESIGN.md's motion matrix.
+// Counts the balance from its previous value (or zero when entering a view), following docs/contexto/DESIGN.md's motion matrix.
 export function useBalanceCount({
   display,
   failed,

@@ -58,7 +58,7 @@ Para instalar o navegador uma vez: `cd web && npx playwright install chromium`. 
 
 ## CI
 
-[Workflow Check](../.github/workflows/check.yml): `push`, `pull_request` e disparo manual, Ubuntu 24.04, Go de `api/go.mod`, Node 22.18.0, instalação por `npm ci --prefix web`, depois `make check RACE=-race`. Permissão `contents: read`, checkout sem persistir credenciais, sem secrets, Docker, deploy ou alterações automáticas no código. Consulte [CI/CD](ci-cd.md) para reprodução, escopo da integração e pendências de publicação.
+[Workflow Check](../.github/workflows/check.yml): `push`, `pull_request` e disparo manual, Ubuntu 24.04, Go de `api/go.mod`, Node 22.18.0, instalação por `npm ci --prefix web`, depois `make check RACE=-race`. Permissão `contents: read`, checkout sem persistir credenciais, sem secrets, Docker, deploy ou alterações automáticas no código. Consulte [CI](contexto/CI.md) para o gate completo, a integração e o deploy.
 
 Versões consultadas em fontes oficiais em 01/12/2026, fixadas por SHA (confirmadas também por `git ls-remote`):
 

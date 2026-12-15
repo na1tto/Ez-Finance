@@ -5,7 +5,7 @@ import type { useMonthly } from './useMonthly'
 
 type Monthly = ReturnType<typeof useMonthly>
 
-// Movimentos do relatório confirmado (DESIGN.md): revela um recorte novo, a menos que o saldo
+// Movimentos do relatório confirmado (docs/contexto/DESIGN.md): revela um recorte novo, a menos que o saldo
 // já esteja contando para ele, e destaca a linha recém-salva quando ela está visível.
 export function useReportMotion({
   monthly,

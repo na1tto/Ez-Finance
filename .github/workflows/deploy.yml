@@ -1,7 +1,7 @@
 name: Deploy
 
 # Publica a main depois do Check verde: staging primeiro, produção só com aprovação
-# (environment `production`). Roteiro e rollback em docs/ci-cd.md.
+# (environment `production`). Roteiro e rollback em docs/contexto/CI.md.
 on:
   workflow_run:
     workflows: [Check]

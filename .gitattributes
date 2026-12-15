@@ -1,2 +1,6 @@
 # gofmt exige LF; evita conversão para CRLF em checkouts Windows (core.autocrlf=true)
 *.go text eol=lf
+
+# Estatística de linguagens do GitHub (linguist): os testes da web não contam como código do
+# produto. Os arquivos continuam com diff normal nos PRs; só saem da barra de linguagens.
+web/tests/** linguist-detectable=false

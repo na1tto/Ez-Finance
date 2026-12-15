@@ -1,0 +1,16 @@
+cases:
+  - name: pr-7
+    base: 655e88c6cf8a4155f2534015ae1c76dddeb723bf
+    head: 2872c1ea8afd79fe6fc40c3d6f42da7f5b1c79bf
+    expected_findings:
+      - file: web/src/AuthScreen.tsx
+        line: 138
+        severity: important
+        summary: "The new AccessScreen replaces the removed SignIn form but no longer clears the uncontrolled password input in the submit's finally block, so after a failed login attempt the typed password stays in the field (the old SignIn reset it after every attempt)."
+        failure_scenario: "A user types user@example.com and a wrong password, submits, and the login is rejected; the error message appears but the wrong password is still in the password field instead of being cleared."
+    source: fixed in fba7aec (PR 11)
+  - name: pr-39
+    base: 53b9ad426b1cea4b288a2c1dbda5737e93aceb26
+    head: 4cff11970b4ed65ef24782b477de4b715c231078
+    expected_findings: []
+    source: healthy control for PR 7
