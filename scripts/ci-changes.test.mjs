@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { classify, everything, jobs } from './ci-changes.mjs'
+
+const only = (...on) => Object.fromEntries(jobs.map(job => [job, on.includes(job)]))
+
+test('diff vazio não liga nada', () => {
+  assert.deepEqual(classify([]), only())
+})
+
+test('documentação não dispara jobs nem deploy', () => {
+  assert.deepEqual(
+    classify([
+      'README.md',
+      'AGENTS.md',
+      'docs/contexto/CI.md',
+      'docs/historico/x.png',
+      'supabase/README.md',
+      'assets/readme/hero.png',
+      '.claude/hooks/stop-gate.mjs',
+      '.github/pull_request_template.md',
+      '.github/CODEOWNERS',
+    ]),
+    only(),
+  )
+})
+
+test('Markdown dentro de web/ passa pelo Prettier', () => {
+  assert.deepEqual(classify(['web/README.md']), only('web'))
+})
+
+test('arquivo desconhecido liga tudo', () => {
+  assert.deepEqual(classify(['.gitignore']), everything())
+  assert.deepEqual(classify(['novo/arquivo.txt']), everything())
+})
+
+test('o gate e o classificador ligam tudo', () => {
+  for (const file of ['Makefile', '.gitattributes', '.github/workflows/check.yml', 'scripts/ci-changes.mjs']) {
+    assert.deepEqual(classify([file]), everything(), file)
+  }
+})
+
+test('código Go de produção vai para a imagem', () => {
+  assert.deepEqual(
+    classify(['api/internal/finance/money.go']),
+    only('go', 'windows', 'security', 'container', 'deploy'),
+  )
+})
+
+test('testes Go não reconstroem nem publicam a imagem', () => {
+  assert.deepEqual(classify(['api/internal/finance/money_test.go']), only('go', 'windows'))
+  assert.deepEqual(classify(['api/internal/integration/rls.go']), only('go', 'windows'))
+})
+
+test('módulos Go', () => {
+  assert.deepEqual(classify(['api/go.sum']), only('go', 'security', 'container', 'deploy'))
+  assert.deepEqual(classify(['api/tools.mod']), only('go', 'security'))
+  assert.deepEqual(classify(['api/.golangci.yml']), only('go'))
+})
+
+test('web: produção, testes e configuração', () => {
+  assert.deepEqual(classify(['web/src/App.tsx']), only('web', 'container', 'deploy'))
+  assert.deepEqual(classify(['web/src/finance/model/money.test.ts']), only('web'))
+  assert.deepEqual(classify(['web/tests/unit/x.test.ts']), only('web'))
+  assert.deepEqual(classify(['web/tests/e2e/journey.mjs']), only('web', 'repo'))
+  assert.deepEqual(classify(['web/eslint.config.js']), only('web'))
+  assert.deepEqual(classify(['web/package-lock.json']), only('web', 'security', 'container', 'deploy'))
+})
+
+test('scripts', () => {
+  assert.deepEqual(classify(['scripts/local.ps1']), only('repo', 'windows'))
+  assert.deepEqual(classify(['scripts/smoke-container.mjs']), only('repo', 'windows', 'container', 'deploy'))
+  assert.deepEqual(classify(['scripts/smoke-container.test.mjs']), only('repo', 'windows'))
+  assert.deepEqual(classify(['scripts/check-go-coverage.ps1']), only('go', 'repo', 'windows'))
+})
+
+test('banco, contrato, imagem e workflows', () => {
+  assert.deepEqual(classify(['supabase/migrations/2026_x.sql']), only('repo', 'deploy'))
+  assert.deepEqual(classify(['supabase/tests/x.sql']), only('repo'))
+  assert.deepEqual(classify(['contracts/openapi.yaml']), only('repo'))
+  assert.deepEqual(classify(['package-lock.json']), only('repo', 'deploy'))
+  assert.deepEqual(classify(['Dockerfile']), only('container', 'deploy'))
+  assert.deepEqual(classify(['.github/workflows/deploy-environment.yml']), only('repo', 'deploy'))
+  assert.deepEqual(classify(['.github/workflows/codeql.yml']), only('repo'))
+  assert.deepEqual(classify(['.github/dependabot.yml']), only('repo'))
+})
+
+test('o resultado é a união dos arquivos', () => {
+  assert.deepEqual(classify(['docs/x.md', 'contracts/openapi.yaml', 'web/tests/unit/a.test.ts']), only('repo', 'web'))
+})

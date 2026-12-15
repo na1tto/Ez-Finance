@@ -2,6 +2,10 @@ name: Deploy
 
 # Publica a main depois do Check verde: staging primeiro, produção só com aprovação
 # (environment `production`). Roteiro e rollback em docs/contexto/CI.md.
+# Pula a publicação quando nada do que vai para a imagem ou para o banco mudou desde o
+# último deploy concluído (ver scripts/ci-changes.mjs). O disparo manual sempre publica.
+# O SHA no título identifica o commit de cada execução para a próxima comparação.
+run-name: Deploy ${{ github.event.workflow_run.head_sha || github.sha }}
 on:
   workflow_run:
     workflows: [Check]
@@ -26,9 +30,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      actions: read
       checks: read
+      contents: read
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
+      deploy: ${{ steps.changes.outputs.deploy }}
     steps:
       - id: sha
         name: Exigir main e ci-ok verde no commit
@@ -47,9 +54,35 @@ jobs:
             exit 1
           fi
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.sha.outputs.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.18.0'
+      - id: changes
+        name: Comparar com o último deploy concluído
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.sha.outputs.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            node scripts/ci-changes.mjs --all
+            exit 0
+          fi
+          # Execução bem-sucedida = publicou ou concluiu que não havia o que publicar; nos dois
+          # casos o serviço reflete o commit do título. Sem uma anterior, publica (base vazia = tudo).
+          base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=30" \
+            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID) | .display_title
+                   | capture(\"^Deploy (?<sha>[0-9a-f]{40})$\") | .sha] | first // empty")
+          echo "Último deploy concluído: ${base:-nenhum}"
+          node scripts/ci-changes.mjs --base "$base" --head "$SHA"
 
   staging:
     needs: source
+    if: needs.source.outputs.deploy == 'true'
     uses: ./.github/workflows/deploy-environment.yml
     permissions:
       contents: read
