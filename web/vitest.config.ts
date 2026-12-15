@@ -16,7 +16,7 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       reporter: ['text-summary', 'text'],
       reportsDirectory: 'coverage',
-      // Piso por área (F3 de docs/historico/PLANO-CI.md); suba junto com os testes, nunca desça para o gate passar.
+      // Piso por área; suba junto com os testes, nunca desça para o gate passar.
       thresholds: {
         'src/finance/**': { lines: 70 },
         'src/auth/**': { lines: 70 },

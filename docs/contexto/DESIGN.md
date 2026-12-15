@@ -1,7 +1,6 @@
 ---
-version: alpha
 name: Ez-Finance — Verde editorial
-description: Proposta para validar a evolução visual da área financeira Web.
+description: Sistema visual da área financeira Web.
 colors:
   primary: "#008254"
   primary-hover: "#006642"
@@ -151,37 +150,35 @@ components:
 
 ## Overview
 
-**Implementação React:** a branch editorial parte da `main` já migrada para Tailwind v4. A nota de 3.4 do briefing não provoca downgrade. O protótipo continua uma referência isolada e os tokens de produção são definidos em `web/src/styles/theme.css`.
+**Fontes.** O [design system no Figma](https://www.figma.com/design/ZECYkXctl5BbQy3Ae5W4Je/Ez-Finance-Design-System) define a identidade. Os tokens de produção estão em `web/src/styles/theme.css`; este documento descreve como usá-los.
 
-**Referências e escopo.** O [design system no Figma](https://www.figma.com/design/ZECYkXctl5BbQy3Ae5W4Je/Ez-Finance-Design-System) define a identidade aprovada. O protótipo independente (`prototypes/ez-finance-extrato.html` e `prototypes/ez-finance-editorial.css`) usa dados fictícios e está no checkout de design local, não neste diff. Seus modos Verde editorial e Jade original não são configurações do produto.
-
-**Divergências de composição.** As pranchas de Carteira e Análises ilustram barras horizontais e posicionam o extrato antes do gráfico a 320 px. O produto preserva o gráfico proporcional por faixa de dias, sua alternativa em tabela e a ordem saldo → gráfico → extrato do protótipo navegável. O menu móvel em diálogo, os filtros, a entrada real e o editor têm controles que não estão nas pranchas estáticas. Em Cartões, a prévia não interativa e o painel de situação seguem a separação do Figma, sem adicionar dados ou funcionalidades bancárias. Em Configurações, o suporte fictício não é parte da aplicação.
+**Diferenças em relação ao Figma.** As pranchas de Carteira e Análises ilustram barras horizontais e posicionam o extrato antes do gráfico a 320 px. O produto usa o gráfico proporcional por faixa de dias, com alternativa em tabela, e a ordem saldo → gráfico → extrato. O menu móvel em diálogo, os filtros, a entrada real e o editor têm controles que não estão nas pranchas estáticas. Em Cartões, a prévia não interativa e o painel de situação seguem a separação do Figma, sem adicionar dados ou funcionalidades bancárias. Em Configurações, o suporte fictício não é parte da aplicação.
 
 **Navegação e reflow no produto.** O título precede as ações no cabeçalho móvel, na mesma ordem do DOM; Configurações permanece no grupo da conta. O resumo da Carteira passa a duas colunas a 768 px, e descrição, tipo, data e valor refluem conforme o espaço disponível. A entrada e o mês vazio reutilizam o recibo decorativo; o filtro sem resultados não recebe ilustração.
 
 Ao recarregar, a URL restaura a área selecionada (por exemplo, `?area=analises`). Sem uma área válida, abrir a Carteira. A URL guarda apenas a área: não registra filtros, rascunhos ou resultados, nem cria novas entradas no histórico do navegador.
 
-**Atalhos e explicação na Carteira.** Os dois atalhos “Ver cartões” são intencionais: um junto aos filtros, antes do extrato na ordem de teclado, e outro no rodapé, para quem já percorreu a lista. A explicação do saldo fica dentro do painel, logo após os totais; o protótipo a apresenta em um bloco separado. Em Análises, o gráfico e a leitura focal podem ocupar colunas vizinhas no desktop, mantendo a ordem de leitura e empilhando em telas estreitas.
+**Atalhos e explicação na Carteira.** Os dois atalhos “Ver cartões” são intencionais: um junto aos filtros, antes do extrato na ordem de teclado, e outro no rodapé, para quem já percorreu a lista. A explicação do saldo fica dentro do painel, logo após os totais. Em Análises, o gráfico e a leitura focal podem ocupar colunas vizinhas no desktop, mantendo a ordem de leitura e empilhando em telas estreitas.
 
-O Ez-Finance já tem Jade por função, Manrope local, foco contextual, controles compartilhados e um recorte mensal único. A evolução dá à cor papéis distintos e ao saldo mais presença, sem tirar a neutralidade da lista. A [análise independente do NerdWallet](https://getdesign.md/nerdwallet/design-md) combina uma abertura editorial saturada com superfícies claras de comparação. Aqui, a abertura pertence ao **saldo**; a matriz de comparação vira **extrato**.
+A cor tem papéis distintos e o saldo tem presença, sem tirar a neutralidade da lista. A [análise independente do NerdWallet](https://getdesign.md/nerdwallet/design-md) combina uma abertura editorial saturada com superfícies claras de comparação. Aqui, a abertura pertence ao **saldo**; a matriz de comparação vira **extrato**.
 
 ## Colors
 
 | Papel | Decisão |
 |---|---|
-| Marca e ação | Adotar `#008254` para ação primária, ícone ativo e receita no gráfico. Branco sobre esse verde passa para texto; `#008254` sobre menta 100 não. Usar `#006642` no hover e no rótulo sobre menta. |
-| Saldo | Adotar `#00482F` → `#006642` no único gradiente. Valor branco, rótulo lima suave `#E8FDAC` e seta decorativa que não representa tendência financeira. |
+| Marca e ação | `#008254` para ação primária, ícone ativo e receita no gráfico. Branco sobre esse verde passa para texto; `#008254` sobre menta 100 não. Usar `#006642` no hover e no rótulo sobre menta. |
+| Saldo | `#00482F` → `#006642` no único gradiente. Valor branco, rótulo lima suave `#E8FDAC` e seta decorativa que não representa tendência financeira. |
 | Lima | `#9AE600` no monograma sobre floresta; `#E8FDAC` na confirmação com texto. Não usar lima como texto em branco. `#DDFA88`, `#A8EA4C` e `#8DC63F` ficam de fora por sobreposição de papéis. |
 | Menta | `#EFFCF8` em filtros, vazio e carregamento; `#E3FAF2` em seleção e hover; `#B7ECDA` em detalhe gráfico com contorno e legenda. Não mapear a escada a categorias financeiras. |
 | Neutros | Branco e `#F7F7F7` separam dados de estrutura; preto, `#3D4045` e `#64666A` sustentam a hierarquia. `#EBEBEC` e `#D8D9DA` são filetes decorativos; `#767B7B` delimita controles. Não usar `#B1B3B5` para informação. |
-| Azul | Adotar `#005FB9` para apoio, diagnóstico e foco; sobre `#EAF4FF` em aviso. `#4B99E6` não substitui texto nem foco. |
-| Vermelho | Manter `#A42611` e `#FFF8F7` do Ez-Finance em erro e exclusão. `#DE2828` deixa pouca margem nesse fundo. Despesa é um tipo de movimentação, não falha. |
+| Azul | `#005FB9` para apoio, diagnóstico e foco; sobre `#EAF4FF` em aviso. `#4B99E6` não substitui texto nem foco. |
+| Vermelho | `#A42611` e `#FFF8F7` em erro e exclusão. `#DE2828` deixa pouca margem nesse fundo. Despesa é um tipo de movimentação, não falha. |
 
-Verificar combinações de uso: 4,5:1 para texto normal e 3:1 para elementos essenciais não textuais. Em eventual adoção, definir os valores em `web/src/styles/theme.css` e cobrir novos pares em `npm --prefix web run test:contrast`.
+Verificar combinações de uso: 4,5:1 para texto normal e 3:1 para elementos essenciais não textuais. Os valores ficam em `web/src/styles/theme.css`; todo par novo entra em `npm --prefix web run test:contrast`.
 
 ## Typography
 
-Replicar o contraste de peso da referência, não as fontes licenciadas Gotham, GothamDisplay e Chronicle. **Montserrat** local (SIL OFL) em títulos, marca e saldo; **Manrope** nos controles e no extrato. Corpo 400, metadados 600, títulos e valores 700. Não usar corpo 300 para números ou instruções; deixar serifa para um eventual fluxo editorial longo.
+Replicar o contraste de peso da referência, não as fontes licenciadas Gotham, GothamDisplay e Chronicle. **Montserrat** local (SIL OFL) em títulos, marca e saldo; **Manrope** nos controles e no extrato. Corpo 400, metadados 600, títulos e valores 700. Não usar corpo 300 para números ou instruções; sem serifa.
 
 16 px no corpo e nas linhas de dados; 14 px em controles e metadados; 12 px só em microcontexto, legenda curta e cabeçalho de coluna. Título de 26 a 36 px; saldo de aproximadamente 29 a 52 px. Números tabulares, em BRL e sem truncar valores ou descrições. Caixa alta apenas em microcontexto e cabeçalhos, não nos botões.
 
@@ -214,7 +211,7 @@ Na Carteira e em Lançamentos, **Registrar** e o atalho do mês vazio abrem o ed
 
 Na Carteira e em Análises, o saldo confirmado usa o rótulo **Positivo**, **Negativo** ou **Zerado**. As setas representam o sinal, não uma tendência; o saldo negativo tem cores próprias, distintas de erro. Sem dados confirmados, não apresentar um zero fictício.
 
-### Peças editoriais do protótipo
+### Peças editoriais
 
 | Peça | Uso e comportamento |
 |---|---|
@@ -223,8 +220,8 @@ Na Carteira e em Análises, o saldo confirmado usa o rótulo **Positivo**, **Neg
 | Leitura do período (`expert-tip-panel`, `rate-card`) | Só em Análises. Cartões brancos mostram categoria e total dentro da faixa lima. “Ver lançamentos de [categoria]” abre o extrato no mesmo mês e na categoria correspondente; após a leitura, o foco vai ao título da lista. Sem atalho sobre dados anteriores. Empates e ausência de despesas recebem texto explícito. Não é aconselhamento. |
 | Expansão (`accordion-row`) | “Como o saldo é calculado?” aparece depois do resumo. Começa fechada; Enter/Espaço alternam sem mover o foco. Explica receitas menos despesas e o efeito do filtro. |
 | Hierarquia (`button-secondary`, `button-outline`) | Verde preenchido para registrar, salvar e entrar; cinza suave para cancelar e sair; branco com borda visível para utilidades e acesso ao extrato. Manter alvos de 44 px. |
-| Entrada (`hero-band`, `media-frame-mint`, `ex-auth-form-card`) | Na variante editorial, um painel branco de formulário e uma ilustração original de recibo em fundo verde. No celular o formulário vem primeiro. Não mostrar dados reais nem exigir credenciais na demonstração. |
-| Cartões e suporte (`product-card`, `spec-cell`, `footer`, `link-inline`) | Cartões preserva a prévia da aplicação: monograma EZ$, ícone de cartão e anel decorativo, agora separados das informações de situação. A variante editorial usa o verde profundo e o mesmo gradiente do saldo. No celular, prévia → situação → atalho para Análises. A prévia não é clicável e não mostra bandeira, número ou limite fictício. Configurações termina em uma área local de suporte com “Diagnóstico local” em azul. |
+| Entrada (`hero-band`, `media-frame-mint`, `ex-auth-form-card`) | Um painel branco de formulário e uma ilustração original de recibo em fundo verde. No celular o formulário vem primeiro. |
+| Cartões e suporte (`product-card`, `spec-cell`, `footer`, `link-inline`) | Cartões preserva a prévia da aplicação: monograma EZ$, ícone de cartão e anel decorativo, agora separados das informações de situação. Usa o verde profundo e o mesmo gradiente do saldo. No celular, prévia → situação → atalho para Análises. A prévia não é clicável e não mostra bandeira, número ou limite fictício. Configurações termina em uma área local de suporte com “Diagnóstico local” em azul. |
 
 ### Matriz de estados
 
@@ -232,7 +229,7 @@ Na Carteira e em Análises, o saldo confirmado usa o rótulo **Positivo**, **Neg
 |---|---|
 | Normal / hover | Ação primária verde → verde profundo; ação de apoio sobre menta no hover; destrutiva parte de vermelho suave e inverte para fundo vermelho e texto branco. |
 | Pressionado / foco | Pressionado ganha filete interno sem deslocar o layout; foco de teclado conserva contorno externo de 3 px. Seleção persistente mantém rótulo e indicador próprios. |
-| Carregando / indisponível | O protótipo só simula espera na leitura: “Carregando resumo…” sem totais ou botão de nova tentativa simultâneo. Em futura gravação assíncrona, manter os rótulos explícitos (“Salvando…” / “Excluindo…”) e impedir reenvio enquanto pendente. Controle indisponível não recebe ação. |
+| Carregando / indisponível | Leitura: “Carregando resumo…”, sem totais nem botão de nova tentativa ao mesmo tempo. Gravação: rótulos explícitos (“Salvando…” / “Excluindo…”) e reenvio bloqueado enquanto pendente. Controle indisponível não recebe ação. |
 | Erro / recuperação | Erro de campo em texto e associado ao controle. Quando a gravação foi confirmada mas a releitura falhou, informar os dois resultados, identificar o recorte anterior e explicar que “Tentar novamente” só atualiza o resumo. Se a pessoa não tiver movido o foco ou mudado de área, a tentativa devolve o foco à faixa confirmada ou ao novo botão de retentativa, conforme o resultado. |
 
 ### Movimento em resposta a ações
@@ -257,13 +254,14 @@ Com `prefers-reduced-motion: reduce`, todas essas transições são omitidas: va
 
 ## Do's and Don'ts
 
-- Comparar as variantes com o mesmo recorte. Separar preferência estética de legibilidade e conclusão de tarefa.
-- Pedir a tarefa primeiro, sem sugerir o clique; depois perguntar qual versão parece mais legível, reconhecível e confiável, e qual componente motivou a percepção.
-- Aprovar paleta, tipografia, geometria e intensidade do destaque separadamente. Não adotar tudo só porque um elemento funcionou.
+- Cores só por função, definidas em `theme.css`; nunca hex solto em componente.
+- Não usar só cor, animação ou `hover` para comunicar situação ou liberar informação.
+- Não inventar dado: sem zero fictício antes da leitura confirmada, sem cartão bancário, ranking ou limite ilustrativo.
+- Distinguir sempre dado confirmado, dado anterior e rascunho.
 
 ### Referência para novas telas
 
-O guia navegável (modo `?view=library` do protótipo local) fica fora da navegação do produto. Para referência compartilhada, use o [catálogo de componentes no Figma](https://www.figma.com/design/ZECYkXctl5BbQy3Ae5W4Je/Ez-Finance-Design-System?node-id=8-2). O guia local não é fonte de tokens de produção.
+O [catálogo de componentes no Figma](https://www.figma.com/design/ZECYkXctl5BbQy3Ae5W4Je/Ez-Finance-Design-System?node-id=8-2) é a referência compartilhada; os tokens de produção vêm só de `theme.css`.
 
 | Tipo de tela | Ordem de leitura e comportamento |
 |---|---|
@@ -274,14 +272,8 @@ O guia navegável (modo `?view=library` do protótipo local) fica fora da navega
 
 **Ida e volta.** De Análises, abrir os lançamentos de uma categoria mantém o mês. “Voltar a Análises” restaura o recorte anterior e o cartão de origem; se a categoria deixou de aparecer, focar o título de “Leitura do período”. Com edição não salva, confirmar descarte antes de retornar. Cancelar a confirmação preserva o rascunho.
 
-**Cenários para revisar antes de adicionar telas.** Em “Cenários de validação”, usar saldo negativo, valor máximo com descrição sem espaços, mês vazio, filtro sem resultados, leitura lenta e falha de atualização após gravação confirmada. O seletor reinicia apenas dados fictícios; não pertence ao produto. Preservar a diferença entre dado confirmado, anterior e rascunho. Se uma gravação já foi confirmada, “Tentar novamente” só recupera a leitura.
+**Casos-limite de toda tela nova.** Saldo negativo, valor máximo com descrição sem espaços, mês vazio, filtro sem resultados, leitura lenta e falha de atualização após gravação confirmada. Preservar a diferença entre dado confirmado, anterior e rascunho. Se uma gravação já foi confirmada, “Tentar novamente” só recupera a leitura.
 
 **Linguagem.** Nomear o resultado e o próximo passo: “Nenhum lançamento neste mês” não é “Nenhum lançamento para este filtro”. Usar frases em português do Brasil, uma moeda e duas casas decimais; datas em formato local com o mês por extenso na faixa. Não usar só cor, animação ou `hover` para comunicar situação ou liberar informação.
 
-| Hipótese | Tarefa | Critério inicial |
-|---|---|---|
-| Saldo domina sem esconder contexto. | Informar saldo e mês. | 4 de 5 acertam em até 10 s. |
-| O visual editorial não reduz prioridade da lista. | Editar “Mercado da semana” e localizar o novo valor. | 4 de 5 começam na linha certa e concluem sem ajuda; alternar a ordem das variantes. |
-| Erro e aviso são distintos. | Recuperar uma falha de leitura; depois cadastrar fora do recorte. | Identificar quando agir e quando a gravação já terminou, sem repeti-la. |
-
-Validação do produto: `make test-web-stage2-pilot` com Chromium do Playwright; `EZ_WEB_TEST_SCREENSHOTS` salva capturas. O checkout local de design, quando disponível com os dois arquivos de protótipo, também contém `web/tests/prototype-design-browser.mjs`. Esse runner isolado não faz parte de um clone limpo e não substitui a Etapa 2, leitor de tela ou participantes.
+**Verificação.** `make test-web-stage2-pilot` roda as jornadas da Carteira no Chromium do Playwright (`EZ_WEB_TEST_SCREENSHOTS` salva capturas) e `npm --prefix web run test:contrast` confere o contraste dos pares de cor.

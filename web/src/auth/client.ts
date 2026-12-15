@@ -8,7 +8,7 @@ const publicKey = text(import.meta.env.VITE_SUPABASE_PUBLIC_KEY)
 const JwtPayloadSchema = v.object({ role: v.literal('anon') })
 export const storageKey = 'ez-finance-local-auth-v1'
 // Projetos Supabase hospedados (staging e produção), aceitos só no build de produção e só com
-// chave publishable. Trocar ou incluir um projeto exige um PR revisado (ver docs/ci-cd.md).
+// chave publishable. Trocar ou incluir um projeto exige um PR revisado (ver docs/contexto/CI.md).
 export const hostedAuthUrls = ['https://agyurnhpfjfxzmcjbbys.supabase.co', 'https://wyujvbmugndduhysglsu.supabase.co']
 
 function configure() {

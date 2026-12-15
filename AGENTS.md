@@ -2,7 +2,7 @@
 
 Fonte única de regras para agentes de IA (o `CLAUDE.md` só importa este arquivo).
 Arquitetura e fluxos: [docs/contexto/ARCHITECTURE.md](docs/contexto/ARCHITECTURE.md) e [docs/arquitetura-api.md](docs/arquitetura-api.md).
-Sistema visual: [docs/contexto/DESIGN.md](docs/contexto/DESIGN.md). Gate e deploy: [docs/ci-cd.md](docs/ci-cd.md). Não repita aqui o que está lá.
+Sistema visual: [docs/contexto/DESIGN.md](docs/contexto/DESIGN.md). Gate e deploy: [docs/contexto/CI.md](docs/contexto/CI.md). Não repita aqui o que está lá.
 
 ## Estrutura (uma responsabilidade por diretório)
 

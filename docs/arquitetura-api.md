@@ -1,6 +1,6 @@
 # Arquitetura da API Go
 
-Este é o índice detalhado da implementação vigente da API. A visão geral da arquitetura na base da refatoração está em [`ARCHITECTURE.md`](contexto/ARCHITECTURE.md). O contrato público está em [`contracts/openapi.yaml`](../contracts/openapi.yaml). A proposta e a comparação com Go-Social estão na [Fundação de engenharia](historico/fundacao-engenharia.md). As evidências históricas estão no [relatório da fundação](historico/prova-fundacao-engenharia.md).
+Índice detalhado da API: rotas, handlers, stores e testes. A visão geral do sistema está em [`ARCHITECTURE.md`](contexto/ARCHITECTURE.md) e o contrato público em [`contracts/openapi.yaml`](../contracts/openapi.yaml).
 
 ## Composição e rotas
 
