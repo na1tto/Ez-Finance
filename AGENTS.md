@@ -18,8 +18,9 @@ Sistema visual: [docs/contexto/DESIGN.md](docs/contexto/DESIGN.md). Gate e deplo
 - `web/src/auth/`: cliente Supabase, `useSession`, telas de acesso/callback.
 - `web/src/diagnostics/`: página `/diagnostico`, sem depender da API.
 - `web/src/finance/`: `api.ts`, `useMonthly.ts`, `useBalanceCount.ts`, `FinanceScreen.tsx`.
-- `web/src/finance/model/`: lógica pura (categorias, dinheiro, datas, transação); sem React.
-- `web/src/finance/{shell,summary,chart,cards,settings,editor}/`: uma área da UI cada.
+- `web/src/finance/model/`: lógica pura (categorias, dinheiro, datas, transação, leitura OFX,
+  linhas de importação, UUID v5); sem React.
+- `web/src/finance/{shell,summary,chart,cards,settings,editor,import}/`: uma área da UI cada.
 - `web/src/ui/`: peças visuais genéricas (`Icon`, `Brand`, `Toast`, `classes.ts`, `motion.ts`).
 - `web/src/styles/`: `index.css` (entrada Tailwind), `theme.css` (tokens), `fonts.css`.
 - `web/src/fonts/`: arquivos de fonte (e licenças) carregados por `styles/fonts.css`.
