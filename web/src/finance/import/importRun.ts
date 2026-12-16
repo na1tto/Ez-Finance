@@ -7,6 +7,8 @@ export type PreviewRow = ImportRow & {
   categoryId: Category
   selected: boolean
   existing: boolean
+  /** FITID que já apareceu antes no mesmo arquivo: não é enviado. */
+  repeated: boolean
   outcome?: 'created' | 'failed'
 }
 
@@ -15,7 +17,8 @@ export const isAborted = (signal: AbortSignal) => signal.aborted
 
 export type RunEnd = 'done' | 'unauthorized' | 'stopped' | 'aborted'
 
-export const isPending = (row: PreviewRow) => row.selected && !row.existing && !row.blocked && row.outcome !== 'created'
+export const isPending = (row: PreviewRow) =>
+  row.selected && !row.existing && !row.repeated && !row.blocked && row.outcome !== 'created'
 
 export const toItem = ({ id, kind, description, amountCents, occurredOn, categoryId }: PreviewRow): Item => ({
   id,

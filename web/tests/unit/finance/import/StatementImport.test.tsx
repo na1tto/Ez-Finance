@@ -13,6 +13,7 @@ const row = (patch: Partial<PreviewRow> & Pick<PreviewRow, 'id' | 'description'>
   categoryId: 'expense-other',
   selected: true,
   existing: false,
+  repeated: false,
   ...patch,
 })
 
@@ -48,6 +49,8 @@ function importerOf(patch: Partial<Importer> = {}): Importer {
     confirm: vi.fn(),
     finish: vi.fn(),
     reset: vi.fn(),
+    discard: vi.fn(),
+    created: 0,
     ...patch,
   }
 }
@@ -144,6 +147,18 @@ describe('StatementImport', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Concluir' }))
     expect(importer.finish).toHaveBeenCalledTimes(1)
     expect(screen.queryByLabelText('Arquivo OFX')).toBeNull()
+  })
+
+  it('mostra a repetida no extrato com estado e contagem próprios', () => {
+    const repeated = [
+      row({ id: 'x', description: 'Café' }),
+      row({ id: 'x', description: 'Café de novo', selected: false, repeated: true }),
+    ]
+    render(<StatementImport importer={importerOf({ rows: repeated, selectedCount: 1 })} />)
+    expect(screen.getByText('2 transações · 0 já importadas · 0 bloqueadas · 1 repetida')).toBeTruthy()
+    expect(screen.getByText('Repetida no extrato')).toBeTruthy()
+    expect(screen.queryByText('Já importado')).toBeNull()
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Café de novo' }).disabled).toBe(true)
   })
 
   it('não repete a chave de linhas com o mesmo FITID', () => {

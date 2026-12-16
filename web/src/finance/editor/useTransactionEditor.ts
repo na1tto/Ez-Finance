@@ -149,6 +149,8 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
       if (isAborted(lifetime)) return
       resetEditor(mutation.action === 'create' ? 'trigger' : 'form')
       setVisible(false)
+      // Todo fechamento do diálogo descarta o trabalho escondido nele (prévia de importação).
+      onClose()
       if (result.returnId) nextFocus.current = null
       setSaved(result)
       onSaved(result)

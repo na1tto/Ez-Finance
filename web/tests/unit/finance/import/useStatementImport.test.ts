@@ -32,16 +32,24 @@ function setup(handler: (call: Call) => Response | Error = call => (isPost(call)
   const server = serveFetch(handler)
   const expire = vi.fn()
   const onImported = vi.fn()
+  const onFinished = vi.fn()
   const lifetime = new AbortController()
   const hook = renderHook(() =>
-    useStatementImport({ token: 'token-a', lifetime: lifetime.signal, expire, userId: 'user-1', onImported }),
+    useStatementImport({
+      token: 'token-a',
+      lifetime: lifetime.signal,
+      expire,
+      userId: 'user-1',
+      onImported,
+      onFinished,
+    }),
   )
   const state = () => hook.result.current
   const load = async (transactions: Transactions = three) => {
     await act(() => state().chooseFile(fileOf(transactions)))
   }
   const confirm = () => act(() => state().confirm())
-  return { ...server, expire, onImported, state, load, confirm, posts: () => server.calls.filter(isPost) }
+  return { ...server, expire, onImported, onFinished, state, load, confirm, posts: () => server.calls.filter(isPost) }
 }
 
 describe('useStatementImport', () => {
@@ -60,16 +68,27 @@ describe('useStatementImport', () => {
     expect(state().selectedCount).toBe(1)
   })
 
-  it('trata FITID repetido no arquivo como já importado depois da primeira ocorrência', async () => {
-    const { state, load } = setup()
+  it('marca FITID repetido no arquivo como repetida, sem enviar nem contar como já importada', async () => {
+    const { state, load, confirm, posts } = setup()
     await load([
       { fitId: 'A', memo: 'Primeira', amount: '-10.00', postedOn: '2026-12-01' },
       { fitId: 'A', memo: 'Repetida', amount: '-10.00', postedOn: '2026-12-02' },
     ])
-    expect(state().rows.map(row => [row.description, row.existing, row.selected])).toEqual([
-      ['Primeira', false, true],
-      ['Repetida', true, false],
+    expect(state().rows.map(row => [row.description, row.existing, row.repeated, row.selected])).toEqual([
+      ['Primeira', false, false, true],
+      ['Repetida', false, true, false],
     ])
+    const shared = state().rows[0]?.id ?? ''
+    act(() => state().toggle(shared))
+    act(() => state().toggle(shared))
+    act(() => state().setCategory(shared, 'expense-food'))
+    expect(state().rows.map(row => [row.selected, row.categoryId])).toEqual([
+      [true, 'expense-food'],
+      [false, 'expense-other'],
+    ])
+    expect(state().selectedCount).toBe(1)
+    await confirm()
+    expect(posts()).toHaveLength(1)
   })
 
   it('rejeita arquivo grande, não OFX, vazio e longo demais', async () => {
@@ -199,7 +218,7 @@ describe('useStatementImport', () => {
 
   it('finish informa os criados e volta ao estado inicial', async () => {
     let posts = 0
-    const { state, load, confirm, onImported } = setup(call => {
+    const { state, load, confirm, onImported, onFinished } = setup(call => {
       if (!isPost(call)) return readMonth(call)
       return ++posts === 1 ? json(409, {}) : saved(call)
     })
@@ -208,7 +227,47 @@ describe('useStatementImport', () => {
     expect(state().phase).toBe('review')
     act(() => state().finish())
     expect(onImported).toHaveBeenCalledExactlyOnceWith(2)
+    expect(onFinished).toHaveBeenCalledOnce()
     expect(state()).toMatchObject({ phase: 'idle', mode: 'manual', rows: [], guarded: false })
+  })
+
+  it('discard anuncia os já criados uma vez e zera o estado', async () => {
+    let posts = 0
+    const { state, load, confirm, onImported, onFinished } = setup(call => {
+      if (!isPost(call)) return readMonth(call)
+      return ++posts === 2 ? json(503, {}) : saved(call)
+    })
+    await load()
+    await confirm()
+    expect(state().created).toBe(1)
+    act(() => state().discard())
+    expect(onImported).toHaveBeenCalledExactlyOnceWith(1)
+    expect(onFinished).not.toHaveBeenCalled()
+    expect(state()).toMatchObject({ phase: 'idle', mode: 'manual', rows: [], guarded: false, created: 0 })
+    act(() => state().discard())
+    expect(onImported).toHaveBeenCalledOnce()
+  })
+
+  it('discard sem nada criado não anuncia', async () => {
+    const { state, load, onImported } = setup()
+    await load()
+    act(() => state().discard())
+    expect(onImported).not.toHaveBeenCalled()
+    expect(state().guarded).toBe(false)
+  })
+
+  it('escolher outro arquivo depois de uma parada anuncia os já criados', async () => {
+    let posts = 0
+    const { state, load, confirm, onImported } = setup(call => {
+      if (!isPost(call)) return readMonth(call)
+      return ++posts === 2 ? json(503, {}) : saved(call)
+    })
+    await load()
+    await confirm()
+    await load()
+    expect(onImported).toHaveBeenCalledExactlyOnceWith(1)
+    act(() => state().discard())
+    expect(onImported).toHaveBeenCalledOnce()
   })
 
   it('falha ao conferir meses', async () => {

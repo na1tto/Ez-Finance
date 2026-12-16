@@ -10,6 +10,7 @@ export function ConfirmDialog({
   dirty,
   uncertain,
   overEditor,
+  notice = 'Os dados não salvos do formulário serão descartados.',
   close,
   confirm,
 }: {
@@ -18,6 +19,8 @@ export function ConfirmDialog({
   dirty: boolean
   uncertain: boolean
   overEditor: boolean
+  /** Texto do descarte; o padrão fala do formulário manual. */
+  notice?: string | undefined
   close: () => void
   confirm: () => void
 }) {
@@ -57,7 +60,7 @@ export function ConfirmDialog({
         ) : uncertain ? (
           sessionWarning
         ) : (
-          'Os dados não salvos do formulário serão descartados.'
+          notice
         )}
       </p>
       <div className={dialogActions}>

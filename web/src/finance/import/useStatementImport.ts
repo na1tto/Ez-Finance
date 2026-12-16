@@ -14,7 +14,10 @@ type Options = {
   lifetime: AbortSignal
   expire: (token: string) => void
   userId: string
+  /** Lançamentos criados que a tela precisa anunciar e reler. */
   onImported: (count: number) => void
+  /** A importação terminou e o diálogo pode fechar. */
+  onFinished: () => void
 }
 
 const maximumBytes = 2_097_152
@@ -25,7 +28,7 @@ const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(mo
 const monthSpan = (months: string[]) =>
   months.length === 0 ? 0 : monthIndex(months.at(-1) ?? '') - monthIndex(months.at(0) ?? '') + 1
 
-export function useStatementImport({ token, lifetime, expire, userId, onImported }: Options) {
+export function useStatementImport({ token, lifetime, expire, userId, onImported, onFinished }: Options) {
   const [mode, setMode] = useState<'manual' | 'import'>('manual')
   const [phase, setPhase] = useState<ImportPhase>('idle')
   const [rows, setRows] = useState<PreviewRow[]>([])
@@ -34,6 +37,8 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
   const [progress, setProgress] = useState({ done: 0, total: 0 })
   const flight = useRef(false)
   const controller = useRef(new AbortController())
+  // Criados ainda não anunciados; ref para não depender da renderização em que o fechamento foi pedido.
+  const unannounced = useRef(0)
   const selectedCount = rows.filter(isPending).length
 
   function reject(message: string) {
@@ -47,6 +52,7 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
     controller.current.abort()
     controller.current = new AbortController()
     flight.current = false
+    unannounced.current = 0
     setMode('manual')
     setPhase('idle')
     setRows([])
@@ -55,8 +61,21 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
     setProgress({ done: 0, total: 0 })
   }
 
+  // Anuncia (e zera) os criados que a prévia atual vai deixar de mostrar.
+  function announce() {
+    const count = unannounced.current
+    unannounced.current = 0
+    if (count > 0) onImported(count)
+  }
+
+  function discard() {
+    announce()
+    reset()
+  }
+
   async function chooseFile(file: File) {
     if (flight.current || lifetime.aborted) return
+    announce()
     if (file.size > maximumBytes) return reject('O arquivo passa de 2 MB.')
     flight.current = true
     const own = controller.current
@@ -80,10 +99,14 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
         for (const item of data.items) known.add(item.id)
       }
       if (isAborted(signal)) return
+      const seen = new Set<string>()
       const preview = built.map((row): PreviewRow => {
-        const existing = known.has(row.id)
-        known.add(row.id)
-        return { ...row, categoryId: defaultCategory(row.kind), selected: !existing && !row.blocked, existing }
+        // Só a primeira ocorrência de um FITID é enviada; as outras dariam 409.
+        const repeated = seen.has(row.id)
+        seen.add(row.id)
+        const existing = !repeated && known.has(row.id)
+        const selected = !existing && !repeated && !row.blocked
+        return { ...row, categoryId: defaultCategory(row.kind), selected, existing, repeated }
       })
       setAccount({ bankId: statement.bankId, accountId: statement.accountId })
       setRows(preview)
@@ -100,17 +123,17 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
 
   const editable = (id: string) => {
     const row = rows.find(candidate => candidate.id === id)
-    return phase === 'preview' && row && !row.blocked && !row.existing && row.outcome !== 'created'
+    return phase === 'preview' && row && !row.blocked && !row.existing && !row.repeated && row.outcome !== 'created'
   }
   const update = (id: string, patch: Partial<PreviewRow>) =>
-    setRows(current => current.map(row => (row.id === id ? { ...row, ...patch } : row)))
+    setRows(current => current.map(row => (row.id === id && !row.repeated ? { ...row, ...patch } : row)))
 
   async function confirm() {
     if (flight.current || lifetime.aborted || phase !== 'preview' || selectedCount === 0) return
     flight.current = true
     const own = controller.current
     const signal = AbortSignal.any([lifetime, own.signal])
-    const total = rows.filter(row => row.selected && !row.existing && !row.blocked).length
+    const total = rows.filter(row => row.selected && !row.existing && !row.repeated && !row.blocked).length
     let current = rows
     setError(null)
     setProgress({ done: total - selectedCount, total })
@@ -118,7 +141,8 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
     const mark = (id: string, outcome: 'created' | 'failed') => {
       current = current.map(row => (row.id === id ? { ...row, outcome } : row))
       setRows(current)
-      setProgress({ done: current.filter(row => row.outcome === 'created').length, total })
+      unannounced.current = current.filter(row => row.outcome === 'created').length
+      setProgress({ done: unannounced.current, total })
     }
     const end = await runImport(current, item => createTransaction({ token, signal }, item), mark, signal)
     if (controller.current === own) flight.current = false
@@ -133,15 +157,15 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
         )
       }
     } else if (current.some(row => row.outcome === 'failed')) setPhase('review')
-    else {
-      onImported(created)
-      reset()
-    }
+    else finish(created)
   }
 
-  function finish() {
-    onImported(rows.filter(row => row.outcome === 'created').length)
+  // Sem criados, ainda relê o mês (e a tela não anuncia nada).
+  function finish(created = unannounced.current) {
+    unannounced.current = 0
+    onImported(created)
     reset()
+    onFinished()
   }
 
   return {
@@ -153,6 +177,7 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
     error,
     progress,
     selectedCount,
+    created: rows.filter(row => row.outcome === 'created').length,
     guarded: phase !== 'idle',
     saving: phase === 'saving',
     chooseFile,
@@ -163,7 +188,8 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
       if (editable(id)) update(id, { categoryId: category })
     },
     confirm,
-    finish,
+    finish: () => finish(),
     reset,
+    discard,
   }
 }

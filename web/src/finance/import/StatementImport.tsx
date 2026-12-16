@@ -31,6 +31,7 @@ export function StatementImport({ importer }: Props) {
   const failed = rows.filter(row => row.outcome === 'failed').length
   const existing = rows.filter(row => row.existing).length
   const blocked = rows.filter(row => row.blocked).length
+  const repeated = rows.filter(row => row.repeated).length
   const range = period(rows)
   return (
     <div className="mt-4 grid min-w-0 gap-3.5" aria-busy={saving || phase === 'reading'}>
@@ -75,6 +76,7 @@ export function StatementImport({ importer }: Props) {
             ) : null}
             <p className="text-sm">
               {`${plural(rows.length, 'transação', 'transações')} · ${plural(existing, 'já importada', 'já importadas')} · ${plural(blocked, 'bloqueada', 'bloqueadas')}`}
+              {repeated > 0 ? ` · ${plural(repeated, 'repetida', 'repetidas')}` : null}
             </p>
             {range ? <p className="mt-1 text-sm text-(--muted)">{range}</p> : null}
           </div>

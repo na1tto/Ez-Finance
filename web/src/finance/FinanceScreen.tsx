@@ -45,11 +45,11 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     expire,
     userId,
     onImported: count => {
-      // Tudo falhou e a pessoa concluiu: nada a anunciar, só fechar e reler.
+      // Sem criados (tudo falhou e a pessoa concluiu): nada a anunciar, só reler.
       if (count > 0) notify(count === 1 ? '1 lançamento importado.' : `${count} lançamentos importados.`)
       monthly.reload()
-      controller.closeAfterImport()
     },
+    onFinished: () => controller.closeAfterImport(),
   })
   const controller = useTransactionEditor({
     token,
@@ -57,7 +57,7 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     expire,
     signOut,
     guarded: importer.guarded,
-    onClose: importer.reset,
+    onClose: importer.discard,
     onSaved: ({ message, returnId, fields }) => {
       const notice = { message }
       notify(message)

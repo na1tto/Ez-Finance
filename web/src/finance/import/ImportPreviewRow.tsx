@@ -15,6 +15,7 @@ type Props = {
 // A situação da linha vai sempre em texto; a cor só reforça.
 function situation(row: PreviewRow) {
   if (row.existing) return { text: 'Já importado', className: '' }
+  if (row.repeated) return { text: 'Repetida no extrato', className: '' }
   if (row.blocked) return { text: blockedLabel[row.blocked], className: '' }
   if (row.outcome === 'failed') return { text: 'Não importado', className: 'text-(--error-text) font-bold' }
   if (row.outcome === 'created') return { text: 'Importado', className: '' }
@@ -25,7 +26,7 @@ function situation(row: PreviewRow) {
 export function ImportPreviewRow({ row, locked, toggle, setCategory }: Props) {
   const expense = row.kind === 'expense'
   const status = situation(row)
-  const fixed = locked || Boolean(row.blocked) || row.existing || row.outcome === 'created'
+  const fixed = locked || Boolean(row.blocked) || row.existing || row.repeated || row.outcome === 'created'
   const options = Object.entries(categoriesFor(row.kind))
   return (
     <li className="px-2 py-3">

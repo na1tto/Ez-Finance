@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { eyebrow, feedback, notice, panel, primary, secondary, subtitle } from '../../ui/classes'
+import { discardNotice } from '../import/discardNotice'
 import { StatementImport } from '../import/StatementImport'
 import type { useStatementImport } from '../import/useStatementImport'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -120,6 +121,7 @@ export function TransactionEditor({ controller, importer }: Props) {
           dirty={dirty}
           uncertain={Boolean(pendingAction)}
           overEditor={visible}
+          notice={importer.guarded ? discardNotice(importer.created, dirty) : undefined}
           close={controller.cancelConfirmation}
           confirm={controller.confirm}
         />
