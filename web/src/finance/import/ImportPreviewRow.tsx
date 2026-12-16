@@ -34,7 +34,7 @@ export function ImportPreviewRow({ row, locked, toggle, setCategory }: Props) {
           <input
             type="checkbox"
             className="mt-2.5 size-5 shrink-0 accent-(--action) disabled:cursor-not-allowed"
-            checked={row.selected && !fixed}
+            checked={row.selected}
             disabled={fixed}
             onChange={() => toggle(row.id)}
           />

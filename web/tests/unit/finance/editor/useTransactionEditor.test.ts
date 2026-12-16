@@ -4,16 +4,19 @@ import { useTransactionEditor } from '../../../../src/finance/editor/useTransact
 import { expense } from '../../support/fixtures'
 import { json, lost, stubFetch, type Call } from '../../support/http'
 
-function setup() {
+function setup(initial = { guarded: false }) {
   const lifetime = new AbortController()
   const expire = vi.fn()
   const signOut = vi.fn()
   const onSaved = vi.fn()
-  const hook = renderHook(() =>
-    useTransactionEditor({ token: 'token-a', lifetime: lifetime.signal, expire, signOut, onSaved }),
+  const onClose = vi.fn()
+  const hook = renderHook(
+    ({ guarded }) =>
+      useTransactionEditor({ token: 'token-a', lifetime: lifetime.signal, expire, signOut, onSaved, guarded, onClose }),
+    { initialProps: initial },
   )
   const editor = () => hook.result.current
-  return { lifetime, expire, signOut, onSaved, editor }
+  return { lifetime, expire, signOut, onSaved, onClose, editor, rerender: hook.rerender }
 }
 
 function fillExpense(editor: () => ReturnType<typeof useTransactionEditor>) {
@@ -187,6 +190,28 @@ describe('useTransactionEditor', () => {
     act(() => editor().choose({ action: 'reset' }))
     act(() => editor().confirm())
     expect(editor()).toMatchObject({ visible: false, dirty: false })
+  })
+
+  it('importação em andamento protege o fechamento e fechar avisa o importador', () => {
+    stubFetch()
+    const { editor, onClose, rerender } = setup()
+    act(() => editor().openCreate(document.createElement('button')))
+    rerender({ guarded: true })
+    act(() => editor().choose({ action: 'reset' }))
+    expect(editor()).toMatchObject({ visible: true, confirmation: { action: 'reset' } })
+    expect(onClose).not.toHaveBeenCalled()
+    act(() => editor().confirm())
+    expect(editor().visible).toBe(false)
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('closeAfterImport fecha sem pedir confirmação', () => {
+    stubFetch()
+    const { editor, onClose } = setup({ guarded: true })
+    act(() => editor().openCreate(document.createElement('button')))
+    act(() => editor().closeAfterImport())
+    expect(editor()).toMatchObject({ visible: false, confirmation: null })
+    expect(onClose).toHaveBeenCalledOnce()
   })
 
   it('sair com rascunho pede confirmação e só então encerra a sessão', () => {

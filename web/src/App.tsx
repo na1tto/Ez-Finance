@@ -31,6 +31,7 @@ export function App() {
           key={identity.epoch}
           email={identity.session.user.email}
           token={identity.session.access_token}
+          userId={identity.session.user.id}
           lifetime={identity.lifetime.signal}
           expire={auth.expire}
           signOut={signOut}

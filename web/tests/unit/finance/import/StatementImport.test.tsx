@@ -149,8 +149,33 @@ describe('StatementImport', () => {
   it('não repete a chave de linhas com o mesmo FITID', () => {
     const duplicated = [row({ id: 'x', description: 'Café' }), row({ id: 'x', description: 'Café', existing: true })]
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    render(<StatementImport importer={importerOf({ rows: duplicated })} />)
-    expect(error).not.toHaveBeenCalled()
-    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    try {
+      render(<StatementImport importer={importerOf({ rows: duplicated })} />)
+      expect(error).not.toHaveBeenCalled()
+      expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    } finally {
+      error.mockRestore()
+    }
+  })
+
+  it('mantém a seleção visível, desabilitada, durante a gravação e a revisão', () => {
+    const checkbox = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name })
+    const { rerender } = render(<StatementImport importer={importerOf({ phase: 'saving', saving: true })} />)
+    expect([checkbox('Padaria').checked, checkbox('Padaria').disabled]).toEqual([true, true])
+    expect([checkbox('Salário').checked, checkbox('Salário').disabled]).toEqual([true, true])
+    expect(checkbox('Mercado').checked).toBe(false)
+
+    const reviewed = [
+      row({ id: 'a', description: 'Padaria', outcome: 'created' }),
+      row({ id: 'b', description: 'Pão', outcome: 'failed' }),
+      row({ id: 'e', description: 'Feira', selected: false }),
+    ]
+    rerender(<StatementImport importer={importerOf({ phase: 'review', rows: reviewed, selectedCount: 0 })} />)
+    expect([checkbox('Padaria').checked, checkbox('Pão').checked, checkbox('Feira').checked]).toEqual([
+      true,
+      true,
+      false,
+    ])
+    expect(checkbox('Pão').disabled).toBe(true)
   })
 })
