@@ -3,7 +3,9 @@ import { importNamespace, uuidV5 } from '../../../src/finance/model/uuid'
 
 describe('uuidV5', () => {
   it('segue a RFC 4122 (vetor conhecido)', async () => {
-    expect(await uuidV5('6ba7b810-9dad-11d1-80b4-00c04fd430c8', 'python.org')).toBe('886313e1-3b8a-5372-9b90-0c9aee199e5d')
+    expect(await uuidV5('6ba7b810-9dad-11d1-80b4-00c04fd430c8', 'python.org')).toBe(
+      '886313e1-3b8a-5372-9b90-0c9aee199e5d',
+    )
   })
 
   it('é determinístico e sensível ao nome', async () => {

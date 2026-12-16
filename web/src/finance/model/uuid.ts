@@ -4,7 +4,7 @@ export const importNamespace = '0f3c5a2e-8d4b-4c1a-9e7f-6b2d1a0c9e84'
 function namespaceBytes(namespace: string) {
   const hex = namespace.replaceAll('-', '')
   if (!/^[0-9a-f]{32}$/i.test(hex)) throw new RangeError('namespace UUID inválido')
-  return Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16))
+  return Uint8Array.from(hex.match(/../g) ?? [], pair => Number.parseInt(pair, 16))
 }
 
 export async function uuidV5(namespace: string, name: string) {
