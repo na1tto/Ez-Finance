@@ -67,6 +67,7 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
       if (!statement) return reject('Este arquivo não parece um extrato OFX.')
       if (statement.transactions.length === 0) return reject('Nenhuma transação encontrada no arquivo.')
       const built = await buildImportRows(statement, userId, today())
+      if (isAborted(signal)) return
       const months = monthsCovered(built)
       if (monthSpan(months) > maximumSpan) {
         return reject('Escolha um extrato de até 12 meses.')

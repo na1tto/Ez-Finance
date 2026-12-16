@@ -1,10 +1,16 @@
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import * as statementImport from '../../../../src/finance/model/statementImport'
 import { useStatementImport } from '../../../../src/finance/import/useStatementImport'
 import { importNamespace, uuidV5 } from '../../../../src/finance/model/uuid'
 import { expense, monthly } from '../../support/fixtures'
 import { json, lost, serveFetch, type Call } from '../../support/http'
 import { ofxFile, uploadOf } from '../../support/ofx'
+
+vi.mock('../../../../src/finance/model/statementImport', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../../src/finance/model/statementImport')>()
+  return { ...actual, buildImportRows: vi.fn(actual.buildImportRows) }
+})
 
 type Transactions = Parameters<typeof ofxFile>[0]['transactions']
 
@@ -230,5 +236,26 @@ describe('useStatementImport', () => {
     expect(state()).toMatchObject({ guarded: true, saving: false, progress: { done: 0, total: 3 } })
     act(() => state().reset())
     expect(state()).toMatchObject({ phase: 'idle', mode: 'manual', rows: [], guarded: false })
+  })
+
+  it('ignora a leitura superada por reset enquanto as linhas são montadas', async () => {
+    const { state, calls } = setup()
+    const actual = await vi.importActual<typeof statementImport>('../../../../src/finance/model/statementImport')
+    let release: () => void = () => undefined
+    const gate = new Promise<void>(resolve => (release = resolve))
+    vi.mocked(statementImport.buildImportRows).mockImplementationOnce(async (...args) => {
+      await gate
+      return actual.buildImportRows(...args)
+    })
+    let reading: Promise<void> = Promise.resolve()
+    act(() => {
+      reading = state().chooseFile(fileOf(three))
+    })
+    await waitFor(() => expect(statementImport.buildImportRows).toHaveBeenCalled())
+    act(() => state().reset())
+    release()
+    await act(() => reading)
+    expect(state()).toMatchObject({ phase: 'idle', guarded: false, rows: [], error: null })
+    expect(calls).toHaveLength(0)
   })
 })
