@@ -1,0 +1,168 @@
+import { useRef, useState } from 'react'
+import { ApiError, createTransaction, getMonthly } from '../api'
+import { today } from '../model/dates'
+import { decodeOfx, parseOfx } from '../model/ofx'
+import { buildImportRows, defaultCategory, monthsCovered } from '../model/statementImport'
+import type { Category } from '../model/categories'
+import { isAborted, isPending, runImport, type PreviewRow } from './importRun'
+
+export type { PreviewRow } from './importRun'
+export type ImportPhase = 'idle' | 'reading' | 'preview' | 'saving' | 'review'
+type Account = { bankId: string; accountId: string }
+type Options = {
+  token: string
+  lifetime: AbortSignal
+  expire: (token: string) => void
+  userId: string
+  onImported: (count: number) => void
+}
+
+const maximumBytes = 2_097_152
+const maximumSpan = 13
+const readFailure = 'Não foi possível conferir o que já foi importado. Tente escolher o arquivo de novo.'
+const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7))
+// Meses civis do primeiro ao último, contando os intermediários sem lançamento.
+const monthSpan = (months: string[]) =>
+  months.length === 0 ? 0 : monthIndex(months.at(-1) ?? '') - monthIndex(months.at(0) ?? '') + 1
+
+export function useStatementImport({ token, lifetime, expire, userId, onImported }: Options) {
+  const [mode, setMode] = useState<'manual' | 'import'>('manual')
+  const [phase, setPhase] = useState<ImportPhase>('idle')
+  const [rows, setRows] = useState<PreviewRow[]>([])
+  const [account, setAccount] = useState<Account | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [progress, setProgress] = useState({ done: 0, total: 0 })
+  const flight = useRef(false)
+  const controller = useRef(new AbortController())
+  const selectedCount = rows.filter(isPending).length
+
+  function reject(message: string) {
+    setRows([])
+    setAccount(null)
+    setError(message)
+    setPhase('idle')
+  }
+
+  function reset() {
+    controller.current.abort()
+    controller.current = new AbortController()
+    flight.current = false
+    setMode('manual')
+    setPhase('idle')
+    setRows([])
+    setAccount(null)
+    setError(null)
+    setProgress({ done: 0, total: 0 })
+  }
+
+  async function chooseFile(file: File) {
+    if (flight.current || lifetime.aborted) return
+    if (file.size > maximumBytes) return reject('O arquivo passa de 2 MB.')
+    flight.current = true
+    const own = controller.current
+    const signal = AbortSignal.any([lifetime, own.signal])
+    try {
+      const statement = parseOfx(decodeOfx(new Uint8Array(await file.arrayBuffer())))
+      if (isAborted(signal)) return
+      if (!statement) return reject('Este arquivo não parece um extrato OFX.')
+      if (statement.transactions.length === 0) return reject('Nenhuma transação encontrada no arquivo.')
+      const built = await buildImportRows(statement, userId, today())
+      const months = monthsCovered(built)
+      if (monthSpan(months) > maximumSpan) {
+        return reject('Escolha um extrato de até 12 meses.')
+      }
+      setError(null)
+      setPhase('reading')
+      const known = new Set<string>()
+      for (const month of months) {
+        const data = await getMonthly({ token, signal }, month, '')
+        for (const item of data.items) known.add(item.id)
+      }
+      if (isAborted(signal)) return
+      const preview = built.map((row): PreviewRow => {
+        const existing = known.has(row.id)
+        known.add(row.id)
+        return { ...row, categoryId: defaultCategory(row.kind), selected: !existing && !row.blocked, existing }
+      })
+      setAccount({ bankId: statement.bankId, accountId: statement.accountId })
+      setRows(preview)
+      setProgress({ done: 0, total: preview.filter(isPending).length })
+      setPhase('preview')
+    } catch (reason) {
+      if (isAborted(signal)) return
+      if (reason instanceof ApiError && reason.status === 401) expire(token)
+      reject(readFailure)
+    } finally {
+      if (controller.current === own) flight.current = false
+    }
+  }
+
+  const editable = (id: string) => {
+    const row = rows.find(candidate => candidate.id === id)
+    return phase === 'preview' && row && !row.blocked && !row.existing && row.outcome !== 'created'
+  }
+  const update = (id: string, patch: Partial<PreviewRow>) =>
+    setRows(current => current.map(row => (row.id === id ? { ...row, ...patch } : row)))
+
+  async function confirm() {
+    if (flight.current || lifetime.aborted || phase !== 'preview' || selectedCount === 0) return
+    flight.current = true
+    const own = controller.current
+    const signal = AbortSignal.any([lifetime, own.signal])
+    const total = rows.filter(row => row.selected && !row.existing && !row.blocked).length
+    let current = rows
+    setError(null)
+    setProgress({ done: total - selectedCount, total })
+    setPhase('saving')
+    const mark = (id: string, outcome: 'created' | 'failed') => {
+      current = current.map(row => (row.id === id ? { ...row, outcome } : row))
+      setRows(current)
+      setProgress({ done: current.filter(row => row.outcome === 'created').length, total })
+    }
+    const end = await runImport(current, item => createTransaction({ token, signal }, item), mark, signal)
+    if (controller.current === own) flight.current = false
+    if (end === 'aborted') return
+    const created = current.filter(row => row.outcome === 'created').length
+    if (end === 'unauthorized') expire(token)
+    if (end !== 'done') {
+      setPhase('preview')
+      if (end === 'stopped') {
+        setError(
+          `A importação parou: ${created} de ${total} lançamentos foram importados. "Tentar de novo" envia só os que faltam.`,
+        )
+      }
+    } else if (current.some(row => row.outcome === 'failed')) setPhase('review')
+    else {
+      onImported(created)
+      reset()
+    }
+  }
+
+  function finish() {
+    onImported(rows.filter(row => row.outcome === 'created').length)
+    reset()
+  }
+
+  return {
+    mode,
+    setMode,
+    phase,
+    rows,
+    account,
+    error,
+    progress,
+    selectedCount,
+    guarded: phase !== 'idle',
+    saving: phase === 'saving',
+    chooseFile,
+    toggle: (id: string) => {
+      if (editable(id)) update(id, { selected: !rows.find(row => row.id === id)?.selected })
+    },
+    setCategory: (id: string, category: Category) => {
+      if (editable(id)) update(id, { categoryId: category })
+    },
+    confirm,
+    finish,
+    reset,
+  }
+}

@@ -1,0 +1,234 @@
+import { act, renderHook } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { useStatementImport } from '../../../../src/finance/import/useStatementImport'
+import { importNamespace, uuidV5 } from '../../../../src/finance/model/uuid'
+import { expense, monthly } from '../../support/fixtures'
+import { json, lost, serveFetch, type Call } from '../../support/http'
+import { ofxFile, uploadOf } from '../../support/ofx'
+
+type Transactions = Parameters<typeof ofxFile>[0]['transactions']
+
+const fileOf = (transactions: Transactions) => uploadOf(ofxFile({ format: 'sgml', transactions }))
+const idOf = (fitId: string) => uuidV5(importNamespace, `ofx:user-1:0033:01002345-6:${fitId}`)
+const three: Transactions = [
+  { fitId: 'A', memo: 'Padaria', amount: '-10.00', postedOn: '2026-12-01' },
+  { fitId: 'B', memo: 'Mercado', amount: '-20.00', postedOn: '2026-12-02' },
+  { fitId: 'C', memo: 'Farmácia', amount: '-30.00', postedOn: '2026-12-03' },
+]
+
+const isPost = (call: Call) => call.method === 'POST'
+const saved = (call: Call) =>
+  json(201, call.path.endsWith('/expenses') ? { ...(call.body as object), kind: 'expense' } : call.body)
+const readMonth = (call: Call) =>
+  json(200, monthly([], new URLSearchParams(call.path.split('?')[1]).get('month') ?? ''))
+
+function setup(handler: (call: Call) => Response | Error = call => (isPost(call) ? saved(call) : readMonth(call))) {
+  const server = serveFetch(handler)
+  const expire = vi.fn()
+  const onImported = vi.fn()
+  const lifetime = new AbortController()
+  const hook = renderHook(() =>
+    useStatementImport({ token: 'token-a', lifetime: lifetime.signal, expire, userId: 'user-1', onImported }),
+  )
+  const state = () => hook.result.current
+  const load = async (transactions: Transactions = three) => {
+    await act(() => state().chooseFile(fileOf(transactions)))
+  }
+  const confirm = () => act(() => state().confirm())
+  return { ...server, expire, onImported, state, load, confirm, posts: () => server.calls.filter(isPost) }
+}
+
+describe('useStatementImport', () => {
+  it('marca já importados e bloqueados na prévia', async () => {
+    const existingId = await idOf('A')
+    const { state, load } = setup(call =>
+      json(200, monthly(call.path.includes('2026-12') ? [{ ...expense, id: existingId }] : [], '2026-12')),
+    )
+    await load([...three.slice(0, 2), { fitId: 'F', memo: 'Futuro', amount: '-1.00', postedOn: '2099-01-01' }])
+    expect(state().phase).toBe('preview')
+    expect(state().account).toEqual({ bankId: '0033', accountId: '01002345-6' })
+    const byMemo = Object.fromEntries(state().rows.map(row => [row.description, row]))
+    expect(byMemo.Padaria).toMatchObject({ existing: true, selected: false })
+    expect(byMemo.Mercado).toMatchObject({ existing: false, selected: true, categoryId: 'expense-other' })
+    expect(byMemo.Futuro).toMatchObject({ blocked: 'future', selected: false })
+    expect(state().selectedCount).toBe(1)
+  })
+
+  it('trata FITID repetido no arquivo como já importado depois da primeira ocorrência', async () => {
+    const { state, load } = setup()
+    await load([
+      { fitId: 'A', memo: 'Primeira', amount: '-10.00', postedOn: '2026-12-01' },
+      { fitId: 'A', memo: 'Repetida', amount: '-10.00', postedOn: '2026-12-02' },
+    ])
+    expect(state().rows.map(row => [row.description, row.existing, row.selected])).toEqual([
+      ['Primeira', false, true],
+      ['Repetida', true, false],
+    ])
+  })
+
+  it('rejeita arquivo grande, não OFX, vazio e longo demais', async () => {
+    const { state, calls } = setup()
+    const reject = async (file: File, message: string) => {
+      await act(() => state().chooseFile(file))
+      expect(state()).toMatchObject({ phase: 'idle', error: message })
+    }
+    await reject(uploadOf(new Uint8Array(2_097_153), 'grande.ofx'), 'O arquivo passa de 2 MB.')
+    await reject(uploadOf('isto é um texto qualquer', 'nota.txt'), 'Este arquivo não parece um extrato OFX.')
+    await reject(fileOf([]), 'Nenhuma transação encontrada no arquivo.')
+    await reject(
+      fileOf([
+        { fitId: 'A', postedOn: '2025-01-10' },
+        { fitId: 'B', postedOn: '2026-12-01' },
+      ]),
+      'Escolha um extrato de até 12 meses.',
+    )
+    expect(calls).toHaveLength(0)
+  })
+
+  it('grava as selecionadas com a categoria escolhida', async () => {
+    const { state, load, confirm, posts, onImported } = setup()
+    await load()
+    const [first = '', second, third = ''] = state().rows.map(row => row.id)
+    act(() => state().setCategory(first, 'expense-food'))
+    act(() => state().toggle(third))
+    expect(state().selectedCount).toBe(2)
+    await confirm()
+    expect(posts().map(call => call.body)).toEqual([
+      expect.objectContaining({ id: first, categoryId: 'expense-food', description: 'Padaria', amountCents: 1000 }),
+      expect.objectContaining({ id: second, categoryId: 'expense-other', description: 'Mercado' }),
+    ])
+    expect(onImported).toHaveBeenCalledExactlyOnceWith(2)
+    expect(state()).toMatchObject({ phase: 'idle', mode: 'manual', rows: [] })
+  })
+
+  it('não grava sem linhas selecionadas', async () => {
+    const { state, load, confirm, calls } = setup()
+    await load()
+    for (const row of state().rows) act(() => state().toggle(row.id))
+    expect(state().selectedCount).toBe(0)
+    const before = calls.length
+    await confirm()
+    expect(calls).toHaveLength(before)
+    expect(state().phase).toBe('preview')
+  })
+
+  it('para e expira a sessão no 401', async () => {
+    let posts = 0
+    const {
+      state,
+      load,
+      confirm,
+      expire,
+      onImported,
+      posts: sent,
+    } = setup(call => {
+      if (!isPost(call)) return readMonth(call)
+      return ++posts === 2 ? json(401, {}) : saved(call)
+    })
+    await load()
+    await confirm()
+    expect(sent()).toHaveLength(2)
+    expect(expire).toHaveBeenCalledExactlyOnceWith('token-a')
+    expect(onImported).not.toHaveBeenCalled()
+    expect(state().phase).toBe('preview')
+  })
+
+  it('para no 503 e retoma só o que falta com os mesmos ids', async () => {
+    let posts = 0
+    const {
+      state,
+      load,
+      confirm,
+      onImported,
+      posts: sent,
+    } = setup(call => {
+      if (!isPost(call)) return readMonth(call)
+      return ++posts === 2 ? json(503, {}) : saved(call)
+    })
+    await load()
+    await confirm()
+    expect(state()).toMatchObject({
+      phase: 'preview',
+      error: 'A importação parou: 1 de 3 lançamentos foram importados. "Tentar de novo" envia só os que faltam.',
+    })
+    expect(state().selectedCount).toBe(2)
+    expect(state().progress).toEqual({ done: 1, total: 3 })
+    await confirm()
+    const ids = sent().map(call => (call.body as { id: string }).id)
+    expect(ids).toHaveLength(4)
+    expect(ids[1]).toBe(ids[2])
+    expect(new Set(ids).size).toBe(3)
+    expect(onImported).toHaveBeenCalledExactlyOnceWith(3)
+  })
+
+  it('para na falha de rede sem marcar a linha como falha', async () => {
+    const { state, load, confirm } = setup(call => (isPost(call) ? lost() : readMonth(call)))
+    await load()
+    await confirm()
+    expect(state().phase).toBe('preview')
+    expect(state().error).toMatch(/^A importação parou: 0 de 3/)
+    expect(state().rows.every(row => row.outcome === undefined)).toBe(true)
+  })
+
+  it('409 e 400 marcam a linha e seguem', async () => {
+    let posts = 0
+    const {
+      state,
+      load,
+      confirm,
+      onImported,
+      posts: sent,
+    } = setup(call => {
+      if (!isPost(call)) return readMonth(call)
+      const n = ++posts
+      return n === 1 ? json(409, {}) : n === 2 ? json(400, {}) : saved(call)
+    })
+    await load()
+    await confirm()
+    expect(sent()).toHaveLength(3)
+    expect(state().phase).toBe('review')
+    expect(state().rows.map(row => row.outcome)).toEqual(['failed', 'failed', 'created'])
+    expect(onImported).not.toHaveBeenCalled()
+  })
+
+  it('finish informa os criados e volta ao estado inicial', async () => {
+    let posts = 0
+    const { state, load, confirm, onImported } = setup(call => {
+      if (!isPost(call)) return readMonth(call)
+      return ++posts === 1 ? json(409, {}) : saved(call)
+    })
+    await load()
+    await confirm()
+    expect(state().phase).toBe('review')
+    act(() => state().finish())
+    expect(onImported).toHaveBeenCalledExactlyOnceWith(2)
+    expect(state()).toMatchObject({ phase: 'idle', mode: 'manual', rows: [], guarded: false })
+  })
+
+  it('falha ao conferir meses', async () => {
+    const { state, load, expire } = setup(() => json(503, {}))
+    await load()
+    expect(state()).toMatchObject({
+      phase: 'idle',
+      error: 'Não foi possível conferir o que já foi importado. Tente escolher o arquivo de novo.',
+    })
+    expect(expire).not.toHaveBeenCalled()
+  })
+
+  it('401 ao conferir meses expira a sessão', async () => {
+    const { load, expire } = setup(() => json(401, {}))
+    await load()
+    expect(expire).toHaveBeenCalledExactlyOnceWith('token-a')
+  })
+
+  it('só altera linhas na prévia e expõe guarded e saving por fase', async () => {
+    const { state, load } = setup()
+    expect(state()).toMatchObject({ guarded: false, saving: false, mode: 'manual' })
+    act(() => state().setMode('import'))
+    expect(state().mode).toBe('import')
+    await load()
+    expect(state()).toMatchObject({ guarded: true, saving: false, progress: { done: 0, total: 3 } })
+    act(() => state().reset())
+    expect(state()).toMatchObject({ phase: 'idle', mode: 'manual', rows: [], guarded: false })
+  })
+})

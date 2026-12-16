@@ -85,3 +85,13 @@ export function encode1252(text: string): Uint8Array {
     return windows1252Extras[char] ?? (code <= 0xff ? code : 0x3f)
   })
 }
+
+// O File do jsdom não implementa arrayBuffer(); o navegador sim. Completa só o que falta.
+export function uploadOf(content: BlobPart, name = 'extrato.ofx'): File {
+  const file = new File([content], name)
+  if (typeof file.arrayBuffer === 'function') return file
+  const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content
+  return Object.assign(file, {
+    arrayBuffer: () => Promise.resolve(Uint8Array.from(bytes as Uint8Array).buffer),
+  })
+}
