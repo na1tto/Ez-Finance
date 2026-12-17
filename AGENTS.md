@@ -29,43 +29,41 @@ Sistema visual: [docs/contexto/DESIGN.md](docs/contexto/DESIGN.md). Gate e deplo
 
 ## Regras rígidas
 
-1. Dependências: `cmd/api` → `server` → `httpapi`/`db` → `finance`. `httpapi` não importa `db`;
-   `finance` não importa HTTP nem SQL. Na web, `ui/` e `finance/model/` não importam componentes
-   de área (o ESLint cobra).
-2. Não criar pacotes, camadas ou pastas fora da estrutura acima (nada de `service/`, `utils/`, `pkg/`).
-3. Arquivo de produção (Go, TS/TSX) com no máximo 200 linhas de código, sem contar brancos e
-   comentários (o ESLint cobra em `web/src`); acima disso, dividir por responsabilidade.
-4. Um componente React por arquivo. Componentes PascalCase, hooks `useX.ts`, módulos TS camelCase,
-   pastas web minúsculas, arquivos Go por recurso.
-5. Não mudar o contrato HTTP (caminhos, status, corpos, `Cache-Control: no-store`, `WWW-Authenticate`,
+As regras que um linter cobra ficam só na configuração dele (`api/.golangci.yml`, `web/eslint.config.js`,
+`scripts/check-repo.ps1`): direção das dependências, tamanho de arquivo, um componente por arquivo, `any`,
+cores fora do tema, leitura de URL fora de `routes.ts` e silenciar linter sem justificativa.
+
+1. Não criar pacotes, camadas ou pastas fora da estrutura acima (nada de `service/`, `utils/`, `pkg/`).
+2. Componentes PascalCase, hooks `useX.ts`, módulos TS camelCase, pastas web minúsculas, arquivos Go
+   por recurso.
+3. Não mudar o contrato HTTP (caminhos, status, corpos, `Cache-Control: no-store`, `WWW-Authenticate`,
    `X-Operation-Id`) nem `contracts/openapi.yaml` sem a tarefa pedir.
-6. Nunca editar nem renomear `supabase/migrations/*` e `supabase/tests/*` (hashes em `SHA256SUMS`).
-7. Não renomear valores legados: `ez_expenses_probe`, `ez_rls_probe`, `EZ_EXPENSE_*`, `EZ_RLS_PASSWORD`,
+4. Nunca editar nem renomear `supabase/migrations/*` e `supabase/tests/*` (hashes em `SHA256SUMS`).
+5. Não renomear valores legados: `ez_expenses_probe`, `ez_rls_probe`, `EZ_EXPENSE_*`, `EZ_RLS_PASSWORD`,
    e-mails `ez-expense-*`, marcadores `ez-finance-*:<run>`.
-8. Preservar os seletores das jornadas E2E: ids (`monthly-title`, `ledger-title`, `period-reading-title`,
+6. Preservar os seletores das jornadas E2E: ids (`monthly-title`, `ledger-title`, `period-reading-title`,
    `transaction-dialog`, `entry-<id>`, `category-<id>`, `confirmed-scope`, `summary-category`), classes
    `.stage .ledger .totals .report .balance-surface .auth-card`, `data-balance*`, textos em português
    e o log `OK E2 PILOT: PASS`.
-9. Não relaxar as guardas de `scripts/local.ps1` nem a allowlist de Auth (`55321`/`57321` e `hostedAuthUrls`).
+7. Não relaxar as guardas de `scripts/local.ps1` nem a allowlist de Auth (`55321`/`57321` e `hostedAuthUrls`).
    Portas só em `local.ps1`.
-10. Tailwind só varre os globs de `@source` em `web/src/styles/index.css`; ao mover classes para
-    um `.ts` fora deles, adicione o glob ou o estilo some sem erro.
-11. Respostas da API e do Auth passam por schema (`valibot`) antes de virar tipo; nada de `any`.
-12. Mover arquivo = atualizar referências em `docs/`, `README.md`, `Makefile` e `scripts/` no mesmo commit.
-13. Commits: [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/) em português,
+8. Tailwind só varre os globs de `@source` em `web/src/styles/index.css`; ao mover classes para
+   um `.ts` fora deles, adicione o glob ou o estilo some sem erro.
+9. Respostas da API e do Auth passam por schema (`valibot`) antes de virar tipo.
+10. Mover arquivo = atualizar referências em `docs/`, `README.md`, `Makefile` e `scripts/` no mesmo commit.
+11. Commits: [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/) em português,
     no infinitivo (`fix(web): …`, `test(api): …`). Uma tarefa por commit. Preserve a autoria principal.
 
 ## Testes e gate
 
 - **Não remova nem afrouxe asserções ou testes para fazer o gate passar.** Se um teste estiver
   errado, corrija-o explicando o motivo na descrição do PR.
-- Não silencie linters com `eslint-disable`, `//nolint` ou `@ts-expect-error` sem uma justificativa
-  na mesma linha; prefira corrigir a causa.
+- Prefira corrigir a causa a silenciar um linter.
 - Corrigir `react-hooks/exhaustive-deps` muda quando o efeito roda: entenda o efeito antes. Se o array
   é incompleto de propósito, refatore (ref, evento) em vez de silenciar.
 - Uma falha de leitura nunca autoriza repetir uma gravação; escritas usam `X-Operation-Id`.
 - Em `api/`, aplique as skills pertinentes de `samber/cc-skills-golang` (ex.: `golang-database`).
-- Em `web/`, cores só em `theme.css` por função; novo par de cores entra em `test:contrast`.
+- Em `web/`, novo par de cores entra em `test:contrast`.
   Mês e categoria pertencem a `useMonthly`; rascunho não é cache nem estado persistido.
 
 ## Comandos (da raiz; exigem `make`, `go`, `node`, `pwsh`)

@@ -142,8 +142,8 @@ make check
 
 | Alvo | O que verifica |
 | --- | --- |
-| `make ci-go` | `gofmt`, `go mod verify`, `go vet`, golangci-lint (regras em [api/.golangci.yml](api/.golangci.yml), incluindo as fronteiras entre pacotes), `go test` com cobertura mínima por pacote e build. |
-| `make ci-web` | Prettier, ESLint sem avisos (tipos estritos, hooks, acessibilidade e limite de 200 linhas), `tsc`, Vitest com cobertura mínima e `vite build`. |
+| `make ci-go` | `gofmt`, `go mod verify`, `go vet`, golangci-lint (regras em [api/.golangci.yml](api/.golangci.yml), incluindo as fronteiras entre pacotes, o limite de 200 linhas por arquivo e a justificativa obrigatória no `//nolint`), `go test` com cobertura mínima por pacote e build. |
+| `make ci-web` | Prettier, ESLint sem avisos (tipos estritos, hooks, acessibilidade, limite de 200 linhas, fronteiras entre pastas, cores só no tema, leitura de URL só em `routes.ts` e justificativa obrigatória no `eslint-disable`), `tsc`, Vitest com cobertura mínima e `vite build`. |
 | `make ci-repo` | Testes dos helpers PowerShell, hashes de `supabase/migrations` e `supabase/tests`, sintaxe dos scripts e lint do contrato OpenAPI. |
 | `make ci-security` | `govulncheck` e `npm audit` (nível alto). |
 | `make ci-container` | Constrói a imagem do [Dockerfile](Dockerfile) e confere a origem única (SPA + `/v1`), os cabeçalhos de cache e o usuário não root. Exige Docker; fora do `make check`. |
