@@ -7,16 +7,16 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
-// Regra 1 do AGENTS.md: peças genéricas e lógica pura não dependem das áreas da UI.
+// Peças genéricas e lógica pura não dependem das áreas da UI.
 const areaImports = {
   patterns: [
     {
       regex: '(^|/)(auth|diagnostics|finance/(shell|summary|chart|cards|settings|editor|import))(/|$)',
-      message: 'ui/ e finance/model/ não importam componentes de área (AGENTS.md, regra 1).',
+      message: 'ui/ e finance/model/ não importam componentes de área.',
     },
     {
       regex: '(^|/)finance/(api|useMonthly|useBalanceCount|FinanceScreen)(\\.tsx?)?$',
-      message: 'ui/ e finance/model/ não importam componentes de área (AGENTS.md, regra 1).',
+      message: 'ui/ e finance/model/ não importam componentes de área.',
     },
   ],
 }
@@ -24,14 +24,14 @@ const areaImports = {
 // Cores só em styles/theme.css, por função: nada de hex nem funções de cor no código TS/TSX.
 const colorLiteral =
   '/#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\\w-])|\\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(/'
-const colorMessage = 'Cores ficam em styles/theme.css como variáveis por função (AGENTS.md).'
+const colorMessage = 'Cores ficam em styles/theme.css como variáveis por função.'
 const colorRules = [
   { selector: `Literal[value=${colorLiteral}]`, message: colorMessage },
   { selector: `TemplateElement[value.raw=${colorLiteral}]`, message: colorMessage },
 ]
 
 // Toda leitura da URL atual passa por routes.ts.
-const urlMessage = 'Leia a URL só em routes.ts (AGENTS.md).'
+const urlMessage = 'Leia a URL só em routes.ts.'
 const urlParts = '/^(href|pathname|search|hash)$/'
 const urlRules = [
   { selector: `MemberExpression[object.name='location'][property.name=${urlParts}]`, message: urlMessage },
@@ -98,7 +98,7 @@ export default tseslint.config(
           patterns: [
             {
               regex: '(^|/)(auth|finance)(/|$)',
-              message: 'diagnostics/ não depende da API nem do Auth (AGENTS.md).',
+              message: 'diagnostics/ não depende da API nem do Auth.',
             },
           ],
         },

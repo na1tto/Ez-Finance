@@ -45,7 +45,7 @@ linters:
     - depguard
     - nolintlint
   settings:
-    # Silenciar um linter exige nomeá-lo e justificar na mesma linha (AGENTS.md).
+    # Silenciar um linter exige nomeá-lo e justificar na mesma linha.
     nolintlint:
       require-explanation: true
       require-specific: true
