@@ -43,7 +43,21 @@ linters:
     - funlen
     - nestif
     - depguard
+    - nolintlint
   settings:
+    # Silenciar um linter exige nomeá-lo e justificar na mesma linha.
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      enable-default-rules: true
+      rules:
+        # Arquivo de produção com no máximo 200 linhas de código; acima disso, dividir por responsabilidade.
+        - name: file-length-limit
+          arguments:
+            - max: 200
+              skipComments: true
+              skipBlankLines: true
     gocyclo:
       min-complexity: 15
     gocognit:
@@ -51,16 +65,33 @@ linters:
     funlen:
       lines: 80
       statements: 50
+    # Dependências: cmd/api → server → httpapi/db → finance.
     depguard:
       rules:
+        cmd:
+          files: ["**/cmd/api/*.go"]
+          deny:
+            - pkg: ez-finance/api/internal/httpapi
+              desc: As rotas são compostas em server.
         httpapi:
           files: ["**/internal/httpapi/*.go"]
           deny:
             - pkg: ez-finance/api/internal/db
               desc: Use as interfaces dos serviços HTTP.
+            - pkg: ez-finance/api/internal/server
+              desc: server compõe httpapi, não o contrário.
+        db:
+          files: ["**/internal/db/*.go"]
+          deny:
+            - pkg: ez-finance/api/internal/httpapi
+              desc: O adaptador de banco não conhece HTTP.
+            - pkg: ez-finance/api/internal/server
+              desc: server compõe db, não o contrário.
         finance:
           files: ["**/internal/finance/*.go"]
           deny:
+            - pkg: ez-finance/api/internal
+              desc: O domínio não importa outros pacotes internos.
             - pkg: net/http
               desc: A camada de domínio não depende de HTTP.
             - pkg: database/sql
@@ -72,3 +103,6 @@ linters:
       # As jornadas de teste mantêm a preparação e as asserções juntas.
       - path: _test\.go$
         linters: [gocognit, gocyclo, funlen]
+      - path: _test\.go$
+        linters: [revive]
+        text: file-length-limit
