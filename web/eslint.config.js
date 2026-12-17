@@ -1,4 +1,5 @@
 // ESLint 9 (flat config) do front-end. Rodado por `npm run lint` e por `make ci-web` com --max-warnings=0.
+import comments from '@eslint-community/eslint-plugin-eslint-comments/configs'
 import js from '@eslint/js'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
 import react from 'eslint-plugin-react'
@@ -20,11 +21,29 @@ const areaImports = {
   ],
 }
 
+// Cores só em styles/theme.css, por função: nada de hex nem funções de cor no código TS/TSX.
+const colorLiteral =
+  '/#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\\w-])|\\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(/'
+const colorMessage = 'Cores ficam em styles/theme.css como variáveis por função (AGENTS.md).'
+const colorRules = [
+  { selector: `Literal[value=${colorLiteral}]`, message: colorMessage },
+  { selector: `TemplateElement[value.raw=${colorLiteral}]`, message: colorMessage },
+]
+
+// Toda leitura da URL atual passa por routes.ts.
+const urlMessage = 'Leia a URL só em routes.ts (AGENTS.md).'
+const urlParts = '/^(href|pathname|search|hash)$/'
+const urlRules = [
+  { selector: `MemberExpression[object.name='location'][property.name=${urlParts}]`, message: urlMessage },
+  { selector: `MemberExpression[object.property.name='location'][property.name=${urlParts}]`, message: urlMessage },
+]
+
 export default tseslint.config(
   {
     ignores: ['dist/', 'coverage/', 'node_modules/'],
   },
   js.configs.recommended,
+  comments.recommended,
   tseslint.configs.strictTypeChecked,
   {
     languageOptions: {
@@ -32,6 +51,8 @@ export default tseslint.config(
     },
     linterOptions: { reportUnusedDisableDirectives: 'error' },
     rules: {
+      // Silenciar uma regra exige justificativa na mesma linha (`-- motivo`).
+      '@eslint-community/eslint-comments/require-description': 'error',
       // `const { id: _id, ...rest } = x` é o jeito idiomático de omitir um campo.
       '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
       // Estilo, não correção: `() => setX(v)` em handlers é idiomático em React.
@@ -56,11 +77,33 @@ export default tseslint.config(
       'no-console': 'error',
       // Estilo: números e booleanos em template literal são intencionais nas mensagens e classes.
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true, allowBoolean: true }],
+      'no-restricted-syntax': ['error', ...colorRules, ...urlRules],
     },
+  },
+  {
+    files: ['src/routes.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...colorRules] },
   },
   {
     files: ['src/ui/**/*.{ts,tsx}', 'src/finance/model/**/*.ts'],
     rules: { 'no-restricted-imports': ['error', areaImports] },
+  },
+  {
+    // A página de diagnóstico funciona sem a API e sem sessão.
+    files: ['src/diagnostics/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)(auth|finance)(/|$)',
+              message: 'diagnostics/ não depende da API nem do Auth (AGENTS.md).',
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     files: ['*.{js,ts}', 'tests/**/*.{js,mjs,ts,tsx}'],
