@@ -19,5 +19,7 @@ export const feedback = `${message} border-s-4 border-(--error-text) bg-(--error
 export const notice = `${message} bg-(--wash) text-(--ink)`
 export const summaryAction = `${textAction} text-sm text-(--action-hover)`
 export const dialogActions = 'mt-3 flex flex-wrap gap-2'
+export const segmentOption =
+  'grid min-h-11 cursor-pointer place-items-center rounded-xs border border-(--action-hover) px-2 text-sm font-bold text-(--action-hover) peer-checked:border-(--action) peer-checked:bg-(--action) peer-checked:text-(--paper) peer-focus-visible:outline-3 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-(--focus) peer-disabled:cursor-not-allowed peer-disabled:opacity-[.68]'
 export const authTitle =
   'font-(family-name:--display) text-2xl leading-tight font-bold tracking-[-.04em] text-(--balance) sm:text-[1.875rem]'

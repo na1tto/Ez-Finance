@@ -14,6 +14,7 @@ import {
 } from '../../../scripts/browser-local.mjs'
 import { browseCoreJourney, checkDiagnostics } from '../e2e/journey-core.mjs'
 import { browseEditDeleteJourney } from '../e2e/journey-edit-delete.mjs'
+import { browseImportJourney } from '../e2e/journey-import.mjs'
 
 const base = process.env.EZ_LOCAL_AUTH_URL
 const dbHost = process.env.EZ_LOCAL_DB_HOST
@@ -288,8 +289,10 @@ try {
     await startBrowserTrace(browser, screenshots)
     await browseCoreJourney(browser, users, screenshots, origin(webPort))
     await checkDiagnostics(browser, [webPort, degradedWebPort, brokenWebPort])
-    if (process.env.EZ_WEB_TEST_STAGE2 === '1')
+    if (process.env.EZ_WEB_TEST_STAGE2 === '1') {
       await browseEditDeleteJourney(browser, users, screenshots, origin(webPort))
+      await browseImportJourney(browser, users)
+    }
   }
 } catch (error) {
   await saveBrowserFailure(browser, screenshots, 'finance')

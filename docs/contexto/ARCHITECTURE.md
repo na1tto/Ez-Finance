@@ -123,8 +123,8 @@ Tempos: verificação de sessão 2 s; operação financeira 5 s; prontidão 2 s;
 | `auth/` | `client.ts` (allowlist de URLs do Auth, recusa de chave secreta, clientes Supabase), `useSession`, cadastro, política de senha e as telas de acesso, confirmação e callback. |
 | `diagnostics/` | Página `/diagnostico`, que não depende da API. |
 | `finance/` | `api.ts` e `apiSchemas.ts` (cliente HTTP validado), `useMonthly` (mês, categoria e resultado confirmado), `useBalanceCount` e `useReportMotion` (movimento), `FinanceScreen` (orquestra a área logada). |
-| `finance/model/` | Lógica pura: categorias, dinheiro, datas e transação. Sem React. |
-| `finance/{shell,summary,chart,cards,settings,editor}/` | Uma área da UI cada: navegação e layout; saldo, filtros, extrato e leitura por categoria; gráfico; cartões; configurações; diálogo de edição com rascunho, foco e mutação. |
+| `finance/model/` | Lógica pura: categorias, dinheiro, datas, transação, leitura de OFX (`ofx`), linhas de importação (`statementImport`) e UUID v5 (`uuid`). Sem React. |
+| `finance/{shell,summary,chart,cards,settings,editor,import}/` | Uma área da UI cada: navegação e layout; saldo, filtros, extrato e leitura por categoria; gráfico; cartões; configurações; diálogo de edição com rascunho, foco e mutação; importação de extrato OFX (prévia e gravação). |
 | `ui/` | Peças genéricas: `Icon`, `Brand`, `ReceiptArt`, `Toast`, classes e movimento compartilhados. |
 | `styles/` | `index.css` (entrada do Tailwind e globs `@source`), `theme.css` (tokens) e `fonts.css`. |
 
@@ -136,6 +136,7 @@ Tempos: verificação de sessão 2 s; operação financeira 5 s; prontidão 2 s;
 - **Leituras:** `useMonthly` cancela leituras superadas. Em falha, mostra o último recorte confirmado, rotulado como dados anteriores.
 - **Escritas:** a criação gera o UUID no cliente e o reaproveita nas tentativas. PUT e DELETE geram `operationId`; com resultado incerto, o editor bloqueia e oferece "Verificar operação" em vez de repetir. Uma falha de leitura nunca autoriza repetir uma gravação.
 - **Rascunho:** não é cache nem estado persistido, e não altera o resumo.
+- **Importação de extrato OFX:** acontece só no navegador e não muda a API, o contrato nem o banco. Em Registrar → "Importar extrato", `useStatementImport` lê o arquivo (até 2 MB), `finance/model/ofx` o interpreta e `statementImport` o transforma em linhas. Cada linha recebe um UUID v5 derivado do usuário, do banco, da conta e do FITID, então reenviar o mesmo extrato gera os mesmos ids. A prévia consulta `GET /v1/monthly` dos meses cobertos (no máximo 13) e marca como "Já importado" o que já existe; um FITID que se repete no mesmo arquivo só é enviado na primeira ocorrência, e as demais aparecem como "Repetida no extrato"; datas futuras e valores ou datas inválidos ficam bloqueados. Ao confirmar, as linhas selecionadas seguem uma a uma por `createTransaction` (`POST /v1/expenses` ou `/v1/incomes`), sem concorrência. Um 400 ou 409 marca só aquela linha; um 401 expira a sessão; qualquer outra falha interrompe, e "Tentar de novo" reenvia apenas as pendentes, de forma idempotente pelo mesmo id. Fechar o diálogo por qualquer caminho, inclusive salvando um lançamento manual, descarta a prévia; se a importação já tinha criado lançamentos, o mês é relido e o toast anuncia quantos.
 
 **Estilo e acessibilidade.** Tailwind 4 com variáveis CSS (`bg-(--paper)`); tokens definidos em `theme.css` e descritos em [DESIGN.md](DESIGN.md). O contraste é validado por `npm --prefix web run test:contrast`. Foco visível, `prefers-reduced-motion`, alvos de 44 px e ausência de rolagem horizontal até 320 px e zoom de 200% são verificados nas jornadas Playwright.
 

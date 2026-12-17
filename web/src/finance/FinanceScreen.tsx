@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TransactionEditor } from './editor/TransactionEditor'
 import { useTransactionEditor } from './editor/useTransactionEditor'
+import { useStatementImport } from './import/useStatementImport'
 import { CardsWorkspace } from './cards/CardsWorkspace'
 import { FinanceShell, type FinanceView } from './shell/FinanceShell'
 import { MonthlySummary } from './summary/MonthlySummary'
@@ -15,13 +16,14 @@ import { Toast, type ToastMessage } from '../ui/Toast'
 type Props = {
   email?: string
   token: string
+  userId: string
   lifetime: AbortSignal
   expire: (token: string) => void
   signOut: () => void
 }
 const toastDuration = 2000
 
-export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props) {
+export function FinanceScreen({ email, token, userId, lifetime, expire, signOut }: Props) {
   const monthly = useMonthly(token, lifetime, expire)
   const [view, setView] = useState(viewFromUrl)
   const [toast, setToast] = useState<ToastMessage | null>(null)
@@ -29,6 +31,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
     (expired: ToastMessage) => setToast(current => (current === expired ? null : current)),
     [],
   )
+  const notify = (message: string) => setToast(previous => ({ id: (previous?.id ?? 0) + 1, message }))
 
   const saveFocus = useRef<{
     notice: { message: string }
@@ -36,14 +39,28 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
     returnId: string
     listener: AbortController
   } | null>(null)
+  const importer = useStatementImport({
+    token,
+    lifetime,
+    expire,
+    userId,
+    onImported: count => {
+      // Sem criados (tudo falhou e a pessoa concluiu): nada a anunciar, só reler.
+      if (count > 0) notify(count === 1 ? '1 lançamento importado.' : `${count} lançamentos importados.`)
+      monthly.reload()
+    },
+    onFinished: () => controller.closeAfterImport(),
+  })
   const controller = useTransactionEditor({
     token,
     lifetime,
     expire,
     signOut,
+    guarded: importer.guarded,
+    onClose: importer.discard,
     onSaved: ({ message, returnId, fields }) => {
       const notice = { message }
-      setToast(previous => ({ id: (previous?.id ?? 0) + 1, message }))
+      notify(message)
       saveFocus.current?.listener.abort()
       saveFocus.current = null
       const active = document.activeElement
@@ -191,7 +208,7 @@ export function FinanceScreen({ email, token, lifetime, expire, signOut }: Props
           />
         </>
       )}
-      <TransactionEditor controller={controller} />
+      <TransactionEditor controller={controller} importer={importer} />
       <Toast toast={toast} duration={toastDuration} onExpire={expireToast} />
     </FinanceShell>
   )

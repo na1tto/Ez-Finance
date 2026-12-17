@@ -1,14 +1,19 @@
 import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { eyebrow, feedback, notice, panel, primary, secondary, subtitle } from '../../ui/classes'
+import { discardNotice } from '../import/discardNotice'
+import { StatementImport } from '../import/StatementImport'
+import type { useStatementImport } from '../import/useStatementImport'
 import { ConfirmDialog } from './ConfirmDialog'
+import { EntryModeSwitch } from './EntryModeSwitch'
 import { TransactionForm } from './TransactionForm'
 import type { useTransactionEditor } from './useTransactionEditor'
 
 type Props = {
   controller: ReturnType<typeof useTransactionEditor>
+  importer: ReturnType<typeof useStatementImport>
 }
 
-export function TransactionEditor({ controller }: Props) {
+export function TransactionEditor({ controller, importer }: Props) {
   const { editor, dirty, busy, pendingAction, choose, confirmation, visible } = controller
   const { formTitle } = controller.focus
   const modal = useRef<HTMLDialogElement>(null)
@@ -43,6 +48,7 @@ export function TransactionEditor({ controller }: Props) {
 
   const noForm = editor.mode === 'loading' || editor.mode === 'error'
   const heading = editor.mode !== 'create' ? 'Editar lançamento' : 'Nova transação'
+  const importing = editor.mode === 'create' && importer.mode === 'import'
 
   return (
     <>
@@ -53,16 +59,16 @@ export function TransactionEditor({ controller }: Props) {
         onKeyDown={wrapTab}
         onCancel={event => {
           event.preventDefault()
-          choose({ action: 'reset' })
+          if (!importer.saving) choose({ action: 'reset' })
         }}
-        className={`expense inset-x-0 top-auto bottom-0 mx-auto mb-0 max-h-[92dvh] w-full max-w-none overscroll-contain rounded-b-none p-4 shadow-lg backdrop:bg-(--backdrop) sm:inset-0 sm:m-auto sm:w-[calc(100%-2rem)] sm:max-w-lg sm:rounded-b-lg sm:p-6 ${panel}`}
+        className={`expense inset-x-0 top-auto bottom-0 mx-auto mb-0 max-h-[92dvh] w-full max-w-none overscroll-contain rounded-b-none p-4 shadow-lg backdrop:bg-(--backdrop) sm:inset-0 sm:m-auto sm:w-[calc(100%-2rem)] ${importing ? 'sm:max-w-3xl' : 'sm:max-w-lg'} sm:rounded-b-lg sm:p-6 ${panel}`}
       >
         <div className="flex items-center justify-between gap-2">
           <p className={eyebrow}>Carteira / Lançamentos</p>
           <button
             type="button"
             className={secondary}
-            disabled={Boolean(busy || pendingAction)}
+            disabled={Boolean(busy || pendingAction) || importer.saving}
             onClick={() => choose({ action: 'reset' })}
           >
             Fechar
@@ -71,6 +77,9 @@ export function TransactionEditor({ controller }: Props) {
         <h2 id="expense-title" ref={formTitle} tabIndex={-1} className={`scroll-mt-4 ${subtitle}`}>
           {heading}
         </h2>
+        {editor.mode === 'create' && !pendingAction ? (
+          <EntryModeSwitch mode={importer.mode} disabled={Boolean(busy) || importer.saving} change={importer.setMode} />
+        ) : null}
         {editor.mode === 'edit' && (
           <p className="mt-2 text-sm text-(--muted) [overflow-wrap:anywhere]">{`Editando: ${editor.item.description}`}</p>
         )}
@@ -98,6 +107,8 @@ export function TransactionEditor({ controller }: Props) {
               </button>
             </div>
           </div>
+        ) : importing ? (
+          <StatementImport importer={importer} />
         ) : (
           <TransactionForm controller={controller} />
         )}
@@ -110,6 +121,7 @@ export function TransactionEditor({ controller }: Props) {
           dirty={dirty}
           uncertain={Boolean(pendingAction)}
           overEditor={visible}
+          notice={importer.guarded ? discardNotice(importer.created, dirty) : undefined}
           close={controller.cancelConfirmation}
           confirm={controller.confirm}
         />

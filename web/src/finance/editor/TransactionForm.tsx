@@ -2,16 +2,23 @@ import type { ChangeEvent, SubmitEvent } from 'react'
 import { categoriesFor } from '../model/categories'
 import { today } from '../model/dates'
 import type { Draft } from '../model/transaction'
-import { destructiveOutline, feedback, field, fields, label, notice, primary, secondary } from '../../ui/classes'
+import {
+  destructiveOutline,
+  feedback,
+  field,
+  fields,
+  label,
+  notice,
+  primary,
+  secondary,
+  segmentOption,
+} from '../../ui/classes'
 import { formatAmountInput } from './amountInput'
 import type { useTransactionEditor } from './useTransactionEditor'
 
 type Props = {
   controller: ReturnType<typeof useTransactionEditor>
 }
-
-const kindOption =
-  'grid min-h-11 cursor-pointer place-items-center rounded-xs border border-(--action-hover) px-2 text-sm font-bold text-(--action-hover) peer-checked:border-(--action) peer-checked:bg-(--action) peer-checked:text-(--paper) peer-focus-visible:outline-3 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-(--focus) peer-disabled:cursor-not-allowed peer-disabled:opacity-[.68]'
 
 // Formulário de criação/edição exibido dentro do diálogo do editor.
 export function TransactionForm({ controller }: Props) {
@@ -90,7 +97,7 @@ export function TransactionForm({ controller }: Props) {
                 checked={draft.kind === kind}
                 onChange={() => controller.changeKind(kind)}
               />
-              <span className={kindOption}>{kind === 'expense' ? 'Despesa' : 'Receita'}</span>
+              <span className={segmentOption}>{kind === 'expense' ? 'Despesa' : 'Receita'}</span>
             </label>
           ))}
         </fieldset>

@@ -6,6 +6,7 @@ import { today } from '../../../src/finance/model/dates'
 import type { Item } from '../../../src/finance/model/transaction'
 import { expense, income, monthly } from '../support/fixtures'
 import { json, serveFetch, type Call } from '../support/http'
+import { ofxFile, uploadOf } from '../support/ofx'
 
 const day = today()
 
@@ -47,9 +48,57 @@ function api(initial: Item[] = [expense, income]) {
 }
 
 function renderScreen() {
-  const props = { token: 'token-a', lifetime: new AbortController().signal, expire: vi.fn(), signOut: vi.fn() }
+  const props = {
+    token: 'token-a',
+    userId: 'pessoa-1',
+    lifetime: new AbortController().signal,
+    expire: vi.fn(),
+    signOut: vi.fn(),
+  }
   render(<FinanceScreen email="pessoa@exemplo.test" {...props} />)
   return props
+}
+
+const statement = () =>
+  uploadOf(
+    ofxFile({
+      format: 'sgml',
+      transactions: [
+        { fitId: 'FIT-A', postedOn: day, amount: '-12.50', memo: 'Padaria Central' },
+        { fitId: 'FIT-B', postedOn: day, amount: '-80.00', memo: 'Farmácia Bem' },
+      ],
+    }),
+  )
+
+function servedFetch() {
+  const fetch = vi.mocked(globalThis.fetch)
+  const serve = fetch.getMockImplementation()
+  if (!serve) throw new Error('servidor falso ausente')
+  return { fetch, serve }
+}
+
+// Segura os POSTs até `release()`: a gravação da importação fica pendente. O servidor falso só
+// registra a chamada quando ela é liberada.
+function holdPosts() {
+  const { fetch, serve } = servedFetch()
+  let release = () => {}
+  fetch.mockImplementation((input, init) =>
+    init?.method === 'POST'
+      ? new Promise<Response>(resolve => {
+          release = () => resolve(serve(input, init))
+        })
+      : serve(input, init),
+  )
+  return () => release()
+}
+
+async function openImport(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Registrar' }))
+  const dialog = screen.getByRole('dialog', { name: 'Nova transação' })
+  await user.click(within(dialog).getByRole('radio', { name: 'Importar extrato' }))
+  await user.upload(within(dialog).getByLabelText('Arquivo OFX'), statement())
+  await within(dialog).findByRole('checkbox', { name: 'Farmácia Bem' })
+  return dialog
 }
 
 const ledger = () => screen.getByRole('heading', { name: /Lançamentos do período|Histórico do período/ })
@@ -186,5 +235,229 @@ describe('FinanceScreen', () => {
     const confirm = screen.getByRole('dialog', { name: 'Sair da conta?' })
     await user.click(within(confirm).getByRole('button', { name: /Sair/ }))
     expect(signOut).toHaveBeenCalledOnce()
+  })
+
+  it('abrir Registrar mantém o manual como padrão', async () => {
+    const user = userEvent.setup()
+    api()
+    renderScreen()
+    await screen.findByRole('button', { name: /Almoço/ })
+    await user.click(screen.getByRole('button', { name: 'Registrar' }))
+    const dialog = screen.getByRole('dialog', { name: 'Nova transação' })
+    const group = within(dialog).getByRole('radiogroup', { name: 'Como registrar' })
+    expect(within(group).getByRole<HTMLInputElement>('radio', { name: 'Manual' }).checked).toBe(true)
+    expect(within(group).getByRole<HTMLInputElement>('radio', { name: 'Importar extrato' }).checked).toBe(false)
+    expect(document.activeElement).toBe(within(dialog).getByLabelText('Descrição'))
+  })
+
+  it('alternar para importar preserva o rascunho manual', async () => {
+    const user = userEvent.setup()
+    api()
+    renderScreen()
+    await screen.findByRole('button', { name: /Almoço/ })
+    await user.click(screen.getByRole('button', { name: 'Registrar' }))
+    const dialog = screen.getByRole('dialog', { name: 'Nova transação' })
+    await user.type(within(dialog).getByLabelText('Descrição'), 'Rascunho')
+    await user.click(within(dialog).getByRole('radio', { name: 'Importar extrato' }))
+    expect(within(dialog).queryByLabelText('Descrição')).toBeNull()
+    expect(within(dialog).getByLabelText('Arquivo OFX')).toBeTruthy()
+    expect(dialog.className).toContain('sm:max-w-3xl')
+    await user.click(within(dialog).getByRole('radio', { name: 'Manual' }))
+    expect(within(dialog).getByLabelText<HTMLInputElement>('Descrição').value).toBe('Rascunho')
+    expect(dialog.className).toContain('sm:max-w-lg')
+  })
+
+  it('importa extrato pelo diálogo Registrar', async () => {
+    const user = userEvent.setup()
+    const { calls } = api([])
+    renderScreen()
+    await screen.findByText('Nenhum lançamento neste mês.')
+    const dialog = await openImport(user)
+    await user.selectOptions(within(dialog).getByLabelText('Categoria de Farmácia Bem'), 'expense-health')
+    await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
+    await screen.findByText('2 lançamentos importados.')
+    expect((document.getElementById('transaction-dialog') as HTMLDialogElement | null)?.open).toBe(false)
+    await waitFor(() => expect(entry('Padaria Central')).toBeTruthy())
+    expect(entry('Farmácia Bem')).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Registrar' }))
+    const posts = calls.filter(call => call.method === 'POST')
+    expect(posts).toHaveLength(2)
+    expect(posts[1]?.body).toMatchObject({ description: 'Farmácia Bem', categoryId: 'expense-health' })
+  })
+
+  it('reimportar mostra tudo como já importado', async () => {
+    const user = userEvent.setup()
+    const { calls } = api([])
+    renderScreen()
+    await screen.findByText('Nenhum lançamento neste mês.')
+    await user.click(within(await openImport(user)).getByRole('button', { name: 'Importar 2 lançamentos' }))
+    await screen.findByText('2 lançamentos importados.')
+    await waitFor(() => expect(entry('Farmácia Bem')).toBeTruthy())
+
+    const dialog = await openImport(user)
+    expect(within(dialog).getAllByText('Já importado')).toHaveLength(2)
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Importar 0 lançamentos' }).disabled).toBe(
+      true,
+    )
+    expect(calls.filter(call => call.method === 'POST')).toHaveLength(2)
+  })
+
+  it('protege a prévia ao fechar', async () => {
+    const user = userEvent.setup()
+    const { calls } = api([])
+    renderScreen()
+    await screen.findByText('Nenhum lançamento neste mês.')
+    const dialog = await openImport(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
+    const confirm = screen.getByRole('dialog', { name: 'Descartar alterações?' })
+    await user.click(within(confirm).getByRole('button', { name: 'Continuar editando' }))
+    expect(within(dialog).getByRole('checkbox', { name: 'Farmácia Bem' })).toBeTruthy()
+
+    const release = holdPosts()
+    await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
+    await within(dialog).findByRole('button', { name: 'Importando… 0 de 2' })
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Fechar' }).disabled).toBe(true)
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
+    expect(screen.queryByRole('dialog', { name: 'Descartar alterações?' })).toBeNull()
+    expect(within(dialog).getByRole<HTMLInputElement>('radio', { name: 'Manual' }).disabled).toBe(true)
+    release()
+    await within(dialog).findByRole('button', { name: 'Importando… 1 de 2' })
+    release()
+    await screen.findByText('2 lançamentos importados.')
+    expect(calls.filter(call => call.method === 'POST')).toHaveLength(2)
+  })
+
+  it('fechar sem prévia descarta a importação e volta ao manual', async () => {
+    const user = userEvent.setup()
+    api()
+    renderScreen()
+    await screen.findByRole('button', { name: /Almoço/ })
+    await user.click(screen.getByRole('button', { name: 'Registrar' }))
+    await user.click(screen.getByRole('radio', { name: 'Importar extrato' }))
+    await user.click(screen.getByRole('button', { name: 'Fechar' }))
+    expect(screen.queryByRole('dialog', { name: 'Descartar alterações?' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Registrar' }))
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Manual' }).checked).toBe(true)
+  })
+
+  it('concluir uma importação em que tudo falhou fecha sem anunciar', async () => {
+    const user = userEvent.setup()
+    const { calls } = api([])
+    renderScreen()
+    await screen.findByText('Nenhum lançamento neste mês.')
+    const dialog = await openImport(user)
+    const { fetch, serve } = servedFetch()
+    fetch.mockImplementation((input, init) =>
+      init?.method === 'POST' ? Promise.resolve(json(409, { code: 'conflict' })) : serve(input, init),
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
+    await within(dialog).findByText('2 lançamentos não foram importados.')
+    const reads = calls.length
+    await user.click(within(dialog).getByRole('button', { name: 'Concluir' }))
+    expect((document.getElementById('transaction-dialog') as HTMLDialogElement | null)?.open).toBe(false)
+    await waitFor(() => expect(calls.length).toBeGreaterThan(reads))
+    expect(screen.queryByText(/importad/)).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Registrar' }))
+  })
+
+  it('salvar manualmente com uma prévia carregada fecha sem proteção oculta', async () => {
+    const user = userEvent.setup()
+    const { calls } = api([])
+    const { signOut } = renderScreen()
+    await screen.findByText('Nenhum lançamento neste mês.')
+    const dialog = await openImport(user)
+    await user.click(within(dialog).getByRole('radio', { name: 'Manual' }))
+    await user.type(within(dialog).getByLabelText('Descrição'), 'Mercado')
+    await user.type(within(dialog).getByLabelText('Valor (R$)'), '4250')
+    await user.selectOptions(within(dialog).getByLabelText('Categoria'), 'expense-food')
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar despesa' }))
+    await screen.findByText('Despesa salva.')
+    expect((document.getElementById('transaction-dialog') as HTMLDialogElement | null)?.open).toBe(false)
+    const unload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(unload)
+    expect(unload.defaultPrevented).toBe(false)
+
+    await user.click(await screen.findByRole('button', { name: /Mercado/ }))
+    expect(screen.queryByRole('dialog', { name: 'Descartar alterações?' })).toBeNull()
+    await screen.findByRole('dialog', { name: 'Editar lançamento' })
+    await user.click(screen.getByRole('button', { name: 'Fechar' }))
+    await user.click(screen.getByRole('button', { name: 'Registrar' }))
+    await user.click(screen.getByRole('radio', { name: 'Importar extrato' }))
+    expect(screen.queryByRole('checkbox', { name: 'Farmácia Bem' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Fechar' }))
+    await user.click(screen.getByRole('button', { name: 'Sair' }))
+    expect(signOut).toHaveBeenCalledOnce()
+    expect(calls.filter(call => call.method === 'POST')).toHaveLength(1)
+  })
+
+  it('fechar a revisão relê o mês e anuncia o que já foi importado', async () => {
+    const user = userEvent.setup()
+    api([])
+    renderScreen()
+    await screen.findByText('Nenhum lançamento neste mês.')
+    const dialog = await openImport(user)
+    const { fetch, serve } = servedFetch()
+    let posts = 0
+    fetch.mockImplementation((input, init) =>
+      init?.method === 'POST' && ++posts === 1 ? Promise.resolve(json(409, { code: 'conflict' })) : serve(input, init),
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
+    await within(dialog).findByText('1 lançamento não foi importado.')
+    await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
+    const confirm = screen.getByRole('dialog', { name: 'Descartar alterações?' })
+    expect(confirm.textContent).toContain('O lançamento já importado continua salvo.')
+    expect(confirm.textContent).not.toContain('formulário')
+    await user.click(within(confirm).getByRole('button', { name: 'Descartar alterações' }))
+    await screen.findByText('1 lançamento importado.')
+    await waitFor(() => expect(entry('Farmácia Bem')).toBeTruthy())
+    expect(screen.queryByRole('button', { name: /Padaria Central/ })).toBeNull()
+  })
+
+  it('fechar depois de uma parada relê o mês e anuncia o que já foi importado', async () => {
+    const user = userEvent.setup()
+    api([])
+    renderScreen()
+    await screen.findByText('Nenhum lançamento neste mês.')
+    const dialog = await openImport(user)
+    const { fetch, serve } = servedFetch()
+    let posts = 0
+    fetch.mockImplementation((input, init) =>
+      init?.method === 'POST' && ++posts === 2 ? Promise.resolve(json(503, {})) : serve(input, init),
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
+    await within(dialog).findByText(/^A importação parou: 1 de 2/)
+    await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
+    const confirm = screen.getByRole('dialog', { name: 'Descartar alterações?' })
+    expect(confirm.textContent).toContain('O lançamento já importado continua salvo.')
+    await user.click(within(confirm).getByRole('button', { name: 'Descartar alterações' }))
+    await screen.findByText('1 lançamento importado.')
+    await waitFor(() => expect(entry('Padaria Central')).toBeTruthy())
+  })
+
+  it('fechar uma prévia sem nada importado avisa o descarte e não anuncia', async () => {
+    const user = userEvent.setup()
+    const { calls } = api([])
+    renderScreen()
+    await screen.findByText('Nenhum lançamento neste mês.')
+    const dialog = await openImport(user)
+    const reads = calls.length
+    await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
+    const confirm = screen.getByRole('dialog', { name: 'Descartar alterações?' })
+    expect(confirm.textContent).toContain('A prévia do extrato será descartada. Nenhum lançamento foi importado.')
+    await user.click(within(confirm).getByRole('button', { name: 'Descartar alterações' }))
+    expect(screen.queryByText(/importad/)).toBeNull()
+    expect(calls).toHaveLength(reads)
+  })
+
+  it('descartar no modo manual mantém o texto do formulário', async () => {
+    const user = userEvent.setup()
+    api([])
+    renderScreen()
+    await screen.findByText('Nenhum lançamento neste mês.')
+    await user.click(screen.getByRole('button', { name: 'Registrar' }))
+    await user.type(screen.getByLabelText('Descrição'), 'Rascunho')
+    await user.click(screen.getByRole('button', { name: 'Fechar' }))
+    const confirm = screen.getByRole('dialog', { name: 'Descartar alterações?' })
+    expect(confirm.textContent).toContain('Os dados não salvos do formulário serão descartados.')
   })
 })

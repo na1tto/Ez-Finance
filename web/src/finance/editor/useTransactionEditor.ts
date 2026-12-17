@@ -23,9 +23,12 @@ type Options = {
   expire: (token: string) => void
   signOut: () => void
   onSaved: (result: Saved) => void
+  /** Há outro trabalho no diálogo (prévia de importação) que fechar descartaria. */
+  guarded: boolean
+  onClose: () => void
 }
 
-export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved }: Options) {
+export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved, guarded, onClose }: Options) {
   const [editor, setEditor] = useState<Editor>({ mode: 'create' })
   const [visible, setVisible] = useState(false)
   const [pending, setPending] = useState<Mutation | null>(null)
@@ -35,7 +38,7 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
   const reading = useRef<AbortController | null>(null)
   const form = useEditorDraft()
   const { draft, dirty, setError, setSaved } = form
-  const protectedDraft = dirty || Boolean(pending) || Boolean(busy)
+  const protectedDraft = dirty || Boolean(pending) || Boolean(busy) || guarded
   useUnloadGuard(protectedDraft)
   const focus = useEditorFocus({ busy, editor, pending })
   const { descriptionInput, verifyButton, nextFocus, createTrigger, originId } = focus
@@ -104,6 +107,7 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
       case 'reset':
         resetEditor(editor.mode === 'create' ? 'trigger' : 'row')
         setVisible(false)
+        onClose()
         break
       case 'delete':
         if (editor.mode === 'edit' && !pending)
@@ -145,6 +149,8 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
       if (isAborted(lifetime)) return
       resetEditor(mutation.action === 'create' ? 'trigger' : 'form')
       setVisible(false)
+      // Todo fechamento do diálogo descarta o trabalho escondido nele (prévia de importação).
+      onClose()
       if (result.returnId) nextFocus.current = null
       setSaved(result)
       onSaved(result)
@@ -173,6 +179,7 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     changeKind: form.changeKind,
     save,
     choose,
+    closeAfterImport: () => proceed({ action: 'reset' }),
     openCreate: (target: HTMLButtonElement) => {
       if (flight.current || lifetime.aborted || visible) return
       createTrigger.current = target
