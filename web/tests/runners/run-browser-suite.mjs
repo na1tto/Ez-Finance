@@ -23,6 +23,19 @@ assert(
   'Endpoints locais ausentes; execute via PowerShell.',
 )
 const smokeOnly = process.env.EZ_WEB_TEST_SMOKE === '1'
+// EZ_E2E_JOURNEY seleciona as jornadas: all (padrão), core, edit-delete ou import (separadas por vírgula).
+// edit-delete e import só rodam com EZ_WEB_TEST_STAGE2=1 (como em `all`). A jornada `import` assume uma
+// conta logada: sem `core`/`edit-delete` antes, ela própria entra com a conta A.
+const journeyNames = ['core', 'edit-delete', 'import']
+const requested = (process.env.EZ_E2E_JOURNEY ?? 'all')
+  .split(',')
+  .map(name => name.trim())
+  .filter(Boolean)
+assert(
+  requested.length > 0 && requested.every(name => name === 'all' || journeyNames.includes(name)),
+  `EZ_E2E_JOURNEY inválido; use all ou: ${journeyNames.join(', ')}.`,
+)
+const journeys = new Set(requested.includes('all') ? journeyNames : requested)
 const ports = (process.env.EZ_WEB_TEST_PORTS ?? (smokeOnly ? '5173,5174,5175,8084,8082' : '5173,5174,5175,8080,8082'))
   .split(',')
   .map(Number)
@@ -340,11 +353,17 @@ try {
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
     })
     await startBrowserTrace(browser, screenshots)
-    await browseCoreJourney(browser, users, screenshots, origin(webPort))
-    await checkDiagnostics(browser, [webPort, degradedWebPort, brokenWebPort])
+    if (journeys.has('core')) {
+      await browseCoreJourney(browser, users, screenshots, origin(webPort))
+      await checkDiagnostics(browser, [webPort, degradedWebPort, brokenWebPort])
+    }
     if (process.env.EZ_WEB_TEST_STAGE2 === '1') {
-      await browseEditDeleteJourney(browser, users, screenshots, origin(webPort))
-      await browseImportJourney(browser, users)
+      if (journeys.has('edit-delete')) await browseEditDeleteJourney(browser, users, screenshots, origin(webPort))
+      if (journeys.has('import')) {
+        // Sem as jornadas anteriores a página está em branco: abre a origem para a jornada poder entrar sozinha.
+        if (!journeys.has('core') && !journeys.has('edit-delete')) await browser.pages()[0].goto(origin(webPort))
+        await browseImportJourney(browser, users)
+      }
     }
   }
 } catch (error) {

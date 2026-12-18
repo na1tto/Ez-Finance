@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { clean, exact, selectors } from './selectors.mjs'
 
-const exact = { exact: true }
 const button = (page, name) => page.getByRole('button', { name, ...exact })
-const clean = text => text.trim().replace(/\s/g, ' ')
 
 export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   const page = browser.pages()[0]
@@ -32,10 +31,10 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   const text = value => page.getByText(value, exact)
   const empty = () => text('Nenhum lançamento neste mês.').waitFor()
   const amount = () => page.getByLabel('Valor (R$)', exact)
-  const rows = () => page.locator('.ledger li')
+  const rows = () => page.locator(selectors.ledgerRows)
   async function totals(balance, income, expenses) {
     assert.deepEqual(
-      (await page.locator('[data-balance-final], .totals > :not([data-balance]) dd').allTextContents()).map(clean),
+      (await page.locator(selectors.balanceSelector).allTextContents()).map(clean),
       [balance, income, expenses],
       `Totais mensais divergentes: esperado [${balance}, ${income}, ${expenses}].`,
     )

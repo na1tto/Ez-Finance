@@ -20,6 +20,7 @@ export default defineConfig({
       thresholds: {
         'src/finance/**': { lines: 70 },
         'src/auth/**': { lines: 70 },
+        'src/ui/**': { lines: 70 },
       },
     },
   },

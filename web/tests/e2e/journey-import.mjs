@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
+import { clean, exact, selectors } from './selectors.mjs'
 
-const exact = { exact: true }
-const clean = value => value.trim().replace(/\s/g, ' ')
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const civilClock = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' })
 const centsOf = text => Number(text.replace(/[^\d]/g, '')) * (text.includes('-') ? -1 : 1)
@@ -40,10 +39,10 @@ export async function browseImportJourney(browser, [a]) {
   page.on('pageerror', error => exceptions.push(error.name))
   const button = name => page.getByRole('button', { name, exact: true })
   const text = value => page.getByText(value, exact)
-  const dialog = page.locator('#transaction-dialog')
+  const dialog = page.locator(selectors.transactionDialog)
   const previewRows = dialog.locator('li')
-  const ledgerRows = page.locator('.ledger li')
-  const balanceSelector = '[data-balance-final], .totals > :not([data-balance]) dd'
+  const ledgerRows = page.locator(selectors.ledgerRows)
+  const balanceSelector = selectors.balanceSelector
   const readTotals = async () => (await page.locator(balanceSelector).allTextContents()).map(clean)
   const totals = async (income, expense) => {
     const expected = [brl.format((income - expense) / 100), brl.format(income / 100), brl.format(expense / 100)].map(
