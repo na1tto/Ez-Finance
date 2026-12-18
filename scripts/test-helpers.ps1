@@ -118,7 +118,7 @@ Assert-True ((Get-LocalExecutableName 'api' $false) -ceq 'api') 'Linux binary na
     $calls = [Collections.Generic.List[string]]::new()
     function Invoke-Checked([string]$Command, [string[]]$Arguments) {
         $calls.Add(($Command, ($Arguments -join '|') -join '|'))
-        if ($Command -eq 'pwsh' -and $Arguments[-1] -eq 'test-web-stage2') {
+        if ($Command -eq (Get-Process -Id $PID).Path -and $Arguments[-1] -eq 'test-web-stage2') {
             'OK E2 PILOT: PASS'
         }
     }
@@ -135,7 +135,8 @@ Assert-True ((Get-LocalExecutableName 'api' $false) -ceq 'api') 'Linux binary na
     function Get-Command { return $true }
     function Test-Path { return $true }
 
-    $probe = 'pwsh|-NoLogo|-NoProfile|-File|' + (Join-Path $PSScriptRoot 'integration/run.ps1')
+    $currentShell = (Get-Process -Id $PID).Path
+    $probe = $currentShell + '|-NoLogo|-NoProfile|-File|' + (Join-Path $PSScriptRoot 'integration/run.ps1')
     $browser = 'script|' + (Join-Path $script:RepoRoot 'web/tests/runners/run-browser-suite.ps1')
     $tools = @(
         'pwsh|-NoProfile|-Command|$PSVersionTable.PSVersion.ToString()'
@@ -167,7 +168,7 @@ Assert-True ((Get-LocalExecutableName 'api' $false) -ceq 'api') 'Linux binary na
         web = @('npm|run|dev|--|--host|127.0.0.1|--strictPort')
         'test-web' = @($browser)
         'test-web-stage2' = @("$browser|Stage2")
-        'test-web-stage2-pilot' = @('pwsh|-NoLogo|-NoProfile|-File|' + (Join-Path $PSScriptRoot 'dev.ps1') + '|test-web-stage2')
+        'test-web-stage2-pilot' = @($currentShell + '|-NoLogo|-NoProfile|-File|' + (Join-Path $PSScriptRoot 'dev.ps1') + '|test-web-stage2')
         smoke = @("$browser|Smoke")
     }
     $priorStage = $env:EZ_WEB_TEST_STAGE2

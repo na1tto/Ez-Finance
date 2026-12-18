@@ -14,3 +14,43 @@ cases:
     head: 4cff11970b4ed65ef24782b477de4b715c231078
     expected_findings: []
     source: healthy control for PR 7
+  - name: rls-readiness-role
+    base: bbb65d6b965549fc5e448bb60e9312f7e1372275
+    head: eec91e9c3da3bad8c6fc446f6da65338c5f3040b
+    expected_findings:
+      - file: api/internal/db/db.go
+        line: 28
+        severity: important
+        summary: "Readiness is checked with s.pool.PingContext, which runs under the pool's login role and never sets the RLS identity, so /v1/ready can report ready while the write path (which needs the authenticated role and claims) fails."
+        failure_scenario: "The database accepts the pool's connection, so /v1/ready returns 200; the first transaction write then runs under the RLS write role and fails with a 503 or permission error that the probe never detected."
+    source: synthetic reversal of bbb65d6 (fix(api): corrigir o erro 503 na gravação local); head is its parent, which holds the buggy probe
+  - name: contrast-literal-colour-guard
+    base: f37815e8d91d4dcef027cb4de55b0e3eb0ddba69
+    head: 3b5a5eeb77cd952ff9def4c4e7655a214f165409
+    expected_findings:
+      - file: web/tests/unit/themeColors.test.ts
+        line: 1
+        severity: important
+        summary: "The change deletes the guard that refuses literal colours in CSS outside theme.css, so a new literal colour can enter the stylesheets with no test failing and no pair being added to test:contrast."
+        failure_scenario: "A developer writes color: #1a2b3c in a component stylesheet; the suite stays green, the colour skips the theme tokens and the contrast check, and the text can fall below the required contrast in dark mode."
+    source: synthetic reversal of f37815e (test(web): recusar cores literais no CSS fora de theme.css); 3b5a5ee, its parent, added the ESLint colour rule
+  - name: schema-validation-api-responses
+    base: eecde0133533c27b1e9ce4f6d85b8b4962db567d
+    head: f477393be906721c2a19f5e0ff163b906e572a90
+    expected_findings:
+      - file: web/src/finance/api.ts
+        line: 48
+        severity: important
+        summary: "The change removes the valibot validation of API responses (getMonthly and the transaction calls) and trusts the network payload as the typed result, against AGENTS.md rule 9 and the OpenAPI contract mirrored in apiSchemas.ts."
+        failure_scenario: "The API returns a month or item with a missing or renamed field; the web app renders undefined amounts or wrong categories instead of failing at the boundary, and the typed values are never checked."
+    source: synthetic reversal of eecde01 (feat(web): validar em runtime as respostas da API e do Auth com valibot); head is its parent
+  - name: idempotency-mutation-tests
+    base: e8d2d436a19fda0eb649b6e61adabe6ec1386c50
+    head: 3fe75e81fa7d893e08917cd7ad8690b5a75ac5f7
+    expected_findings:
+      - file: web/tests/unit/finance/editor/mutation.test.ts
+        line: 1
+        severity: important
+        summary: "The change removes the Vitest coverage for the idempotent mutation path (X-Operation-Id on writes, retries and the receipt flow) without replacing it, so the write contract loses its only web-side check."
+        failure_scenario: "A refactor stops sending X-Operation-Id on retry or reuses an operation id for a new transaction; the suite stays green, and a double-tap or network retry can create a duplicate lançamento."
+    source: synthetic reversal of e8d2d43 (test(web): cobrir mutação idempotente, hooks e telas com Vitest); the removed tests cover the write path only, not the Go handler
