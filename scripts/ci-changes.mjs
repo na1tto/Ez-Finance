@@ -16,7 +16,7 @@ export const jobs = ['go', 'web', 'repo', 'windows', 'security', 'container', 'd
 const docs = [
   /^docs\//,
   /^assets\/readme\//,
-  /^\.claude\//,
+  /^\.claude\/(?!hooks\/)/,
   /^\.github\/(pull_request_template\.md|CODEOWNERS)$/,
   /^(?!web\/)(.*\/)?[^/]+\.md$/, // Markdown fora de web/ (lá o Prettier confere a formatação).
 ]
@@ -31,6 +31,7 @@ const rules = [
   [/^(Makefile|\.gitattributes|\.github\/workflows\/check\.yml|scripts\/ci-changes\.mjs)$/, jobs],
   [/^\.github\/workflows\/deploy(-environment)?\.yml$/, ['repo', 'deploy']],
   [/^\.github\//, ['repo']],
+  [/^\.claude\/hooks\//, ['repo']],
 
   [/^api\/tools\.(mod|sum)$/, ['go', 'security']],
   [/^api\/go\.(mod|sum)$/, ['go', 'security', 'container', 'deploy']],
@@ -49,7 +50,8 @@ const rules = [
   [/^scripts\//, ['repo', 'windows']],
 
   [/^supabase\/migrations\//, ['repo', 'deploy']],
-  [/^(supabase|contracts)\//, ['repo']],
+  [/^supabase\//, ['repo']],
+  [/^contracts\//, ['go', 'web', 'repo']],
   // O CLI do Supabase fixado na raiz aplica as migrations no deploy.
   [/^package(-lock)?\.json$/, ['repo', 'deploy']],
   [/^(Dockerfile|\.dockerignore)$/, ['container', 'deploy']],

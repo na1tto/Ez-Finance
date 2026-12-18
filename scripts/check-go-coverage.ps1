@@ -1,4 +1,4 @@
-#requires -Version 7.2
+﻿#requires -Version 7.2
 param([switch]$Race)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'local.ps1')
@@ -45,7 +45,19 @@ try {
         Write-Host ('{0}: {1:F2}% (mínimo {2}%)' -f $package, $percentage, $minimum)
         if ($percentage -lt $minimum) { $failed += $package }
     }
-    if ($failed.Count) { throw "Go coverage below minimum: $($failed -join ', ')" }
+    if ($failed.Count) {
+        $coverLines = @(Invoke-Checked go @('-C', (Join-Path $script:RepoRoot 'api'), 'tool', 'cover', "-func=$coverageProfile"))
+        $uncovered = @($coverLines | Where-Object {
+            $_ -cmatch '^(?<pkg>.+)/[^/]+\.go:\d+:.*\s+(?<pct>\d+(?:\.\d+)?)%$' -and
+            $Matches.pkg -in $failed -and
+            [double]::Parse($Matches.pct, [Globalization.CultureInfo]::InvariantCulture) -lt 100.0
+        })
+        if ($uncovered.Count) {
+            Write-Host 'Funções abaixo de 100.0% nos pacotes que falharam:'
+            $uncovered | ForEach-Object { Write-Host "  $_" }
+        }
+        throw "Go coverage below minimum: $($failed -join ', ')"
+    }
 } finally {
     Remove-Item -LiteralPath $coverageProfile
 }

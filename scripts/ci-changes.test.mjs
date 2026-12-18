@@ -17,7 +17,7 @@ test('documentação não dispara jobs nem deploy', () => {
       'docs/historico/x.png',
       'supabase/README.md',
       'assets/readme/hero.png',
-      '.claude/hooks/stop-gate.mjs',
+      '.claude/settings.json',
       '.github/pull_request_template.md',
       '.github/CODEOWNERS',
     ]),
@@ -74,10 +74,15 @@ test('scripts', () => {
   assert.deepEqual(classify(['scripts/check-go-coverage.ps1']), only('go', 'repo', 'windows'))
 })
 
+test('hooks do Claude passam pela verificação do repositório', () => {
+  assert.deepEqual(classify(['.claude/hooks/stop-gate.mjs']), only('repo'))
+  assert.deepEqual(classify(['.claude/hooks/format-edited.mjs']), only('repo'))
+})
+
 test('banco, contrato, imagem e workflows', () => {
   assert.deepEqual(classify(['supabase/migrations/2026_x.sql']), only('repo', 'deploy'))
   assert.deepEqual(classify(['supabase/tests/x.sql']), only('repo'))
-  assert.deepEqual(classify(['contracts/openapi.yaml']), only('repo'))
+  assert.deepEqual(classify(['contracts/openapi.yaml']), only('go', 'web', 'repo'))
   assert.deepEqual(classify(['package-lock.json']), only('repo', 'deploy'))
   assert.deepEqual(classify(['Dockerfile']), only('container', 'deploy'))
   assert.deepEqual(classify(['.github/workflows/deploy-environment.yml']), only('repo', 'deploy'))
@@ -86,5 +91,5 @@ test('banco, contrato, imagem e workflows', () => {
 })
 
 test('o resultado é a união dos arquivos', () => {
-  assert.deepEqual(classify(['docs/x.md', 'contracts/openapi.yaml', 'web/tests/unit/a.test.ts']), only('repo', 'web'))
+  assert.deepEqual(classify(['docs/x.md', 'contracts/openapi.yaml', 'web/tests/unit/a.test.ts']), only('go', 'repo', 'web'))
 })

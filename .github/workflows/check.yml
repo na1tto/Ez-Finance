@@ -107,6 +107,30 @@ jobs:
       - run: npm ci --prefix web
       - run: make ci-web
 
+  web-browser:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.18.0'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefix web
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('web/package-lock.json') }}
+      - name: Instalar Chromium e bibliotecas de sistema
+        run: node web/node_modules/playwright/cli.js install --with-deps chromium
+      - run: npm --prefix web run test:contrast
+      - run: make test-web-signup
+
   repo:
     needs: changes
     if: needs.changes.outputs.repo == 'true'
@@ -255,7 +279,7 @@ jobs:
   # Único check exigido pela main. Job pulado conta como sucesso, porque quem decide
   # pular é o changes; se o próprio changes falhar, o gate falha.
   ci-ok:
-    needs: [changes, go, web, repo, windows, security, secrets, container, commits]
+    needs: [changes, go, web, web-browser, repo, windows, security, secrets, container, commits]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
