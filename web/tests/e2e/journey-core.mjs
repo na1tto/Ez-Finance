@@ -109,10 +109,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await heading('Situação').waitFor()
   const preview = page.getByRole('region', { name: 'Meus cartões' })
   const situation = page.getByRole('region', { name: 'Situação', exact: true })
-  assert(
-    await preview.getByText('Nenhum cartão conectado').isVisible(),
-    'Estado vazio de cartões deve estar visível.',
-  )
+  assert(await preview.getByText('Nenhum cartão conectado').isVisible(), 'Estado vazio de cartões deve estar visível.')
   assert.equal(await preview.getByRole('button').count(), 0, 'Prévia de cartões vazia não deve exibir botões.')
   assert.equal(await preview.getByText('Vencimento').count(), 0, 'Prévia de cartões vazia não deve exibir vencimento.')
   assert(await situation.getByText('Vencimento').isVisible(), 'Seção de situação deve exibir vencimento.')
@@ -429,11 +426,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     true,
     'Token local de sessão deve ser removido após logout.',
   )
-  assert.equal(
-    await heading('Resumo mensal').count(),
-    0,
-    'Resumo mensal não deve permanecer visível após logout.',
-  )
+  assert.equal(await heading('Resumo mensal').count(), 0, 'Resumo mensal não deve permanecer visível após logout.')
   await page.reload()
   await login(b)
   await empty()
@@ -468,21 +461,13 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await empty()
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
-  assert.equal(
-    await text(expenseName).count(),
-    0,
-    'Resposta atrasada da conta A não deve contaminar a conta B.',
-  )
+  assert.equal(await text(expenseName).count(), 0, 'Resposta atrasada da conta A não deve contaminar a conta B.')
   const otherTab = await browser.newPage()
   await otherTab.goto(origin)
   await otherTab.getByText('Nenhum lançamento neste mês.', exact).waitFor()
   await button(otherTab, 'Sair').click()
   await heading('Entre na sua conta').waitFor()
-  assert.equal(
-    await heading('Resumo mensal').count(),
-    0,
-    'Logout na outra aba deve encerrar o Resumo mensal.',
-  )
+  assert.equal(await heading('Resumo mensal').count(), 0, 'Logout na outra aba deve encerrar o Resumo mensal.')
   await otherTab.close()
   assert.deepEqual(exceptions, [], 'Não deve haver pageerrors durante a jornada principal.')
   console.log(
