@@ -150,7 +150,7 @@ make check
 
 No GitHub, cada pull request para a `main` passa por:
 
-- **[Check](.github/workflows/check.yml)**: jobs `go`, `web`, `repo` (com actionlint, PSScriptAnalyzer, `oasdiff` contra a `main` e commitlint), `windows`, `security`, `secrets` (gitleaks) e `container` (smoke da imagem de deploy). O job `ci-ok` agrega todos e é o único check exigido pela proteção da `main`.
+- **[Check](.github/workflows/check.yml)**: jobs `go`, `web`, `repo` (com actionlint, PSScriptAnalyzer e `oasdiff` contra a `main`), `commits` (commitlint nas mensagens do PR), `windows`, `security`, `secrets` (gitleaks) e `container` (smoke da imagem de deploy). O job `ci-ok` agrega todos e é o único check exigido pela proteção da `main`.
 - **[CodeQL](.github/workflows/codeql.yml)**: Go, TypeScript e workflows, com a suíte `security-and-quality`. Alertas altos bloqueiam o merge.
 - **[Deploy](.github/workflows/deploy.yml)**: depois de cada Check verde na `main`, aplica as migrations e publica no Cloud Run, primeiro em staging e, com aprovação, em produção. Ver [CI](docs/contexto/CI.md#deploy).
 - **[Integração local](.github/workflows/integration.yml)**: sobe o Supabase no runner e roda pgTAP, integração Go, smoke e as jornadas Playwright. Roda toda noite e sob demanda; ainda não bloqueia o merge.
@@ -158,8 +158,6 @@ No GitHub, cada pull request para a `main` passa por:
 A `main` não aceita push direto nem force push: toda mudança entra por PR com `ci-ok` verde e mensagens no padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/). O [Dependabot](.github/dependabot.yml) abre atualizações semanais; patch e minor vêm agrupados e cada major chega em PR próprio. O CLI do Supabase é atualizado à mão.
 
 Com a stack local já iniciada, as provas explícitas são `make test-sql`, `make integration`, `make smoke` e `make test-web` (Chromium precisa ser instalado uma vez). Os runners usam contas fictícias e removem suas próprias fixtures. Não execute contra uma base com dados sem revisão. Agentes de IA seguem as regras de [AGENTS.md](AGENTS.md).
-
-> **Observação:** o teste visual de autenticação `web/tests/e2e/auth-visual.mjs` ainda não está no repositório. Ele será atualizado em breve para refletir o cadastro habilitado e o layout atual do cartão de acesso.
 
 - [Guia de desenvolvimento e comandos](docs/desenvolvimento.md)
 - [CI, integração e deploy](docs/contexto/CI.md)

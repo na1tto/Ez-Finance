@@ -2,7 +2,7 @@
 
 ## Ambiente e limites
 
-Execute os atalhos na raiz do clone. Go segue `api/go.mod`; Node 22.18+ e npm usam `web/package-lock.json`; Supabase CLI está fixado em 2.120.0. No Windows, instale GNU Make/Git Bash e PowerShell 7.2+ no PATH, além de Docker Desktop Linux para os testes de banco. Os runners atuais verificam explicitamente o Docker Desktop local; não há promessa de integração portátil em Linux/WSL. A CI Linux executa somente o gate sem banco.
+Execute os atalhos na raiz do clone. Go segue `api/go.mod`; Node 22.18+ e npm usam `web/package-lock.json`; Supabase CLI está fixado em 2.120.0. No Windows, instale GNU Make/Git Bash e PowerShell 7.2+ no PATH, além de Docker Desktop Linux para os testes de banco. Os runners locais verificam explicitamente o Docker Desktop local; fora dele não há garantia de execução, mesmo com o workflow de CI em runner Linux. A CI Linux roda o gate sem banco em `.github/workflows/check.yml`; `.github/workflows/integration.yml` sobe o Supabase no Docker do runner Linux para pgTAP, integração Go e smoke (`make ci-integration`) e, em job separado, as jornadas Playwright (`make ci-e2e`).
 
 O projeto Supabase é `ez-finance-go`: Auth/API 55321, PostgreSQL 55322, Studio 55323. Não reutilize implicitamente o diretório externo antigo, contêiner `supabase_db_ez-finance` ou portas 54321–54323. Antes de adotar uma base com dados, leia [adoção](adocao-base-existente.md).
 
@@ -58,21 +58,11 @@ Para instalar o navegador uma vez: `cd web && npx playwright install chromium`. 
 
 ## CI
 
-[Workflow Check](../.github/workflows/check.yml): `push`, `pull_request` e disparo manual, Ubuntu 24.04, Go de `api/go.mod`, Node 22.18.0, instalação por `npm ci --prefix web`, depois `make check RACE=-race`. Permissão `contents: read`, checkout sem persistir credenciais, sem secrets, Docker, deploy ou alterações automáticas no código. Consulte [CI](contexto/CI.md) para o gate completo, a integração e o deploy.
-
-Versões consultadas em fontes oficiais em 01/12/2026, fixadas por SHA (confirmadas também por `git ls-remote`):
-
-| Action | Release | SHA |
-| --- | --- | --- |
-| `actions/checkout` | `v7.0.1` (20/07/2026) | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
-| `actions/setup-go` | `v7.1.0` (17/11/2026) | `d8cbb8045d7f43706b9177cceb36c1f91a6644d5` |
-| `actions/setup-node` | `v7.1.0` (08/10/2026) | `949feb2413d6458794dcd2491c4babbbce0c15c1` |
-
-Fontes: releases oficiais `https://github.com/actions/checkout/releases/tag/v7.0.1`, `https://github.com/actions/setup-go/releases/tag/v7.1.0`, `https://github.com/actions/setup-node/releases/tag/v7.1.0`; tags confirmadas nos respectivos repositórios. Revisar SHA e compatibilidade do runner ao atualizar. O gate básico não implementa ainda cobertura mínima, scanner de vulnerabilidades ou publicação de artefatos.
+Gate, integração e deploy estão em [CI](contexto/CI.md). Os workflows são [Check](../.github/workflows/check.yml) e [Integração local](../.github/workflows/integration.yml); as actions são fixadas por SHA nesses arquivos.
 
 ## Mudanças e diagnóstico
 
-Preserve as fronteiras do [desenho da API](arquitetura-api.md): bootstrap compõe/injeta; handler interpreta/chama/responde; domínio normaliza regras; store concentra SQL, transações e identidade RLS. Para rota nova, identificar equivalentes do Go-Social no commit de referência e justificar desvios. Cobrir contrato HTTP com operações substituíveis e persistência com Supabase local. Siga os commits convencionais descritos nas instruções do projeto.
+Preserve as fronteiras do [desenho da API](arquitetura-api.md): bootstrap compõe/injeta; handler interpreta/chama/responde; domínio normaliza regras; store concentra SQL, transações e identidade RLS. Cobrir contrato HTTP com operações substituíveis e persistência com Supabase local. Siga os commits convencionais descritos nas instruções do projeto.
 
 `/v1/health` prova processo; `/v1/ready` verifica banco e papel. Prontidão com papel inseguro exige login dedicado, não desabilitar RLS. Falha por porta ocupada: verificar que todos os helpers e a web apontam para **55321/55322**, sem reaproveitar ambiente antigo. Preserve o UUID original em criação cujo resultado se perdeu; PUT/DELETE usam comprovante por `X-Operation-Id`, não replay cego.
 
