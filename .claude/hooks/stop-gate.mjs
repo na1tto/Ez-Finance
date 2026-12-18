@@ -1,61 +1,117 @@
 // Stop: roda o gate rápido só do que mudou na árvore de trabalho e devolve as falhas ao agente.
-// web/ alterado → make ci-web. Go alterado → gofmt -l nos arquivos e go vet/test em api/.
+// web/ → format:check, lint, tsc e vitest (sem cobertura nem build; o `make ci-web` completo é o gate final).
+// api/ .go → gofmt -l e go vet/test. contracts/scripts/supabase/.claude/hooks → scripts/check-repo.ps1.
 // Sem mudanças relevantes, sai na hora. Para não prender o agente em laço, se o gate já falhou
 // para exatamente este mesmo estado da árvore, deixa parar (o agente não mudou nada desde então).
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { hookInput, projectRoot, run, tail } from './shared.mjs'
+import { pathToFileURL } from 'node:url'
+import { formatFailure, hookInput, projectRoot, run } from './shared.mjs'
 
-const input = await hookInput()
-const root = projectRoot(input)
-
-const status = run('git', ['status', '--porcelain', '--untracked-files=all'], root)
-if (status.status !== 0) process.exit(0)
-const changed = status.output
-  .split(/\r?\n/)
-  .filter(Boolean)
-  .map(line =>
-    line
-      .slice(3)
-      .replace(/^.* -> /, '')
-      .replace(/^"|"$/g, ''),
-  )
-const web = changed.some(file => file.startsWith('web/') || file === 'Makefile')
-const go = changed.filter(file => file.endsWith('.go') || /^api\/go\.(mod|sum)$/.test(file))
-if (!web && go.length === 0) process.exit(0)
-
-const diff = run('git', ['diff', 'HEAD'], root).output
-const fingerprint = createHash('sha256').update(status.output).update(diff).digest('hex')
-const marker = path.resolve(root, run('git', ['rev-parse', '--git-path', 'claude-stop-gate'], root).output.trim())
-if (input?.stop_hook_active && existsSync(marker) && readFileSync(marker, 'utf8') === fingerprint) process.exit(0)
-
-const failures = []
-if (web) {
-  const result = run('make', ['ci-web'], root)
-  if (result.status !== 0) failures.push(`make ci-web falhou:\n${tail(result.output)}`)
+// Linhas do `git status --porcelain`: [{ code, file }].
+export function parseStatus(stdout) {
+  return stdout
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map(line => ({
+      code: line.slice(0, 2),
+      file: line
+        .slice(3)
+        .replace(/^.* -> /, '')
+        .replace(/^"|"$/g, ''),
+    }))
 }
-if (go.length > 0) {
-  const files = go.filter(file => file.endsWith('.go') && existsSync(path.join(root, file)))
-  const unformatted = files.length > 0 ? run('gofmt', ['-l', ...files], root).output.trim() : ''
-  if (unformatted) failures.push(`gofmt -l acusa arquivos sem formatação:\n${unformatted}`)
-  for (const args of [
-    ['vet', './...'],
-    ['test', './...'],
-  ]) {
-    const result = run('go', ['-C', 'api', ...args], root)
-    if (result.status !== 0) failures.push(`go ${args.join(' ')} falhou:\n${tail(result.output)}`)
+
+export function classifyChangedFiles(files) {
+  const go = files.filter(file => (file.endsWith('.go') && file.startsWith('api/')) || /^api\/go\.(mod|sum)$/.test(file))
+  return {
+    web: files.some(file => file.startsWith('web/')),
+    go,
+    repo: files.some(file => /^(?:contracts|scripts|supabase)\//.test(file) || file.startsWith('.claude/hooks/')),
   }
 }
 
-if (failures.length === 0) {
-  rmSync(marker, { force: true })
-  process.exit(0)
+// Inclui o conteúdo dos arquivos não rastreados: `git diff HEAD` não os enxerga.
+export function computeFingerprint(root, statusStdout, diff) {
+  const hash = createHash('sha256').update(statusStdout).update('\0').update(diff)
+  for (const { code, file } of parseStatus(statusStdout)) {
+    if (code !== '??') continue
+    hash.update('\0').update(file).update('\0')
+    try {
+      hash.update(createHash('sha256').update(readFileSync(path.join(root, file))).digest())
+    } catch {
+      hash.update('<ilegível>')
+    }
+  }
+  return hash.digest('hex')
 }
-writeFileSync(marker, fingerprint)
-process.stderr.write(
-  'Gate rápido falhou. Corrija antes de encerrar as falhas em arquivos que você criou ou alterou; ' +
-    'falha em arquivo que você não tocou (ex.: rascunho não rastreado do usuário) relate ao usuário, sem editá-lo.' +
-    `\n\n${failures.join('\n\n')}\n`,
-)
-process.exit(2)
+
+const WEB_STEPS = [
+  ['npm', ['--prefix', 'web', 'run', 'format:check']],
+  ['npm', ['--prefix', 'web', 'run', 'lint']],
+  ['npm', ['--prefix', 'web', 'exec', 'tsc', '--', '--noEmit']],
+  ['npm', ['--prefix', 'web', 'exec', 'vitest', '--', 'run']],
+]
+
+const GO_STEPS = [
+  ['vet', './...'],
+  ['vet', '-tags=integration', './...'],
+  ['test', '-tags=integration', '-run', '^$', './...'],
+  ['test', './...'],
+]
+
+async function main() {
+  const input = await hookInput()
+  const root = projectRoot(input)
+
+  const status = run('git', ['-c', 'core.quotepath=false', 'status', '--porcelain', '--untracked-files=all'], root)
+  if (status.status !== 0) process.exit(0)
+  const { web, go, repo } = classifyChangedFiles(parseStatus(status.stdout).map(entry => entry.file))
+  if (!web && !repo && go.length === 0) process.exit(0)
+
+  const diff = run('git', ['diff', 'HEAD'], root).stdout
+  const fingerprint = computeFingerprint(root, status.stdout, diff)
+  const rev = run('git', ['rev-parse', '--git-path', 'claude-stop-gate'], root)
+  if (rev.status !== 0 || !rev.stdout.trim()) process.exit(0)
+  const marker = path.resolve(root, rev.stdout.trim())
+  if (input?.stop_hook_active && existsSync(marker) && readFileSync(marker, 'utf8') === fingerprint) process.exit(0)
+
+  const failures = []
+  if (web) {
+    for (const [command, args] of WEB_STEPS) {
+      const result = run(command, args, root)
+      if (result.status !== 0) {
+        failures.push(`${command} ${args.join(' ')} falhou:\n${formatFailure(result.output)}`)
+        break
+      }
+    }
+  }
+  if (go.length > 0) {
+    const files = go.filter(file => file.endsWith('.go') && existsSync(path.join(root, file)))
+    const unformatted = files.length > 0 ? run('gofmt', ['-l', ...files], root).stdout.trim() : ''
+    if (unformatted) failures.push(`gofmt -l acusa arquivos sem formatação:\n${unformatted}`)
+    for (const args of GO_STEPS) {
+      const result = run('go', ['-C', 'api', ...args], root)
+      if (result.status !== 0) failures.push(`go ${args.join(' ')} falhou:\n${formatFailure(result.output)}`)
+    }
+  }
+  if (repo) {
+    const result = run('pwsh', ['-NoLogo', '-NoProfile', '-File', 'scripts/check-repo.ps1'], root)
+    if (result.status !== 0) failures.push(`scripts/check-repo.ps1 falhou:\n${formatFailure(result.output)}`)
+  }
+
+  if (failures.length === 0) {
+    rmSync(marker, { force: true })
+    process.exit(0)
+  }
+  writeFileSync(marker, fingerprint)
+  process.stderr.write(
+    'Gate rápido falhou. Corrija antes de encerrar as falhas em arquivos que você criou ou alterou; ' +
+      'falha em arquivo que você não tocou (ex.: rascunho não rastreado do usuário) relate ao usuário, sem editá-lo.' +
+      `\n\n${failures.join('\n\n')}\n`,
+  )
+  process.exit(2)
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) await main()
