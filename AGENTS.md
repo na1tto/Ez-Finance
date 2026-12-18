@@ -80,7 +80,7 @@ cores fora do tema, leitura de URL fora de `routes.ts` e silenciar linter sem ju
   `make test-web`, `make test-web-stage2`, `make test-web-signup` (`ci-integration`, `ci-e2e` no CI).
 - Contraste de tema: `npm --prefix web run test:contrast`.
 - Mensagens de commit: `npm run lint:commits -- --from <base> --to <head>` (o job `commits` do PR roda esse comando).
-- Pré-PR local: não há alvo `make pre-pr` nem `make lint-go`; use `make check`.
+- Lint Go e pré-PR local: `make lint-go`, `make lint-ps`, `make lint-commits`, `make pre-pr` (`check` + `lint-ps` + `lint-commits`).
 - Imagem de deploy (exige Docker): `make ci-container` (build do `Dockerfile` + smoke da origem única).
 - Windows: com `core.autocrlf=true`, `gofmt -l` acusa CRLF; use checkout LF para `.go`
   (já forçado pelo `.gitattributes`).
@@ -95,9 +95,7 @@ cores fora do tema, leitura de URL fora de `routes.ts` e silenciar linter sem ju
 
 ## Hooks do Claude Code
 
-`.claude/settings.json` formata/corrige o arquivo editado (`PostToolUse`: `gofmt`, `prettier`, `eslint --fix`).
-O `Stop` roda o gate rápido incremental (`.claude/hooks/stop-gate.mjs`), só para o que mudou: qualquer mudança
-em `web/` (inclusive arquivo não rastreado) roda `make ci-web` inteiro, e `.go` alterado roda `gofmt -l` nesses
-arquivos mais `go vet`/`go test` em `api/`. Não há hook `PreToolUse` neste repositório. Se o hook devolver falhas,
+`.claude/settings.json` bloqueia `Edit`/`Write` em `supabase/migrations/` e `supabase/tests/` (`PreToolUse`: `.claude/hooks/pre-tool-guard.mjs`) e formata/corrige o arquivo editado (`PostToolUse`: `gofmt`, `prettier`, `eslint --fix`).
+O `Stop` roda o gate rápido incremental (`.claude/hooks/stop-gate.mjs`), só para o que mudou: em `web/` roda `format:check`, `lint`, `tsc --noEmit` e `vitest run` (sem cobertura nem build); em `.go` roda `gofmt -l`, `go vet` (normal e `-tags=integration`), compilação dos testes de integração e `go test ./...`; em `contracts/`, `scripts/`, `supabase/` ou `.claude/hooks/` roda `scripts/check-repo.ps1`. Se o hook devolver falhas,
 corrija antes de encerrar as que estão em arquivos que você criou ou alterou; falha em arquivo que você
 não tocou (ex.: rascunho não rastreado do usuário) se relata ao usuário, sem editar o arquivo.
