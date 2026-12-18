@@ -56,7 +56,11 @@ export async function browseImportJourney(browser, [a]) {
           .join('|') === values.join('|'),
       { values: expected, selector: balanceSelector },
     )
-    assert.deepEqual(await readTotals(), expected)
+    assert.deepEqual(
+      await readTotals(),
+      expected,
+      `Totais após importação divergentes: esperado ${JSON.stringify(expected)}.`,
+    )
   }
   const writes = []
   page.on('request', request => {
@@ -91,21 +95,41 @@ export async function browseImportJourney(browser, [a]) {
   const openImport = async () => {
     await button('Registrar').click()
     await dialog.waitFor()
-    assert.equal(await dialog.getByRole('radio', { name: 'Manual', exact: true }).isChecked(), true)
+    assert.equal(
+      await dialog.getByRole('radio', { name: 'Manual', exact: true }).isChecked(),
+      true,
+      'Aba "Manual" deve iniciar selecionada ao abrir o diálogo de registro.',
+    )
     await dialog.locator('label').filter({ hasText: 'Importar extrato' }).click()
-    assert.equal(await dialog.getByRole('radio', { name: 'Importar extrato', exact: true }).isChecked(), true)
+    assert.equal(
+      await dialog.getByRole('radio', { name: 'Importar extrato', exact: true }).isChecked(),
+      true,
+      'Aba "Importar extrato" deve ficar selecionada após o clique.',
+    )
   }
 
   // 1) Prévia: três linhas, a de amanhã bloqueada e fora da contagem.
   await openImport()
   await upload()
   await previewRows.first().waitFor()
-  assert.equal(await previewRows.count(), 3)
+  assert.equal(await previewRows.count(), 3, 'Prévia OFX deve listar 3 transações.')
   await dialog.getByText('3 transações · 0 já importadas · 1 bloqueada', exact).waitFor()
-  assert.equal(await text('Data futura').count(), 1)
-  assert.equal(await previewRows.filter({ hasText: 'amanhã' }).getByRole('checkbox').isDisabled(), true)
-  assert.equal(await dialog.getByLabel(`Categoria de ${marker} mercado`, exact).count(), 1)
-  assert.equal(await dialog.getByLabel(`Categoria de ${marker} pix`, exact).count(), 1)
+  assert.equal(await text('Data futura').count(), 1, 'Prévia OFX deve marcar 1 transação como "Data futura".')
+  assert.equal(
+    await previewRows.filter({ hasText: 'amanhã' }).getByRole('checkbox').isDisabled(),
+    true,
+    'Checkbox da transação de amanhã deve estar desabilitado.',
+  )
+  assert.equal(
+    await dialog.getByLabel(`Categoria de ${marker} mercado`, exact).count(),
+    1,
+    'Deve existir seletor de categoria para a transação mercado.',
+  )
+  assert.equal(
+    await dialog.getByLabel(`Categoria de ${marker} pix`, exact).count(),
+    1,
+    'Deve existir seletor de categoria para a transação pix.',
+  )
   const confirm = button('Importar 2 lançamentos')
   await confirm.waitFor()
   assert.deepEqual(writes, [], 'A prévia não grava nada.')
@@ -114,24 +138,43 @@ export async function browseImportJourney(browser, [a]) {
   await confirm.click()
   await page.getByRole('status').filter({ hasText: '2 lançamentos importados.' }).waitFor()
   await dialog.waitFor({ state: 'hidden' })
-  assert.equal(writes.length, 2)
+  assert.equal(writes.length, 2, 'Confirmação da importação deve realizar exatamente 2 POSTs.')
   await ledgerRows.filter({ hasText: `${marker} mercado` }).waitFor()
   await ledgerRows.filter({ hasText: `${marker} pix` }).waitFor()
-  assert.equal(await ledgerRows.filter({ hasText: marker }).count(), 2)
-  assert.equal(await ledgerRows.filter({ hasText: 'amanhã' }).count(), 0)
+  assert.equal(
+    await ledgerRows.filter({ hasText: marker }).count(),
+    2,
+    'Extrato deve exibir os 2 lançamentos importados após confirmação.',
+  )
+  assert.equal(
+    await ledgerRows.filter({ hasText: 'amanhã' }).count(),
+    0,
+    'Transação bloqueada de amanhã não deve ser gravada no extrato.',
+  )
   await totals(income0 + 10000, expense0 + 1234)
-  assert(await button('Registrar').evaluate(el => el === document.activeElement))
+  assert(
+    await button('Registrar').evaluate(el => el === document.activeElement),
+    'Foco deve retornar ao botão "Registrar" após importar.',
+  )
 
   // 3) Mesmo arquivo de novo: tudo "Já importado", nada a gravar, descarte com confirmação.
   await openImport()
   await upload()
   await previewRows.first().waitFor()
-  assert.equal(await previewRows.count(), 3)
-  assert.equal(await dialog.getByText('Já importado', exact).count(), 2)
-  assert.equal(await text('Data futura').count(), 1)
+  assert.equal(await previewRows.count(), 3, 'Reenvio do OFX deve listar novamente as 3 transações na prévia.')
+  assert.equal(
+    await dialog.getByText('Já importado', exact).count(),
+    2,
+    'Reenvio do OFX deve marcar 2 transações como "Já importado".',
+  )
+  assert.equal(
+    await text('Data futura').count(),
+    1,
+    'Reenvio do OFX deve manter 1 transação marcada como "Data futura".',
+  )
   const empty = button('Importar 0 lançamentos')
   await empty.waitFor()
-  assert.equal(await empty.isDisabled(), true)
+  assert.equal(await empty.isDisabled(), true, 'Botão "Importar 0 lançamentos" deve ficar desabilitado.')
   await button('Fechar').click()
   const discard = page.getByRole('dialog', { name: 'Descartar alterações?' })
   await discard.waitFor()
@@ -139,7 +182,11 @@ export async function browseImportJourney(browser, [a]) {
   await dialog.waitFor({ state: 'hidden' })
   assert.equal(writes.length, 2, 'Reenviar o mesmo extrato não grava de novo.')
   await totals(income0 + 10000, expense0 + 1234)
-  assert.equal(await ledgerRows.filter({ hasText: marker }).count(), 2)
-  assert.deepEqual(exceptions, [])
+  assert.equal(
+    await ledgerRows.filter({ hasText: marker }).count(),
+    2,
+    'Extrato deve continuar com exatamente 2 lançamentos do marcador após descartar reenvio.',
+  )
+  assert.deepEqual(exceptions, [], 'Não deve haver pageerrors durante a jornada de importação.')
   console.log('OK E3 IMPORT: PASS')
 }

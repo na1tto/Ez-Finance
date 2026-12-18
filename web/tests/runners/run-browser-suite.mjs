@@ -75,8 +75,50 @@ const run = randomBytes(8).toString('hex')
 const role = `ez_web_${run}`
 const users = []
 const jobs = []
+const processLogs = []
 let roleCreated = false
 let browser
+
+const MAX_LOG_BYTES = 16 * 1024
+
+function createLogBuffer(maxBytes = MAX_LOG_BYTES) {
+  const chunks = []
+  let size = 0
+  return {
+    append(chunk) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      if (!buffer.length) return
+      chunks.push(buffer)
+      size += buffer.length
+      while (size > maxBytes && chunks.length > 0) {
+        const overflow = size - maxBytes
+        if (chunks[0].length <= overflow) {
+          size -= chunks[0].length
+          chunks.shift()
+        } else {
+          chunks[0] = chunks[0].subarray(overflow)
+          size -= overflow
+        }
+      }
+    },
+    read() {
+      return size ? Buffer.concat(chunks).toString('utf8').trimEnd() : ''
+    },
+  }
+}
+
+function dumpProcessLogs(entries = processLogs) {
+  for (const entry of entries) {
+    if (entry.dumped) continue
+    const stdout = entry.stdout.read()
+    const stderr = entry.stderr.read()
+    if (!stdout && !stderr) continue
+    entry.dumped = true
+    console.error(`\n--- Últimos logs: ${entry.label} ---`)
+    if (stdout) console.error(`[stdout]\n${stdout}`)
+    if (stderr) console.error(`[stderr]\n${stderr}`)
+  }
+}
 
 function scram(password) {
   const salt = randomBytes(16)
@@ -97,19 +139,30 @@ async function auth(method, path, body) {
 }
 
 async function start(command, args, env, url, cwd = process.cwd()) {
-  const child = spawnLocalBrowserProcess(command, args, { cwd, env: { ...process.env, ...env }, stdio: 'ignore' })
+  const child = spawnLocalBrowserProcess(command, args, {
+    cwd,
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  const entry = { label: `${command} (${url})`, stdout: createLogBuffer(), stderr: createLogBuffer(), dumped: false }
+  child.stdout?.on('data', chunk => entry.stdout.append(chunk))
+  child.stderr?.on('data', chunk => entry.stderr.append(chunk))
   jobs.push(child)
+  processLogs.push(entry)
   let error
   child.on('error', value => {
     error = value
   })
   for (let n = 0; n < 80; n++) {
-    if (error || child.exitCode !== null || child.signalCode !== null)
+    if (error || child.exitCode !== null || child.signalCode !== null) {
+      dumpProcessLogs([entry])
       throw new Error(`Processo local não iniciou (${url}; status ${child.exitCode}).`)
+    }
     const response = await fetch(url, { signal: AbortSignal.timeout(500) }).catch(() => null)
     if (response) return
     await delay(250)
   }
+  dumpProcessLogs([entry])
   throw new Error(`Processo local não respondeu em ${url}.`)
 }
 
@@ -295,6 +348,7 @@ try {
     }
   }
 } catch (error) {
+  dumpProcessLogs()
   await saveBrowserFailure(browser, screenshots, 'finance')
   throw error
 } finally {

@@ -37,6 +37,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     assert.deepEqual(
       (await page.locator('[data-balance-final], .totals > :not([data-balance]) dd').allTextContents()).map(clean),
       [balance, income, expenses],
+      `Totais mensais divergentes: esperado [${balance}, ${income}, ${expenses}].`,
     )
   }
   async function login(user, keyboard = false) {
@@ -50,9 +51,15 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   async function layout(width, height, file) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => document.fonts.ready.then(() => null))
-    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      `Overflow horizontal detectado em ${width}x${height} (${file}).`,
+    )
     const box = await button(page, (await heading('Resumo mensal').isVisible()) ? 'Registrar' : 'Entrar').boundingBox()
-    assert(box && box.x >= 0 && box.x + box.width <= width)
+    assert(
+      box && box.x >= 0 && box.x + box.width <= width,
+      `Botão principal fora da viewport em ${width}x${height} (${file}).`,
+    )
     if (screenshots) {
       await mkdir(screenshots, { recursive: true })
       // Do not include login credentials; the account and expense shown are fictitious.
@@ -66,17 +73,33 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await layout(320, 720, 'entrada-320.png')
   await layout(1280, 900, 'entrada-1280.png')
   await page.keyboard.press('Tab')
-  assert.equal(await page.evaluate(() => document.activeElement.name), 'email')
-  assert.notEqual(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none')
+  assert.equal(
+    await page.evaluate(() => document.activeElement.name),
+    'email',
+    'Primeiro Tab na tela de entrada deve focar o campo de email.',
+  )
+  assert.notEqual(
+    await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle),
+    'none',
+    'Campo de email deve exibir outline de foco visível.',
+  )
   await login({ ...a, password: 'incorreta-ficticia' }, true)
   await text('Não foi possível entrar. Confira o email e a senha da conta de teste.').waitFor()
-  assert.equal(await page.getByLabel('Senha', exact).inputValue(), '')
+  assert.equal(
+    await page.getByLabel('Senha', exact).inputValue(),
+    '',
+    'Campo de senha deve ser limpo após falha de login.',
+  )
   const getPattern = '**/v1/monthly?*'
   await page.route(getPattern, route => route.abort('connectionreset'), { times: 1 })
   await login(a, true)
   await heading('Resumo mensal').waitFor()
   await text('Não foi possível carregar o resumo.').waitFor()
-  assert.equal(await page.locator('.totals').count(), 0)
+  assert.equal(
+    await page.locator('.totals').count(),
+    0,
+    'Totais não devem ser exibidos quando o resumo falha ao carregar.',
+  )
   await button(page, 'Tentar novamente').click()
   await empty()
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
@@ -86,11 +109,17 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await heading('Situação').waitFor()
   const preview = page.getByRole('region', { name: 'Meus cartões' })
   const situation = page.getByRole('region', { name: 'Situação', exact: true })
-  assert(await preview.getByText('Nenhum cartão conectado').isVisible())
-  assert.equal(await preview.getByRole('button').count(), 0)
-  assert.equal(await preview.getByText('Vencimento').count(), 0)
-  assert(await situation.getByText('Vencimento').isVisible())
-  assert(await situation.getByRole('button', { name: 'Ver fluxo de caixa' }).isVisible())
+  assert(
+    await preview.getByText('Nenhum cartão conectado').isVisible(),
+    'Estado vazio de cartões deve estar visível.',
+  )
+  assert.equal(await preview.getByRole('button').count(), 0, 'Prévia de cartões vazia não deve exibir botões.')
+  assert.equal(await preview.getByText('Vencimento').count(), 0, 'Prévia de cartões vazia não deve exibir vencimento.')
+  assert(await situation.getByText('Vencimento').isVisible(), 'Seção de situação deve exibir vencimento.')
+  assert(
+    await situation.getByRole('button', { name: 'Ver fluxo de caixa' }).isVisible(),
+    'Seção de situação deve exibir ação "Ver fluxo de caixa".',
+  )
   if (screenshots) await page.screenshot({ path: join(screenshots, 'cartoes-1280.png') })
   await button(page, 'Ver fluxo de caixa').press('Enter')
   await heading('Análises financeiras').waitFor()
@@ -103,7 +132,11 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
 
   await button(page, 'Salvar despesa').click()
   await text('Informe uma descrição.').waitFor()
-  assert.equal(await page.evaluate(() => document.activeElement.name), 'description')
+  assert.equal(
+    await page.evaluate(() => document.activeElement.name),
+    'description',
+    'Validação de descrição vazia deve devolver foco ao campo description.',
+  )
   async function fillExpense(description) {
     await page.getByLabel('Descrição', exact).fill(description)
     await amount().fill('35,90')
@@ -113,13 +146,13 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   const normalPost = page.waitForResponse(response => response.url() === `${origin}/v1/expenses`)
   await button(page, 'Salvar despesa').focus()
   await page.keyboard.press('Enter')
-  assert.equal((await normalPost).status(), 201)
+  assert.equal((await normalPost).status(), 201, 'Criação de despesa válida deve retornar HTTP 201.')
   await text(expenseName).waitFor()
-  assert.equal(await rows().count(), 1)
+  assert.equal(await rows().count(), 1, 'Deve haver exatamente 1 lançamento após criar a despesa.')
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
   await page.reload()
   await text(expenseName).waitFor()
-  assert.equal(await rows().count(), 1)
+  assert.equal(await rows().count(), 1, 'Deve haver exatamente 1 lançamento após recarregar a página.')
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
   console.log('OK: login real, mês vazio, POST 201, lançamento único de R$ 35,90 e três totais após reload.')
 
@@ -155,8 +188,11 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     await button(page, 'Salvar despesa').focus()
     await page.keyboard.press('Enter')
     await button(page, 'Salvando…').waitFor()
-    assert(await button(page, 'Salvando…').isDisabled())
-    assert(await button(page, 'Fechar').isDisabled())
+    assert(
+      await button(page, 'Salvando…').isDisabled(),
+      'Botão "Salvando…" deve permanecer desabilitado durante envio.',
+    )
+    assert(await button(page, 'Fechar').isDisabled(), 'Botão "Fechar" deve permanecer desabilitado durante envio.')
     await page.locator('.expense form').evaluate(form => {
       form.requestSubmit()
       form.requestSubmit()
@@ -165,22 +201,30 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
       committed,
       new Promise((_, reject) => setTimeout(() => reject(new Error('POST não respondeu')), 7000).unref()),
     ])
-    assert.deepEqual(statuses, [201])
-    assert.equal(bodies.length, 1)
+    assert.deepEqual(statuses, [201], 'Envio inicial no teste de replay deve retornar exatamente [201].')
+    assert.equal(bodies.length, 1, 'Submissões repetidas durante envio não devem gerar mais de 1 POST.')
   } finally {
     releaseFirst()
   }
   await page.getByRole('alert').filter({ hasText: 'Não foi possível confirmar a gravação.' }).waitFor()
-  assert.equal(await amount().inputValue(), '35,90')
-  assert.equal(await page.getByLabel('Descrição', exact).inputValue(), replayName)
-  assert(await amount().isDisabled())
+  assert.equal(await amount().inputValue(), '35,90', 'Valor deve ser preservado para retry após perda de confirmação.')
+  assert.equal(
+    await page.getByLabel('Descrição', exact).inputValue(),
+    replayName,
+    'Descrição deve ser preservada para retry após perda de confirmação.',
+  )
+  assert(await amount().isDisabled(), 'Campo de valor deve ficar desabilitado durante estado de retry idempotente.')
   await button(page, 'Tentar salvar novamente').click()
   await text(replayName).waitFor()
-  assert.deepEqual(statuses, [201, 200])
+  assert.deepEqual(statuses, [201, 200], 'Retry idempotente deve resultar em HTTP [201, 200].')
   assert.equal(bodies[0], bodies[1], 'O replay precisa preservar UUID e corpo byte a byte')
-  assert.match(JSON.parse(bodies[0]).id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
-  assert.equal(JSON.parse(bodies[0]).amountCents, 3590)
-  assert.equal(await rows().count(), 1)
+  assert.match(
+    JSON.parse(bodies[0]).id,
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    'UUID do lançamento no replay deve ser UUID v4 válido.',
+  )
+  assert.equal(JSON.parse(bodies[0]).amountCents, 3590, 'Valor enviado no POST deve ser 3590 centavos.')
+  assert.equal(await rows().count(), 1, 'Replay não deve duplicar o lançamento na lista.')
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
   console.log(
     'OK: nenhum POST duplicado durante envio; commit 201 descartado; replay 200, mesmo UUID/corpo e uma despesa.',
@@ -196,12 +240,15 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-menu-320.png') })
   await page.keyboard.press('Escape')
   await drawer.waitFor({ state: 'hidden' })
-  assert(await menu.evaluate(node => node === document.activeElement))
+  assert(
+    await menu.evaluate(node => node === document.activeElement),
+    'Fechar drawer com Escape deve devolver foco ao botão "Abrir navegação".',
+  )
   await menu.press('Enter')
   await drawer.getByRole('button', { name: 'Lançamentos', ...exact }).click()
   await heading('Lançamentos').waitFor()
   await text(expenseName).waitFor()
-  assert.equal(await page.locator('.totals').count(), 0)
+  assert.equal(await page.locator('.totals').count(), 0, 'Visão de Lançamentos não deve exibir bloco de totais.')
   await menu.press('Enter')
   await drawer.getByRole('button', { name: 'Carteira', ...exact }).click()
   await heading('Resumo mensal').waitFor()
@@ -212,6 +259,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
       .getByText(/despesas R\$\s35,90/)
       .count(),
     1,
+    'Gráfico de movimentação deve exibir despesa de R$ 35,90.',
   )
   const entry = page.getByRole('button', { name: expenseName, ...exact })
   async function readableEntry() {
@@ -229,12 +277,21 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await readableEntry()
   await page.getByLabel('Categoria do resumo', exact).focus()
   await page.keyboard.press('Tab')
-  assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), 'Como o saldo é calculado?')
+  assert.equal(
+    await page.evaluate(() => document.activeElement.textContent.trim()),
+    'Como o saldo é calculado?',
+    'Tab após filtro de categoria deve focar "Como o saldo é calculado?".',
+  )
   await page.keyboard.press('Tab')
-  assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), 'Ver valores do gráfico')
+  assert.equal(
+    await page.evaluate(() => document.activeElement.textContent.trim()),
+    'Ver valores do gráfico',
+    'Próximo Tab deve focar "Ver valores do gráfico".',
+  )
   await page.keyboard.press('Tab')
   assert(
     await entry.evaluate(node => node === document.activeElement && getComputedStyle(node).outlineStyle !== 'none'),
+    'Próximo Tab deve focar o lançamento com outline de foco visível.',
   )
   await page.keyboard.press('Enter')
   await page.waitForFunction(() => document.activeElement.name === 'description')
@@ -260,14 +317,21 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
       { url: `${origin}/`, zoom },
     )
   const previousWidth = await page.evaluate(() => innerWidth)
-  assert.equal(await setZoom(2), 2)
+  assert.equal(await setZoom(2), 2, 'Zoom do navegador deve ser ajustado para 200%.')
   await page.waitForFunction(width => innerWidth === width / 2 && devicePixelRatio === 2, previousWidth)
-  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    'Não deve haver overflow horizontal com zoom de 200%.',
+  )
   await readableEntry()
   await button(page, 'Registrar').press('Enter')
   await page.getByLabel('Descrição', exact).focus()
   await page.keyboard.press('Tab')
-  assert.equal(await page.evaluate(() => document.activeElement.name), 'amount')
+  assert.equal(
+    await page.evaluate(() => document.activeElement.name),
+    'amount',
+    'Tab após descrição no diálogo de registro deve focar o campo amount.',
+  )
   await page.keyboard.press('Escape')
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
   if (screenshots) {
@@ -282,7 +346,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     await writeFile(join(screenshots, 'resumo-lancamentos-zoom-200.png'), Buffer.from(ledger.data, 'base64'))
     await cdp.detach()
   }
-  assert.equal(await setZoom(1), 1)
+  assert.equal(await setZoom(1), 1, 'Zoom do navegador deve ser restaurado para 100%.')
   console.log('OK: 320×720 e 1280×900, foco/Tab/Enter e zoom real de navegador 200%, sem overflow horizontal.')
 
   let failRead, releaseRead
@@ -305,13 +369,21 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await text('Carregando resumo…').waitFor()
   try {
     await readStarted
-    assert.equal(await page.locator('.totals').count(), 0)
+    assert.equal(
+      await page.locator('.totals').count(),
+      0,
+      'Totais não devem ser exibidos durante carregamento do próximo mês.',
+    )
     if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-carregando.png'), fullPage: true })
   } finally {
     releaseRead()
   }
   await text('Não foi possível carregar o resumo.').waitFor()
-  assert.match(await page.locator('.report .state-box').innerText(), /^Exibindo dados anteriores:/)
+  assert.match(
+    await page.locator('.report .state-box').innerText(),
+    /^Exibindo dados anteriores:/,
+    'Banner de erro deve sinalizar que dados exibidos são anteriores.',
+  )
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
   if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-erro.png'), fullPage: true })
   await button(page, 'Tentar novamente').click()
@@ -324,8 +396,16 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
   await button(page, 'Limpar categoria').press('Enter')
   await text(expenseName).waitFor()
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'summary-category')
-  assert.equal(await page.getByLabel('Categoria do resumo').inputValue(), '')
+  assert.equal(
+    await page.evaluate(() => document.activeElement.id),
+    'summary-category',
+    'Limpar categoria deve devolver foco ao select #summary-category.',
+  )
+  assert.equal(
+    await page.getByLabel('Categoria do resumo').inputValue(),
+    '',
+    'Filtro de categoria deve estar limpo após clicar em "Limpar categoria".',
+  )
   console.log('OK: carregamento, erro com recorte antigo identificado, retry, vazio e filtros de mês/categoria.')
 
   await button(page, 'Registrar').press('Enter')
@@ -335,23 +415,43 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await discard.waitFor()
   await page.keyboard.press('Escape')
   await discard.waitFor({ state: 'hidden' })
-  assert.equal(await page.getByLabel('Descrição', exact).inputValue(), 'Rascunho privado')
+  assert.equal(
+    await page.getByLabel('Descrição', exact).inputValue(),
+    'Rascunho privado',
+    'Cancelar descarte deve preservar o rascunho digitado.',
+  )
   await button(page, 'Fechar').press('Enter')
   await button(page, 'Descartar alterações').press('Enter')
   await button(page, 'Sair').click()
   await heading('Entre na sua conta').waitFor()
-  assert.equal(await page.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null), true)
-  assert.equal(await heading('Resumo mensal').count(), 0)
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null),
+    true,
+    'Token local de sessão deve ser removido após logout.',
+  )
+  assert.equal(
+    await heading('Resumo mensal').count(),
+    0,
+    'Resumo mensal não deve permanecer visível após logout.',
+  )
   await page.reload()
   await login(b)
   await empty()
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
   // Reload acima proves logout persisted; exercise a genuine late read without navigating below.
   await button(page, 'Registrar').press('Enter')
-  assert.equal(await page.getByLabel('Descrição', exact).inputValue(), '')
+  assert.equal(
+    await page.getByLabel('Descrição', exact).inputValue(),
+    '',
+    'Formulário deve abrir sem rascunho da conta anterior.',
+  )
   await page.keyboard.press('Escape')
-  assert.equal(await page.getByLabel('Categoria do resumo').inputValue(), '')
-  assert.equal(await text(expenseName).count(), 0)
+  assert.equal(
+    await page.getByLabel('Categoria do resumo').inputValue(),
+    '',
+    'Filtro de categoria deve resetar ao trocar de conta.',
+  )
+  assert.equal(await text(expenseName).count(), 0, 'Lançamento da conta A não deve aparecer para a conta B.')
   await button(page, 'Sair').click()
   await login(a)
   await text(expenseName).waitFor()
@@ -368,15 +468,23 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await empty()
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
-  assert.equal(await text(expenseName).count(), 0)
+  assert.equal(
+    await text(expenseName).count(),
+    0,
+    'Resposta atrasada da conta A não deve contaminar a conta B.',
+  )
   const otherTab = await browser.newPage()
   await otherTab.goto(origin)
   await otherTab.getByText('Nenhum lançamento neste mês.', exact).waitFor()
   await button(otherTab, 'Sair').click()
   await heading('Entre na sua conta').waitFor()
-  assert.equal(await heading('Resumo mensal').count(), 0)
+  assert.equal(
+    await heading('Resumo mensal').count(),
+    0,
+    'Logout na outra aba deve encerrar o Resumo mensal.',
+  )
   await otherTab.close()
-  assert.deepEqual(exceptions, [])
+  assert.deepEqual(exceptions, [], 'Não deve haver pageerrors durante a jornada principal.')
   console.log(
     'OK: logout sem restauração e sincronizado entre abas, descarte de rascunho/filtro, segunda conta isolada e resposta real atrasada de A descartada em B.',
   )
@@ -410,14 +518,24 @@ export async function checkDiagnostics(browser, [healthy, degraded, broken]) {
         return [response.status(), (await response.json().catch(() => null))?.status ?? null]
       }),
     )
-    if (expected) assert.deepEqual(statuses, expected)
-    else assert(statuses.every(([status, body]) => status >= 500 && body === null))
+    if (expected) {
+      assert.deepEqual(statuses, expected, `Diagnóstico da porta ${port} retornou status/corpo inesperado.`)
+    } else {
+      assert(
+        statuses.every(([status, body]) => status >= 500 && body === null),
+        `Diagnóstico da porta quebrada ${port} deve retornar status >= 500 e corpo nulo.`,
+      )
+    }
     await page.goto(`${origin}/diagnostico`)
     await button(page, 'Verificar novamente').click()
     await page.waitForFunction(() =>
       Array.from(document.querySelectorAll('dd')).every(node => node.textContent !== 'Verificando…'),
     )
-    assert.deepEqual(await page.locator('dd').allTextContents(), labels)
+    assert.deepEqual(
+      await page.locator('dd').allTextContents(),
+      labels,
+      `Rótulos exibidos em /diagnostico na porta ${port} divergem do esperado.`,
+    )
     console.log(`OK: diagnóstico ${port}: ${JSON.stringify(statuses)} → ${labels.join(' / ')}.`)
   }
   await page.close()
