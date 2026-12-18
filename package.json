@@ -6,7 +6,7 @@
   "devDependencies": {
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
-    "@redocly/cli": "2.90.0",
+    "@redocly/cli": "2.93.0",
     "supabase": "2.120.0"
   },
   "scripts": {
