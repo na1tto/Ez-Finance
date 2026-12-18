@@ -18,7 +18,8 @@ export class ApiError extends Error {
 
 type Access = { token: string; signal: AbortSignal }
 
-export type Operation = { id: string; operationId: string; method: 'PUT' | 'DELETE' }
+// O comprovante esperado tem a mesma forma que o schema valida: não há segunda definição para divergir.
+export type Operation = v.InferOutput<typeof ReceiptSchema>
 type RequestOptions = { method?: 'GET' | 'POST' | Operation['method']; operationId?: string; body?: object }
 
 async function request(
@@ -41,13 +42,15 @@ async function request(
   return { status: response.status, data: (await response.json()) as unknown }
 }
 
+// Respostas fora do contrato mantêm a mensagem para quem usa; o motivo técnico vai em `cause`.
 export async function getMonthly(access: Access, month: string, category: Category | ''): Promise<Monthly> {
   const query = new URLSearchParams({ month })
   if (category) query.set('categoryId', category)
   const { data, status } = await request(`/v1/monthly?${query}`, access)
   const parsed = v.safeParse(MonthlySchema, data)
-  if (status !== 200 || !parsed.success || parsed.output.month !== month) {
-    throw new Error('Resposta mensal inesperada')
+  if (!parsed.success) throw new Error('Resposta mensal inesperada', { cause: v.flatten(parsed.issues) })
+  if (status !== 200 || parsed.output.month !== month) {
+    throw new Error('Resposta mensal inesperada', { cause: { status, month, received: parsed.output.month } })
   }
   return parsed.output
 }
@@ -59,12 +62,10 @@ export async function createTransaction(access: Access, item: Item): Promise<Ite
     body: kind === 'expense' ? expense : item,
   })
   const parsed = v.safeParse(ItemSchema, data)
-  if (
-    (status !== 200 && status !== 201) ||
-    !parsed.success ||
-    !(Object.keys(item) as (keyof Item)[]).every(key => parsed.output[key] === item[key])
-  ) {
-    throw new Error('Gravação não confirmada')
+  if (!parsed.success) throw new Error('Gravação não confirmada', { cause: v.flatten(parsed.issues) })
+  const differing = (Object.keys(item) as (keyof Item)[]).filter(key => parsed.output[key] !== item[key])
+  if ((status !== 200 && status !== 201) || differing.length > 0) {
+    throw new Error('Gravação não confirmada', { cause: { status, differing } })
   }
   return parsed.output
 }
@@ -74,27 +75,21 @@ const transactionPath = (id: string) => `/v1/transactions/${encodeURIComponent(i
 export async function getTransaction(access: Access, id: string): Promise<Item> {
   const { data, status } = await request(transactionPath(id), access)
   const parsed = v.safeParse(ItemSchema, data)
-  if (
-    status !== 200 ||
-    !parsed.success ||
-    parsed.output.id !== id ||
-    'field' in normalizeTransaction(draftFromItem(parsed.output), today())
-  ) {
-    throw new Error('Lançamento inesperado')
+  if (!parsed.success) throw new Error('Lançamento inesperado', { cause: v.flatten(parsed.issues) })
+  const normalized = normalizeTransaction(draftFromItem(parsed.output), today())
+  if (status !== 200 || parsed.output.id !== id || 'field' in normalized) {
+    const invalid = 'field' in normalized ? normalized.field : undefined
+    throw new Error('Lançamento inesperado', { cause: { status, idMatches: parsed.output.id === id, invalid } })
   }
   return parsed.output
 }
 
-function requireReceipt({ status, data }: { status: number; data: unknown }, { id, operationId, method }: Operation) {
+function requireReceipt({ status, data }: { status: number; data: unknown }, expected: Operation) {
   const parsed = v.safeParse(ReceiptSchema, data)
-  if (
-    status !== 200 ||
-    !parsed.success ||
-    parsed.output.id !== id ||
-    parsed.output.operationId !== operationId ||
-    parsed.output.method !== method
-  ) {
-    throw new Error('Operação não confirmada')
+  if (!parsed.success) throw new Error('Operação não confirmada', { cause: v.flatten(parsed.issues) })
+  const differing = (Object.keys(expected) as (keyof Operation)[]).filter(key => parsed.output[key] !== expected[key])
+  if (status !== 200 || differing.length > 0) {
+    throw new Error('Operação não confirmada', { cause: { status, differing } })
   }
 }
 

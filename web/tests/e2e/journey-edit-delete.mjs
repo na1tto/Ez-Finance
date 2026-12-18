@@ -2,9 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-
-const exact = { exact: true }
-const clean = value => value.trim().replace(/\s/g, ' ')
+import { clean, exact, selectors } from './selectors.mjs'
 
 export async function runWalletPilotJourney(page, screenshots, expense, origin) {
   if (process.env.EZ_WEB_TEST_PILOT !== '1') return
@@ -22,7 +20,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const button = name => page.getByRole('button', { name, exact: true })
   const field = name => page.getByLabel(name, exact)
   const text = value => page.getByText(value, exact)
-  const rows = page.locator('.ledger li')
+  const rows = page.locator(selectors.ledgerRows)
   const row = name => rows.filter({ hasText: name })
   const dialog = page.getByRole('dialog', { name: 'Excluir lançamento?' })
   const confirmDelete = () => dialog.getByRole('button', { name: 'Excluir', exact: true })
@@ -37,7 +35,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   }
   const totals = async (balance, income, expense) => {
     const expected = [balance, income, expense]
-    const selector = '[data-balance-final], .totals > :not([data-balance]) dd'
+    const selector = selectors.balanceSelector
     await page.waitForFunction(
       ({ values, selector }) =>
         Array.from(document.querySelectorAll(selector))
@@ -377,7 +375,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   } finally {
     releaseRetry.resolve()
   }
-  const scope = page.locator('#confirmed-scope')
+  const scope = page.locator(selectors.confirmedScope)
   const clearCategory = scope.getByRole('button', { name: 'Limpar categoria', exact: true })
   const categoryFilter = field('Categoria do resumo')
   const captureScope = async (name, target = scope) => {
@@ -548,7 +546,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   assert.equal(await field('Descrição').inputValue(), 'Rascunho de navegação')
   await button('Fechar').press('Enter')
   await button('Descartar alterações').press('Enter')
-  await page.locator('#transaction-dialog').waitFor({ state: 'hidden' })
+  await page.locator(selectors.transactionDialog).waitFor({ state: 'hidden' })
   assert.equal((await waitMonthly(() => back.press('Enter'))).month, activeMonth)
   assert.equal(new URL(page.url()).searchParams.get('area'), 'analises')
   await foodLink.waitFor()

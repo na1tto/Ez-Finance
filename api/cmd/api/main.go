@@ -67,24 +67,30 @@ func run(logger *slog.Logger) error {
 	} else {
 		logger.Info("database probe", "ready", true)
 	}
-	httpServer := http.Server{
+	httpServer := &http.Server{
 		Addr:              listen.addr,
 		Handler:           server.WithWeb(server.Routes(logger, sessions, store), site),
 		ReadHeaderTimeout: readHeaderTimeout,
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
 	}
+	return serveHTTP(ctx, httpServer, listen.setting)
+}
+
+// serveHTTP serves until the listener fails or ctx ends, then shuts down gracefully.
+// A listen failure names only the configuration setting, never the address value.
+func serveHTTP(ctx context.Context, httpServer *http.Server, setting string) error {
 	done := make(chan error, 1)
 	go func() { done <- httpServer.ListenAndServe() }()
 	select {
 	case err := <-done:
 		var opErr *net.OpError
 		if errors.As(err, &opErr) && opErr.Op == "listen" {
-			return errors.New(listen.setting + ": could not start HTTP listener")
+			return errors.New(setting + ": could not start HTTP listener")
 		}
 		return err
 	case <-ctx.Done():
-		shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 		defer cancel()
 		if err := httpServer.Shutdown(shutdown); err != nil {
 			_ = httpServer.Close()

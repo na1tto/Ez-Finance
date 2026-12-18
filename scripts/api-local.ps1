@@ -47,7 +47,20 @@ COMMIT;
         Invoke-Checked go @('build', '-o', $executable, './cmd/api')
         & $executable
         if ($LASTEXITCODE -ne 0) { throw "A API encerrou com código $LASTEXITCODE." }
-    } finally { Remove-Item -LiteralPath $buildDirectory -Recurse -Force }
+    } finally {
+        # Defender or indexing can briefly lock the fresh binary: retry a few times, then warn.
+        # A warning keeps the API's real exit status visible instead of turning it into a cleanup error.
+        $removed = $false
+        for ($attempt = 1; $attempt -le 3 -and !$removed; $attempt++) {
+            try {
+                if (Test-Path -LiteralPath $buildDirectory) { Remove-Item -LiteralPath $buildDirectory -Recurse -Force }
+                $removed = $true
+            } catch {
+                if ($attempt -lt 3) { Start-Sleep -Milliseconds 500 }
+            }
+        }
+        if (!$removed) { Write-Warning "Diretório temporário da API não removido após 3 tentativas: $buildDirectory" }
+    }
 } finally {
     Pop-Location
     foreach ($name in $previous.Keys) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }

@@ -3,7 +3,7 @@
 // O que o eslint não corrige volta para o agente (exit 2 + stderr); o resto sai em silêncio.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { hookInput, projectRoot, run, tail } from './shared.mjs'
+import { hookInput, projectRoot, formatFailure, run, tail } from './shared.mjs'
 
 const input = await hookInput()
 const file = input?.tool_input?.file_path
@@ -27,7 +27,8 @@ const eslint = path.join(web, 'node_modules', 'eslint', 'bin', 'eslint.js')
 if (!existsSync(prettier)) process.exit(0) // sem npm ci em web/, não há o que rodar.
 
 // --ignore-unknown: arquivos sem parser e os da .prettierignore passam sem erro.
-run(process.execPath, [prettier, '--write', '--ignore-unknown', '--log-level=warn', absolute], web)
+const formatted = run(process.execPath, [prettier, '--write', '--ignore-unknown', '--log-level=warn', absolute], web)
+if (formatted.status !== 0) fail(`Prettier falhou em ${relative} (provável erro de sintaxe):\n${formatFailure(formatted.output)}`)
 
 if (/\.(?:[cm]?[jt]sx?)$/.test(relative) && existsSync(eslint)) {
   const result = run(process.execPath, [eslint, '--fix', '--no-warn-ignored', '--max-warnings=0', absolute], web)

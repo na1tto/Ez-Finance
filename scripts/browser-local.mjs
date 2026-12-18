@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 
 export function isLocalDockerEndpoint(endpoint, env = process.env, platform = process.platform) {
   if (env.DOCKER_HOST || env.DOCKER_TLS_VERIFY || env.DOCKER_CERT_PATH) return false
@@ -43,13 +44,26 @@ export async function startBrowserTrace(context, directory) {
 }
 
 export async function saveBrowserFailure(context, directory, name) {
-  if (!context || !directory) return
+  if (!context) return
+  const targetDirectory = resolve(directory || join(tmpdir(), 'ez-finance-e2e-failures'))
   try {
-    await mkdir(directory, { recursive: true })
-    const screenshots = context.pages().map((page, index) =>
-      page.screenshot({ path: join(directory, `${name}-${index + 1}.png`), timeout: 5000 }),
-    )
-    await Promise.allSettled([...screenshots, context.tracing.stop({ path: join(directory, `${name}-trace.zip`) })])
+    await mkdir(targetDirectory, { recursive: true })
+    const captures = [
+      ...context.pages().map((page, index) => {
+        const path = join(targetDirectory, `${name}-${index + 1}.png`)
+        return { path, task: page.screenshot({ path, timeout: 5000 }) }
+      }),
+      ...(() => {
+        const path = join(targetDirectory, `${name}-trace.zip`)
+        return [{ path, task: context.tracing.stop({ path }) }]
+      })(),
+    ]
+    const results = await Promise.allSettled(captures.map(item => item.task))
+    for (let index = 0; index < results.length; index++) {
+      if (results[index].status === 'fulfilled') {
+        console.error(`Artefato de falha E2E salvo: ${captures[index].path}`)
+      }
+    }
   } catch {
     // Diagnostic capture must preserve the original failure and allow fixture cleanup.
     console.warn(`Could not capture browser diagnostics for ${name}.`)

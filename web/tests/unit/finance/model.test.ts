@@ -1,3 +1,4 @@
+// @vitest-environment node
 // Migrado de tests/unit/finance.test.mjs (node:test), com as mesmas asserções.
 import { describe, expect, it } from 'vitest'
 import { money } from '../../../src/finance/model/money'

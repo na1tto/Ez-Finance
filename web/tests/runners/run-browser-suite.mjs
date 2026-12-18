@@ -23,6 +23,19 @@ assert(
   'Endpoints locais ausentes; execute via PowerShell.',
 )
 const smokeOnly = process.env.EZ_WEB_TEST_SMOKE === '1'
+// EZ_E2E_JOURNEY seleciona as jornadas: all (padrão), core, edit-delete ou import (separadas por vírgula).
+// edit-delete e import só rodam com EZ_WEB_TEST_STAGE2=1 (como em `all`). A jornada `import` assume uma
+// conta logada: sem `core`/`edit-delete` antes, ela própria entra com a conta A.
+const journeyNames = ['core', 'edit-delete', 'import']
+const requested = (process.env.EZ_E2E_JOURNEY ?? 'all')
+  .split(',')
+  .map(name => name.trim())
+  .filter(Boolean)
+assert(
+  requested.length > 0 && requested.every(name => name === 'all' || journeyNames.includes(name)),
+  `EZ_E2E_JOURNEY inválido; use all ou: ${journeyNames.join(', ')}.`,
+)
+const journeys = new Set(requested.includes('all') ? journeyNames : requested)
 const ports = (process.env.EZ_WEB_TEST_PORTS ?? (smokeOnly ? '5173,5174,5175,8084,8082' : '5173,5174,5175,8080,8082'))
   .split(',')
   .map(Number)
@@ -75,8 +88,50 @@ const run = randomBytes(8).toString('hex')
 const role = `ez_web_${run}`
 const users = []
 const jobs = []
+const processLogs = []
 let roleCreated = false
 let browser
+
+const MAX_LOG_BYTES = 16 * 1024
+
+function createLogBuffer(maxBytes = MAX_LOG_BYTES) {
+  const chunks = []
+  let size = 0
+  return {
+    append(chunk) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+      if (!buffer.length) return
+      chunks.push(buffer)
+      size += buffer.length
+      while (size > maxBytes && chunks.length > 0) {
+        const overflow = size - maxBytes
+        if (chunks[0].length <= overflow) {
+          size -= chunks[0].length
+          chunks.shift()
+        } else {
+          chunks[0] = chunks[0].subarray(overflow)
+          size -= overflow
+        }
+      }
+    },
+    read() {
+      return size ? Buffer.concat(chunks).toString('utf8').trimEnd() : ''
+    },
+  }
+}
+
+function dumpProcessLogs(entries = processLogs) {
+  for (const entry of entries) {
+    if (entry.dumped) continue
+    const stdout = entry.stdout.read()
+    const stderr = entry.stderr.read()
+    if (!stdout && !stderr) continue
+    entry.dumped = true
+    console.error(`\n--- Últimos logs: ${entry.label} ---`)
+    if (stdout) console.error(`[stdout]\n${stdout}`)
+    if (stderr) console.error(`[stderr]\n${stderr}`)
+  }
+}
 
 function scram(password) {
   const salt = randomBytes(16)
@@ -97,19 +152,30 @@ async function auth(method, path, body) {
 }
 
 async function start(command, args, env, url, cwd = process.cwd()) {
-  const child = spawnLocalBrowserProcess(command, args, { cwd, env: { ...process.env, ...env }, stdio: 'ignore' })
+  const child = spawnLocalBrowserProcess(command, args, {
+    cwd,
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  const entry = { label: `${command} (${url})`, stdout: createLogBuffer(), stderr: createLogBuffer(), dumped: false }
+  child.stdout?.on('data', chunk => entry.stdout.append(chunk))
+  child.stderr?.on('data', chunk => entry.stderr.append(chunk))
   jobs.push(child)
+  processLogs.push(entry)
   let error
   child.on('error', value => {
     error = value
   })
   for (let n = 0; n < 80; n++) {
-    if (error || child.exitCode !== null || child.signalCode !== null)
+    if (error || child.exitCode !== null || child.signalCode !== null) {
+      dumpProcessLogs([entry])
       throw new Error(`Processo local não iniciou (${url}; status ${child.exitCode}).`)
+    }
     const response = await fetch(url, { signal: AbortSignal.timeout(500) }).catch(() => null)
     if (response) return
     await delay(250)
   }
+  dumpProcessLogs([entry])
   throw new Error(`Processo local não respondeu em ${url}.`)
 }
 
@@ -287,14 +353,21 @@ try {
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
     })
     await startBrowserTrace(browser, screenshots)
-    await browseCoreJourney(browser, users, screenshots, origin(webPort))
-    await checkDiagnostics(browser, [webPort, degradedWebPort, brokenWebPort])
+    if (journeys.has('core')) {
+      await browseCoreJourney(browser, users, screenshots, origin(webPort))
+      await checkDiagnostics(browser, [webPort, degradedWebPort, brokenWebPort])
+    }
     if (process.env.EZ_WEB_TEST_STAGE2 === '1') {
-      await browseEditDeleteJourney(browser, users, screenshots, origin(webPort))
-      await browseImportJourney(browser, users)
+      if (journeys.has('edit-delete')) await browseEditDeleteJourney(browser, users, screenshots, origin(webPort))
+      if (journeys.has('import')) {
+        // Sem as jornadas anteriores a página está em branco: abre a origem para a jornada poder entrar sozinha.
+        if (!journeys.has('core') && !journeys.has('edit-delete')) await browser.pages()[0].goto(origin(webPort))
+        await browseImportJourney(browser, users)
+      }
     }
   }
 } catch (error) {
+  dumpProcessLogs()
   await saveBrowserFailure(browser, screenshots, 'finance')
   throw error
 } finally {

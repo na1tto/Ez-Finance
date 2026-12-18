@@ -21,6 +21,24 @@ $config = $config -replace '(?m)^project_id = "ez-finance-go"', "project_id = `"
 foreach ($old in $ports.Keys) { $config = $config -replace "\b$old\b", $ports[$old] }
 $config = $config -replace '(?m)^otp_expiry = 3600\s*$', 'otp_expiry = 30'
 
+function Remove-SupabaseSecrets([string]$text) {
+    # Redact JWTs, key/password/token assignments, KEY="..." env lines and URL credentials.
+    $clean = $text -replace 'eyJ[\w-]*\.[\w-]*\.[\w-]*', '[redacted-jwt]'
+    $clean = $clean -replace '(?i)\b(password|apikey|api_key|key|token|token_hash|secret)=[^&\s"'']+', '$1=[redacted]'
+    $clean = $clean -replace '(?i)\b(\w*(?:KEY|SECRET|TOKEN|PASSWORD))="[^"\r\n]*"', '$1="[redacted]"'
+    return ($clean -replace '://[^/\s:@]+:[^/\s@]+@', '://[redacted]@')
+}
+
+function Get-SanitizedTail([string[]]$lines, [int]$count) {
+    # Redact before truncating so a cut never leaves a partial secret behind.
+    $kept = @($lines | Where-Object { $_.Trim() } | Select-Object -Last $count)
+    foreach ($line in $kept) {
+        $clean = Remove-SupabaseSecrets $line
+        if ($clean.Length -gt 240) { $clean = $clean.Substring(0, 240) + '...' }
+        $clean
+    }
+}
+
 function Invoke-SignupSupabase([string]$step, [string[]]$arguments) {
     $start = [Diagnostics.ProcessStartInfo]::new('node')
     $start.UseShellExecute = $false; $start.WorkingDirectory = $work
@@ -42,6 +60,14 @@ function Invoke-SignupSupabase([string]$step, [string[]]$arguments) {
                 } catch { }
             }
             Write-Host "Sanitized Supabase diagnostic: step=$step code=$code exit=$($process.ExitCode)."
+            if ($code -eq 'unclassified') {
+                # No structured error code: show a bounded, redacted tail so the failure can be diagnosed.
+                $tail = @(Get-SanitizedTail (@($outText -split '\r?\n') + @($errText -split '\r?\n')) 12)
+                if ($tail.Count) {
+                    Write-Host "Sanitized Supabase output tail (step=$step, last $($tail.Count) lines):"
+                    $tail | ForEach-Object { Write-Host "  $_" }
+                }
+            }
             throw "Isolated Supabase $step failed; raw output suppressed."
         }
         return $outText

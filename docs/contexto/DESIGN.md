@@ -176,6 +176,40 @@ A cor tem papéis distintos e o saldo tem presença, sem tirar a neutralidade da
 
 Verificar combinações de uso: 4,5:1 para texto normal e 3:1 para elementos essenciais não textuais. Os valores ficam em `web/src/styles/theme.css`; todo par novo entra em `npm --prefix web run test:contrast`.
 
+### Nomes das variáveis CSS
+
+`web/src/styles/theme.css` é a **fonte de verdade** dos nomes e valores dos tokens. As chaves de `colors` no frontmatter são apelidos de documentação (o frontmatter não é lido pela aplicação); a tabela abaixo liga cada uma à variável real. Os tokens sem chave no frontmatter aparecem só pelo nome CSS.
+
+| Chave no frontmatter | Variável CSS | Valor em `theme.css` |
+|---|---|---|
+| `primary` | `--action` | `#008254` |
+| `primary-hover` | `--action-hover` | `#006642` |
+| `balance` | `--balance` | `#00482F` |
+| `canvas` | `--canvas` | `#F7F7F7` |
+| `paper` | `--paper` | `#FFF` |
+| `mint` | `--hover` | `#E3FAF2` |
+| `mint-light` | `--wash` | `#EFFCF8` |
+| `mint-strong` | `--flow-expense` | `#B7ECDA` |
+| `lime` | `--logo` | `#9AE600` |
+| `body` | `--body-ink` | `#3D4045` |
+| `frame` | `--frame` | `#D8D9DA` |
+| `link` | `--link` | `#005FB9` |
+| `info-paper` | `--info-paper` | `#EAF4FF` |
+| `ink` | `--ink` | `#000` |
+| `muted` | `--muted` | `#64666A` |
+| `rule` | `--line` | `#EBEBEC` |
+| `control-line` | `--control-line` | `#767B7B` |
+| `lime-soft` | `--balance-accent` (e `--success-paper`) | `#E8FDAC` |
+| `error-text` | `--error-text` | `#A42611` |
+| `error-paper` | `--error-paper` | `#FFF8F7` |
+| — | `--error-hover` | `#87200F` |
+| — | `--balance-negative-start`, `--balance-negative-end`, `--balance-negative-label` | `#571C17`, `#8B2A21`, `#FFE5DF` |
+| — | `--balance-zero-start`, `--balance-zero-end`, `--balance-zero-label` | `#30343A`, `#4B5159`, `#E5E7EB` |
+| — | `--auth-mint`, `--auth-mint-ink` | `#E8F6EF`, `#00482F` |
+| — | `--flow-expense-stroke` (= `--action-hover`), `--focus` (= `--link`), `--backdrop` | derivados |
+
+Ao criar um token, altere primeiro `theme.css`; depois atualize esta tabela e, se for um par de cor, `test:contrast`.
+
 ## Typography
 
 Replicar o contraste de peso da referência, não as fontes licenciadas Gotham, GothamDisplay e Chronicle. **Montserrat** local (SIL OFL) em títulos, marca e saldo; **Manrope** nos controles e no extrato. Corpo 400, metadados 600, títulos e valores 700. Não usar corpo 300 para números ou instruções; sem serifa.

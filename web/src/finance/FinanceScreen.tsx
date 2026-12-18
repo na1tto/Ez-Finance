@@ -10,6 +10,7 @@ import { useMonthly } from './useMonthly'
 import type { Category } from './model/categories'
 import { useBalanceCount } from './useBalanceCount'
 import { useReportMotion } from './useReportMotion'
+import { useSaveFocus } from './useSaveFocus'
 import { replaceArea, viewFromUrl } from '../routes'
 import { Toast, type ToastMessage } from '../ui/Toast'
 
@@ -33,12 +34,6 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
   )
   const notify = (message: string) => setToast(previous => ({ id: (previous?.id ?? 0) + 1, message }))
 
-  const saveFocus = useRef<{
-    notice: { message: string }
-    view: FinanceView
-    returnId: string
-    listener: AbortController
-  } | null>(null)
   const importer = useStatementImport({
     token,
     lifetime,
@@ -51,6 +46,8 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     },
     onFinished: () => controller.closeAfterImport(),
   })
+  const showEditor = view === 'wallet' || view === 'transactions'
+  const saveFocus = useSaveFocus({ monthly, view, showEditor })
   const controller = useTransactionEditor({
     token,
     lifetime,
@@ -61,26 +58,10 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     onSaved: ({ message, returnId, fields }) => {
       const notice = { message }
       notify(message)
-      saveFocus.current?.listener.abort()
-      saveFocus.current = null
-      const active = document.activeElement
-      if (returnId && (active === document.body || active?.closest('#transaction-dialog'))) {
-        const listener = new AbortController()
-        saveFocus.current = { notice, view, returnId, listener }
-        const opener = document.getElementById(`entry-${returnId}`)?.closest('button')
-        // A replaced editor control can leave focus on body; only a new target cancels the return.
-        document.addEventListener(
-          'focusin',
-          event => {
-            if (event.target !== active && event.target !== opener && event.target !== document.body) listener.abort()
-          },
-          { signal: listener.signal },
-        )
-      }
+      saveFocus.track(notice, returnId)
       monthly.refreshAfterWrite(notice, fields)
     },
   })
-  const showEditor = view === 'wallet' || view === 'transactions'
   const [analyticsOrigin, setAnalyticsOrigin] = useState<{
     month: string
     category: Category | ''
@@ -107,27 +88,8 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     setDestination(null)
   }, [monthly.loading, destination])
 
-  useEffect(() => () => saveFocus.current?.listener.abort(), [])
-
-  useEffect(() => {
-    const attempt = saveFocus.current
-    if (!attempt) return
-    const eligible =
-      showEditor &&
-      attempt.view === view &&
-      monthly.query.afterWrite === attempt.notice &&
-      !attempt.listener.signal.aborted
-    if (eligible && monthly.loading) return
-    saveFocus.current = null
-    attempt.listener.abort()
-    if (!eligible) return
-    const row = !monthly.failed && document.getElementById(`entry-${attempt.returnId}`)?.closest('button')
-    const focus = row || document.getElementById('ledger-title') || document.getElementById('monthly-title')
-    focus?.focus()
-  }, [showEditor, view, monthly.query, monthly.loading, monthly.failed])
-
   function register(trigger: HTMLButtonElement) {
-    saveFocus.current?.listener.abort()
+    saveFocus.cancel()
     controller.openCreate(trigger)
   }
 

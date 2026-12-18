@@ -23,7 +23,7 @@ const wantBearerChallenge = "Bearer"
 
 const wantNoStore = "no-store"
 
-//nolint:gosec // G101: a.b.c is a deliberately unsigned synthetic Auth fixture.
+// a.b.c is a deliberately unsigned synthetic Auth fixture.
 const validBearerFixture = "Bearer a.b.c"
 
 const expenseJSON = `{"id":"41992281-26da-4400-89cc-52117832c18e","description":"Almoço","amountCents":1,` +

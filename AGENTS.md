@@ -17,11 +17,11 @@ Sistema visual: [docs/contexto/DESIGN.md](docs/contexto/DESIGN.md). Gate e deplo
 - `web/src/` (raiz): só `main.tsx`, `routes.ts` (toda leitura de URL) e `App.tsx`.
 - `web/src/auth/`: cliente Supabase, `useSession`, telas de acesso/callback.
 - `web/src/diagnostics/`: página `/diagnostico`, sem depender da API.
-- `web/src/finance/`: `api.ts`, `useMonthly.ts`, `useBalanceCount.ts`, `FinanceScreen.tsx`.
+- `web/src/finance/`: `api.ts`, `apiSchemas.ts` (schemas valibot), `useMonthly.ts`, `useBalanceCount.ts`, `useReportMotion.ts`, `FinanceScreen.tsx`.
 - `web/src/finance/model/`: lógica pura (categorias, dinheiro, datas, transação, leitura OFX,
   linhas de importação, UUID v5); sem React.
 - `web/src/finance/{shell,summary,chart,cards,settings,editor,import}/`: uma área da UI cada.
-- `web/src/ui/`: peças visuais genéricas (`Icon`, `Brand`, `Toast`, `classes.ts`, `motion.ts`).
+- `web/src/ui/`: peças visuais genéricas (`Icon`, `Brand`, `ReceiptArt`, `Toast`, `classes.ts`, `motion.ts`).
 - `web/src/styles/`: `index.css` (entrada Tailwind), `theme.css` (tokens), `fonts.css`.
 - `web/src/fonts/`: arquivos de fonte (e licenças) carregados por `styles/fonts.css`.
 - `web/tests/{unit,e2e,runners}/`: Vitest, jornadas Playwright, orquestradores.
@@ -44,11 +44,13 @@ cores fora do tema, leitura de URL fora de `routes.ts` e silenciar linter sem ju
 6. Preservar os seletores das jornadas E2E: ids (`monthly-title`, `ledger-title`, `period-reading-title`,
    `transaction-dialog`, `entry-<id>`, `category-<id>`, `confirmed-scope`, `summary-category`), classes
    `.stage .ledger .totals .report .balance-surface .auth-card`, `data-balance*`, textos em português
-   e o log `OK E2 PILOT: PASS`.
+   e o log `OK E2 PILOT: PASS`. Onde cada um é usado: `web/tests/e2e/journey-*.mjs`.
 7. Não relaxar as guardas de `scripts/local.ps1` nem a allowlist de Auth (`55321`/`57321` e `hostedAuthUrls`).
    Portas só em `local.ps1`.
-8. Tailwind só varre os globs de `@source` em `web/src/styles/index.css`; ao mover classes para
-   um `.ts` fora deles, adicione o glob ou o estilo some sem erro.
+8. Tailwind só varre os globs de `@source` em `web/src/styles/index.css`. Eles já cobrem
+   `web/src/**/*.{ts,tsx}`; classes em arquivos fora de `web/src/` exigem novo `@source`, senão o estilo
+   some sem erro. Não monte nomes de classe por interpolação (ex.: `` `bg-${cor}` ``): o Tailwind não
+   os encontra no código-fonte; use nomes completos.
 9. Respostas da API e do Auth passam por schema (`valibot`) antes de virar tipo.
 10. Mover arquivo = atualizar referências em `docs/`, `README.md`, `Makefile` e `scripts/` no mesmo commit.
 11. Commits: [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/) em português,
@@ -70,6 +72,7 @@ cores fora do tema, leitura de URL fora de `routes.ts` e silenciar linter sem ju
 
 - Setup: `make setup` (`BROWSER=0` pula o Chromium) ou só a web: `npm ci --prefix web`.
 - Gate completo, igual ao CI: `make check` (= `ci-go ci-web ci-repo`).
+- Gate incremental (só áreas alteradas): `make check-changed` (ou `node scripts/check-changed.mjs --dry-run`).
 - Só a web: `make ci-web` (prettier, ESLint com 0 avisos, `tsc`, Vitest com cobertura, `vite build`).
 - Web, no dia a dia (em `web/`): `npm run lint`, `npm run format`, `npm test`, `npm run test:watch`.
 - Go: `go -C api test ./...`, `go -C api vet ./...`; integração só compilando:
@@ -77,6 +80,8 @@ cores fora do tema, leitura de URL fora de `routes.ts` e silenciar linter sem ju
 - Com Docker e a stack Supabase local: `make integration`, `make test-sql`, `make smoke`,
   `make test-web`, `make test-web-stage2`, `make test-web-signup` (`ci-integration`, `ci-e2e` no CI).
 - Contraste de tema: `npm --prefix web run test:contrast`.
+- Mensagens de commit: `npm run lint:commits -- --from <base> --to <head>` (o job `commits` do PR roda esse comando).
+- Lint Go e pré-PR local: `make lint-go`, `make lint-ps`, `make lint-commits`, `make pre-pr` (`check` + `lint-ps` + `lint-commits`).
 - Imagem de deploy (exige Docker): `make ci-container` (build do `Dockerfile` + smoke da origem única).
 - Windows: com `core.autocrlf=true`, `gofmt -l` acusa CRLF; use checkout LF para `.go`
   (já forçado pelo `.gitattributes`).
@@ -91,8 +96,7 @@ cores fora do tema, leitura de URL fora de `routes.ts` e silenciar linter sem ju
 
 ## Hooks do Claude Code
 
-`.claude/settings.json` formata/corrige o arquivo editado (`gofmt`, `prettier`, `eslint --fix`). Ao
-parar, qualquer mudança em `web/` (inclusive arquivo não rastreado) roda `make ci-web` inteiro, e `.go`
-alterado roda `gofmt -l` nesses arquivos mais `go vet`/`go test` em `api/`. Se o hook devolver falhas,
+`.claude/settings.json` bloqueia `Edit`/`Write` em `supabase/migrations/` e `supabase/tests/` (`PreToolUse`: `.claude/hooks/pre-tool-guard.mjs`) e formata/corrige o arquivo editado (`PostToolUse`: `gofmt`, `prettier`, `eslint --fix`).
+O `Stop` roda o gate rápido incremental (`.claude/hooks/stop-gate.mjs`), só para o que mudou: em `web/` roda `format:check`, `lint`, `tsc --noEmit` e `vitest run` (sem cobertura nem build); em `.go` roda `gofmt -l`, `go vet` (normal e `-tags=integration`), compilação dos testes de integração e `go test ./...`; em `contracts/`, `scripts/`, `supabase/` ou `.claude/hooks/` roda `scripts/check-repo.ps1`. Se o hook devolver falhas,
 corrija antes de encerrar as que estão em arquivos que você criou ou alterou; falha em arquivo que você
 não tocou (ex.: rascunho não rastreado do usuário) se relata ao usuário, sem editar o arquivo.

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { selectors } from './selectors.mjs'
 
 export async function browseWalletPilotJourney(page, screenshots, item, origin) {
   const role = (type, name) => page.getByRole(type, { name, exact: true })
@@ -37,7 +38,7 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       { value, origin },
     )
   const category = page.getByLabel('Categoria do resumo', { exact: true })
-  const balance = value => page.locator('.totals dd').first().filter({ hasText: value }).waitFor()
+  const balance = value => page.locator(selectors.totalsValues).first().filter({ hasText: value }).waitFor()
   const chart = role('list', 'Movimentação por faixa de dias')
   const results = []
   const keyboard = []
@@ -200,7 +201,7 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       }
       await snap(`carteira-${suffix}`)
       if (width === 1280 && factor === 1) {
-        const first = await page.locator('.ledger li').first().boundingBox()
+        const first = await page.locator(selectors.ledgerRows).first().boundingBox()
         assert(first && first.y + first.height <= height, 'Primeira linha abaixo da dobra')
       }
       const details = page.locator('summary').filter({ hasText: 'Ver valores do gráfico' })
@@ -263,7 +264,7 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       await page.keyboard.press('Escape')
       await editor.waitFor({ state: 'hidden' })
       assert(await focus(register))
-      const rows = await page.locator('.ledger li').count()
+      const rows = await page.locator(selectors.ledgerRows).count()
       assert.equal(rows, extraRows + 3, 'O atalho deve ser testado com toda a lista longa')
       const { lines, contained } = await page.getByText(longDescription, { exact: true }).evaluate(node => {
         const range = document.createRange()
@@ -315,13 +316,13 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       await nav('Análises', 'Análises financeiras')
       await page.getByText('Estatísticas', { exact: true }).waitFor()
       await page.getByText('Maior total semanal: R$ 120,50', { exact: true }).waitFor()
-      assert.equal(await page.locator('.ledger').count(), 0)
+      assert.equal(await page.locator(selectors.ledger).count(), 0)
       await scale('Análises', suffix, factor)
       await snap(`analises-${suffix}`)
       await nav('Lançamentos', 'Lançamentos')
       await role('heading', 'Histórico do período').waitFor()
       await page.getByText('Exportação em breve', { exact: true }).waitFor()
-      assert.equal(await page.locator('.totals').count(), 0)
+      assert.equal(await page.locator(selectors.totals).count(), 0)
       await snap(`lancamentos-${suffix}`)
       const row = button(item.description)
       await row.press('Enter')

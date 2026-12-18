@@ -40,10 +40,25 @@ describe('getMonthly', () => {
     ['categoria de receita numa despesa', monthly([{ ...expense, categoryId: 'income-salary' }])],
     ['valor acima do contrato', monthly([{ ...expense, amountCents: 100000000 }])],
     ['id que não é UUID', monthly([{ ...expense, id: 'abc' }])],
+    ['campo extra no mês', { ...monthly(), extra: true }],
+    ['campo extra nos totais', { ...monthly(), totals: { ...monthly().totals, extraCents: 0 } }],
+    ['campo extra no lançamento', { ...monthly(), items: [{ ...expense, note: 'x' }] }],
     ['corpo vazio', null],
   ])('rejeita resposta com %s', async (_case, body) => {
     stubFetch(json(200, body))
     await expect(getMonthly(access(), '2026-12', '')).rejects.toThrow('Resposta mensal inesperada')
+  })
+
+  it('anexa o motivo em cause, sem mudar a mensagem', async () => {
+    stubFetch(json(200, { ...monthly(), extra: true }))
+    await expect(getMonthly(access(), '2026-12', '')).rejects.toMatchObject({
+      message: 'Resposta mensal inesperada',
+      cause: { nested: { extra: [expect.any(String)] } },
+    })
+    stubFetch(json(200, monthly([], '2026-11')))
+    await expect(getMonthly(access(), '2026-12', '')).rejects.toMatchObject({
+      cause: { status: 200, month: '2026-12', received: '2026-11' },
+    })
   })
 
   it('transforma status de erro em ApiError com o status', async () => {
@@ -73,9 +88,17 @@ describe('createTransaction', () => {
     ['valor diferente do enviado', { ...expense, amountCents: 1 }],
     ['outro id', { ...expense, id: income.id }],
     ['sem kind', { ...expense, kind: undefined }],
+    ['campo extra', { ...expense, ownerId: 'u' }],
   ])('não confirma a gravação com %s', async (_case, body) => {
     stubFetch(json(201, body))
     await expect(createTransaction(access(), expense)).rejects.toThrow('Gravação não confirmada')
+  })
+
+  it('aponta em cause os campos que o servidor devolveu diferentes', async () => {
+    stubFetch(json(201, { ...expense, amountCents: 1 }))
+    await expect(createTransaction(access(), expense)).rejects.toMatchObject({
+      cause: { status: 201, differing: ['amountCents'] },
+    })
   })
 })
 
@@ -93,6 +116,13 @@ describe('getTransaction', () => {
   ])('rejeita lançamento com %s', async (_case, body) => {
     stubFetch(json(200, body))
     await expect(getTransaction(access(), income.id)).rejects.toThrow('Lançamento inesperado')
+  })
+
+  it('diz em cause qual campo do lançamento não passa na regra local', async () => {
+    stubFetch(json(200, { ...income, occurredOn: '9999-12-31' }))
+    await expect(getTransaction(access(), income.id)).rejects.toMatchObject({
+      cause: { status: 200, idMatches: true, invalid: 'date' },
+    })
   })
 })
 
@@ -128,10 +158,25 @@ describe('comprovantes de operação (X-Operation-Id)', () => {
     ['outro método', { ...receipt(operation), method: 'DELETE' }],
     ['outro lançamento', { ...receipt(operation), id: income.id }],
     ['campo extra', { ...receipt(operation), status: 'ok' }],
+    ['operationId que não é UUID', { ...receipt(operation), operationId: 'op-1' }],
+    ['id que não é UUID', { ...receipt(operation), id: 'abc' }],
     ['corpo de lançamento', expense],
   ])('não confirma com %s', async (_case, body) => {
     stubFetch(json(200, body))
     await expect(verifyOperation(access(), operation)).rejects.toThrow('Operação não confirmada')
+  })
+
+  it('anexa o motivo em cause: issues do schema ou os campos divergentes', async () => {
+    stubFetch(json(200, { ...receipt(operation), operationId: 'abc' }))
+    await expect(verifyOperation(access(), operation)).rejects.toMatchObject({
+      message: 'Operação não confirmada',
+      cause: { nested: { operationId: [expect.any(String)] } },
+    })
+    stubFetch(json(200, { ...receipt(operation), method: 'DELETE' }))
+    await expect(verifyOperation(access(), operation)).rejects.toMatchObject({
+      message: 'Operação não confirmada',
+      cause: { status: 200, differing: ['method'] },
+    })
   })
 
   it('404 vira ApiError, sem confirmar nada', async () => {

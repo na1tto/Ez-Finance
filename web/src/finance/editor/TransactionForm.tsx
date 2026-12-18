@@ -2,18 +2,9 @@ import type { ChangeEvent, SubmitEvent } from 'react'
 import { categoriesFor } from '../model/categories'
 import { today } from '../model/dates'
 import type { Draft } from '../model/transaction'
-import {
-  destructiveOutline,
-  feedback,
-  field,
-  fields,
-  label,
-  notice,
-  primary,
-  secondary,
-  segmentOption,
-} from '../../ui/classes'
+import { feedback, field, fields, label, segmentOption } from '../../ui/classes'
 import { formatAmountInput } from './amountInput'
+import { FormActions } from './FormActions'
 import type { useTransactionEditor } from './useTransactionEditor'
 
 type Props = {
@@ -22,8 +13,8 @@ type Props = {
 
 // Formulário de criação/edição exibido dentro do diálogo do editor.
 export function TransactionForm({ controller }: Props) {
-  const { editor, draft, busy, error, pendingAction, change, choose } = controller
-  const { descriptionInput, submitButton, verifyButton } = controller.focus
+  const { draft, busy, error, pendingAction, change } = controller
+  const { descriptionInput } = controller.focus
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -67,16 +58,6 @@ export function TransactionForm({ controller }: Props) {
     }
     change('amount', value)
   }
-
-  const editing = editor.mode === 'edit'
-  const savingLabel =
-    pendingAction === 'create'
-      ? 'Tentar salvar novamente'
-      : editing
-        ? 'Salvar alterações'
-        : draft.kind === 'expense'
-          ? 'Salvar despesa'
-          : 'Salvar receita'
 
   return (
     <form className={`mt-4 ${fields}`} onSubmit={submit} autoComplete="off" noValidate aria-busy={Boolean(busy)}>
@@ -157,49 +138,7 @@ export function TransactionForm({ controller }: Props) {
           {error.message}
         </p>
       ) : null}
-      {pendingAction && <p className="text-sm text-(--muted)">Resolva a operação pendente para fechar o formulário.</p>}
-      <div className="flex flex-wrap gap-2">
-        {!pendingAction && (
-          <button
-            type="button"
-            className={`border-(--action-hover)! ${secondary}`}
-            disabled={Boolean(busy)}
-            onClick={() => choose({ action: 'reset' })}
-          >
-            Cancelar
-          </button>
-        )}
-        {pendingAction && pendingAction !== 'create' ? (
-          <button
-            type="button"
-            ref={verifyButton}
-            className={`${primary} flex-1`}
-            disabled={Boolean(busy)}
-            onClick={controller.verify}
-          >
-            {' '}
-            {busy || 'Verificar operação'}
-          </button>
-        ) : busy && busy !== 'Salvando…' ? (
-          <p className={notice} role="status">
-            {busy}
-          </p>
-        ) : (
-          <button className={`${primary} flex-1`} type="submit" ref={submitButton} disabled={Boolean(busy)}>
-            {busy || savingLabel}
-          </button>
-        )}
-      </div>
-      {editing && !pendingAction ? (
-        <button
-          type="button"
-          className={`${destructiveOutline} justify-self-start`}
-          disabled={Boolean(busy)}
-          onClick={() => choose({ action: 'delete' })}
-        >
-          Excluir lançamento
-        </button>
-      ) : null}
+      <FormActions controller={controller} />
     </form>
   )
 }

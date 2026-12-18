@@ -9,10 +9,23 @@ function In-Directory([string]$Directory, [scriptblock]$Action) {
     Push-Location -LiteralPath (Join-Path $script:RepoRoot $Directory)
     try { & $Action } finally { Pop-Location }
 }
+function Get-CurrentPowerShell {
+    # Re-run children with the shell that is running this script, not whatever pwsh is first on PATH.
+    $path = (Get-Process -Id $PID).Path
+    if (!$path) { throw 'Não foi possível localizar o executável do PowerShell atual.' }
+    return $path
+}
+function Remove-DevSecrets([string]$text) {
+    # Same redaction as integration/signup.ps1: JWTs, key/password/token assignments, KEY="..." lines, URL credentials.
+    $clean = $text -replace 'eyJ[\w-]*\.[\w-]*\.[\w-]*', '[redacted-jwt]'
+    $clean = $clean -replace '(?i)\b(password|apikey|api_key|key|token|token_hash|secret)=[^&\s"'']+', '$1=[redacted]'
+    $clean = $clean -replace '(?i)\b(\w*(?:KEY|SECRET|TOKEN|PASSWORD))="[^"\r\n]*"', '$1="[redacted]"'
+    return ($clean -replace '://[^/\s:@]+:[^/\s@]+@', '://[redacted]@')
+}
 function Test-Probe([string]$Mode) {
     $arguments = @('-NoLogo', '-NoProfile', '-File', (Join-Path $PSScriptRoot 'integration/run.ps1'))
     if ($Mode) { $arguments += "-$Mode" }
-    Invoke-Checked pwsh $arguments
+    Invoke-Checked (Get-CurrentPowerShell) $arguments
 }
 
 function Invoke-DevTask([string]$Task, [string]$Name) {
@@ -77,6 +90,12 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <task>
                 if (Test-Path -LiteralPath (Join-Path $script:RepoRoot 'node_modules/supabase/dist/supabase.js')) {
                     Invoke-LocalSupabase @('--version')
                 } else { Write-Host 'Supabase CLI local ausente; instale com make setup.' }
+                $cc = @('gcc','clang' | Where-Object { Get-Command $_ -CommandType Application -ErrorAction SilentlyContinue })
+                if ($cc.Count) {
+                    Write-Host ("CGO/-race: compilador C encontrado ({0}); use make check RACE=-race." -f ($cc -join ', '))
+                } else {
+                    Write-Host 'CGO/-race: gcc/clang ausente no PATH; make check RACE=-race requer um compilador C.'
+                }
             }
             test-helpers { Invoke-DevScript (Join-Path $PSScriptRoot 'test-helpers.ps1') }
             api { Invoke-DevScript (Join-Path $PSScriptRoot 'api-local.ps1') }
@@ -94,10 +113,21 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <task>
             }
             supabase-start {
                 $null = Get-LocalDockerEndpoint
-                # Capture stdout: the CLI prints keys and credential-bearing URLs there.
-                # Keep stderr attached for image downloads and startup progress.
-                $output = @(Invoke-LocalSupabase @('start'))
-                $output = $null
+                # Stream stdout through a bounded, redacted buffer: the CLI prints keys and
+                # credential-bearing URLs there, so nothing is printed unless start fails.
+                # Stderr stays attached for image downloads and startup progress.
+                $tail = [Collections.Generic.Queue[string]]::new()
+                try {
+                    Invoke-LocalSupabase @('start') | ForEach-Object {
+                        $tail.Enqueue((Remove-DevSecrets ([string]$_)))
+                        if ($tail.Count -gt 20) { $null = $tail.Dequeue() }
+                    }
+                } catch {
+                    Write-Host "supabase start falhou; últimas $($tail.Count) linhas de saída, sanitizadas:"
+                    foreach ($line in $tail) { Write-Host "  $line" }
+                    throw
+                }
+                $tail = $null
                 $null = Get-LocalStack -Gateway
                 Write-Host "Supabase $script:LocalProject iniciado. API local: $script:LocalAuthUrl"
             }
@@ -140,7 +170,7 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <task>
                     $env:EZ_WEB_TEST_PILOT = '1'
                     $pilotCompleted = $false
                     # The Node runner inherits stdout from the child PowerShell process.
-                    Invoke-Checked pwsh @('-NoLogo', '-NoProfile', '-File', (Join-Path $PSScriptRoot 'dev.ps1'), 'test-web-stage2') | ForEach-Object {
+                    Invoke-Checked (Get-CurrentPowerShell) @('-NoLogo', '-NoProfile', '-File', (Join-Path $PSScriptRoot 'dev.ps1'), 'test-web-stage2') | ForEach-Object {
                         if ($_ -ceq 'OK E2 PILOT: PASS') { $pilotCompleted = $true }
                         Write-Output $_
                     }

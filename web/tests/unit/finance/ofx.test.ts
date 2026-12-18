@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { decodeOfx, parseOfx } from '../../../src/finance/model/ofx'
 import { encode1252, ofxFile } from '../support/ofx'

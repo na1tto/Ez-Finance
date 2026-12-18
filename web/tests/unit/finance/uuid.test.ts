@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { importNamespace, uuidV5 } from '../../../src/finance/model/uuid'
 

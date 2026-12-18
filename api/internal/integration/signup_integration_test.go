@@ -75,7 +75,7 @@ func TestLocalSignupConfirmation(t *testing.T) {
 	month := today.Format("2006-01")
 	monthly := func(token string) signupResponse {
 		t.Helper()
-		//nolint:gosec // G704: api.URL points to the local httptest server created above.
+		// api.URL points to the local httptest server created above.
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, api.URL+"/v1/monthly?month="+month, nil)
 		if err != nil {
 			t.Fatal("cannot prepare monthly request")
@@ -83,7 +83,7 @@ func TestLocalSignupConfirmation(t *testing.T) {
 		if token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
-		//nolint:gosec // G704: the monthly request stays on the httptest origin.
+		// the monthly request stays on the httptest origin.
 		res, err := client.Do(req)
 		if err != nil {
 			t.Fatal("monthly API request failed")
@@ -292,7 +292,7 @@ func signupLogin(ctx context.Context, c *http.Client, base, key, email, password
 	return signupHTTP(ctx, c, http.MethodPost, base+"/token?grant_type=password", body, key)
 }
 func signupHTTP(ctx context.Context, c *http.Client, method, endpoint string, body []byte, key string) signupResponse {
-	//nolint:gosec // G704: the dedicated integration runner supplies the isolated Auth and Mailpit origins.
+	// the dedicated integration runner supplies the isolated Auth and Mailpit origins.
 	req, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return signupResponse{}
@@ -302,7 +302,7 @@ func signupHTTP(ctx context.Context, c *http.Client, method, endpoint string, bo
 	if strings.Contains(req.URL.Path, "/admin/") {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
-	//nolint:gosec // G704: all callers use the isolated fixture origins and redirects are disabled.
+	// all callers use the isolated fixture origins and redirects are disabled.
 	res, err := c.Do(req)
 	if err != nil {
 		return signupResponse{}

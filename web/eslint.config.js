@@ -24,7 +24,8 @@ const areaImports = {
 // Cores só em styles/theme.css, por função: nada de hex nem funções de cor no código TS/TSX.
 const colorLiteral =
   '/#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\\w-])|\\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(/'
-const colorMessage = 'Cores ficam em styles/theme.css como variáveis por função.'
+const colorMessage =
+  'Cores ficam em styles/theme.css como variáveis por função; par novo de cores entra em `npm --prefix web run test:contrast`.'
 const colorRules = [
   { selector: `Literal[value=${colorLiteral}]`, message: colorMessage },
   { selector: `TemplateElement[value.raw=${colorLiteral}]`, message: colorMessage },
@@ -85,8 +86,28 @@ export default tseslint.config(
     rules: { 'no-restricted-syntax': ['error', ...colorRules] },
   },
   {
-    files: ['src/ui/**/*.{ts,tsx}', 'src/finance/model/**/*.ts'],
+    files: ['src/ui/**/*.{ts,tsx}'],
     rules: { 'no-restricted-imports': ['error', areaImports] },
+  },
+  {
+    // Lógica pura: sem React e sem peças visuais, além das fronteiras de área.
+    files: ['src/finance/model/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: 'react', message: 'finance/model/ é lógica pura, sem React.' },
+            { name: 'react-dom', message: 'finance/model/ é lógica pura, sem React.' },
+          ],
+          patterns: [
+            ...areaImports.patterns,
+            { regex: '^react(-dom)?/', message: 'finance/model/ é lógica pura, sem React.' },
+            { regex: '(^|/)ui(/|$)', message: 'finance/model/ não depende de peças visuais (ui/).' },
+          ],
+        },
+      ],
+    },
   },
   {
     // A página de diagnóstico funciona sem a API e sem sessão.

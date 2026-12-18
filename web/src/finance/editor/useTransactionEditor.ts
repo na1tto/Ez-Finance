@@ -1,18 +1,16 @@
 import { useRef, useState } from 'react'
-import { getTransaction } from '../api'
-import { today } from '../model/dates'
-import { draftFromItem, emptyTransaction, normalizeTransaction, type Draft } from '../model/transaction'
+import { draftFromItem, emptyTransaction, type Draft } from '../model/transaction'
 import {
   busyLabel,
   describeFailure,
   failureStatus,
   isAborted,
-  newOperation,
   submitMutation,
   type Mutation,
   type Saved,
 } from './mutation'
 import type { Confirmation, Editor } from './editorState'
+import { decide, deletion, isInvalid, prepareSubmission, readEditor } from './submission'
 import { useEditorDraft } from './useEditorDraft'
 import { useEditorFocus, type FocusTarget } from './useEditorFocus'
 import { useUnloadGuard } from './useUnloadGuard'
@@ -64,15 +62,13 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     const signal = AbortSignal.any([controller.signal, lifetime])
     setEditor({ mode: 'loading', id })
     try {
-      const item = await getTransaction({ token, signal }, id)
-      if (signal.aborted) return
-      nextFocus.current = 'form'
-      form.load(draftFromItem(item))
-      setEditor({ mode: 'edit', item })
-    } catch (reason) {
-      const status = failureStatus(reason, signal, () => expire(token))
-      if (status === null) return
-      setEditor({ mode: 'error', id, unavailable: status === 404 })
+      const next = await readEditor({ token, expire }, signal, id)
+      if (!next) return
+      if (next.mode === 'edit') {
+        nextFocus.current = 'form'
+        form.load(draftFromItem(next.item))
+      }
+      setEditor(next)
     } finally {
       if (reading.current === controller) reading.current = null
     }
@@ -80,13 +76,11 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
 
   function choose(action: Confirmation) {
     if (flight.current || lifetime.aborted) return
-    if ((action.action === 'leave' || action.action === 'reset') && pending) return
-    if (action.action === 'open' && editor.mode === 'edit' && editor.item.id === action.id) {
-      if (pending) verifyButton.current?.focus()
-      else descriptionInput.current?.focus()
-      return
-    }
-    if (action.action === 'delete' || protectedDraft) setConfirmation(action)
+    const decision = decide(action, editor, Boolean(pending), protectedDraft)
+    if (decision === 'ignore') return
+    if (decision === 'focus-verify') verifyButton.current?.focus()
+    else if (decision === 'focus-form') descriptionInput.current?.focus()
+    else if (decision === 'confirm') setConfirmation(action)
     else proceed(action)
   }
 
@@ -110,26 +104,29 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
         onClose()
         break
       case 'delete':
-        if (editor.mode === 'edit' && !pending)
-          void run({ action: 'delete', operation: newOperation(editor.item.id, 'DELETE') })
+        runDeletion()
     }
   }
 
   function save(): keyof Draft | undefined {
-    if (flight.current || lifetime.aborted || (editor.mode !== 'create' && editor.mode !== 'edit')) return
+    if (flight.current || lifetime.aborted) return
     if (pending) {
       if (pending.action === 'create') void run(pending)
       return
     }
-    const body = normalizeTransaction(draft, today())
-    if ('field' in body) {
-      setError(body)
-      return body.field
+    const result = prepareSubmission(editor, draft)
+    if (!result) return
+    if (isInvalid(result)) {
+      setError(result)
+      return result.field
     }
-    void (editor.mode === 'edit'
-      ? run({ action: 'update', operation: newOperation(editor.item.id, 'PUT'), body })
-      : run({ action: 'create', item: { id: crypto.randomUUID(), ...body } }))
+    void run(result)
     return undefined
+  }
+
+  function runDeletion() {
+    const mutation = deletion(editor, Boolean(pending))
+    if (mutation) void run(mutation)
   }
 
   async function run(mutation: Mutation, verify = false) {

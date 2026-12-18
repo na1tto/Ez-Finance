@@ -8,7 +8,7 @@ O Ez-Finance é uma aplicação web de finanças pessoais. A pessoa usuária reg
 
 | Aspecto | Implementação |
 | --- | --- |
-| Produto | Login por e-mail e senha; cadastro com confirmação por e-mail (aberto no Supabase local; fechado, por convite, no hospedado); CRUD de lançamentos; resumo mensal com filtro por categoria; gráfico por faixa de dias; telas "Cartões" e "Configurações" apenas ilustrativas. |
+| Produto | Login por e-mail e senha; cadastro com confirmação por e-mail (aberto no Supabase local; fechado, por convite, no hospedado); CRUD de lançamentos; importação de extrato OFX com prévia antes de gravar (seção 6); resumo mensal com filtro por categoria; gráfico por faixa de dias; telas "Cartões" e "Configurações" apenas ilustrativas. |
 | Backend | Um binário Go 1.26 (`api/cmd/api`), Chi v5, `database/sql` + `lib/pq`, sem ORM. |
 | Frontend | SPA React 19 + TypeScript 5.7 + Vite 8 + Tailwind CSS 4; respostas validadas com `valibot`. |
 | Auth e banco | Supabase: GoTrue para sessão e PostgreSQL 17 com RLS. Local pelo CLI 2.120.0 (projeto `ez-finance-go`). |
@@ -30,7 +30,7 @@ O Ez-Finance é uma aplicação web de finanças pessoais. A pessoa usuária reg
 │       ├── env/                 Variáveis de ambiente e leitura de api/.env
 │       └── integration/         Testes HTTP + Supabase local (tag "integration")
 ├── web/
-│   ├── src/                     SPA (ver seção 5)
+│   ├── src/                     SPA (ver seção 6)
 │   └── tests/                   unit/ (Vitest), e2e/ (Playwright), runners/
 ├── supabase/                    config.toml, migrations, testes pgTAP, template de e-mail, SHA256SUMS
 ├── contracts/openapi.yaml       Contrato HTTP público (mantido à mão)
@@ -138,7 +138,7 @@ Tempos: verificação de sessão 2 s; operação financeira 5 s; prontidão 2 s;
 - **Rascunho:** não é cache nem estado persistido, e não altera o resumo.
 - **Importação de extrato OFX:** acontece só no navegador e não muda a API, o contrato nem o banco. Em Registrar → "Importar extrato", `useStatementImport` lê o arquivo (até 2 MB), `finance/model/ofx` o interpreta e `statementImport` o transforma em linhas. Cada linha recebe um UUID v5 derivado do usuário, do banco, da conta e do FITID, então reenviar o mesmo extrato gera os mesmos ids. A prévia consulta `GET /v1/monthly` dos meses cobertos (no máximo 13) e marca como "Já importado" o que já existe; um FITID que se repete no mesmo arquivo só é enviado na primeira ocorrência, e as demais aparecem como "Repetida no extrato"; datas futuras e valores ou datas inválidos ficam bloqueados. Ao confirmar, as linhas selecionadas seguem uma a uma por `createTransaction` (`POST /v1/expenses` ou `/v1/incomes`), sem concorrência. Um 400 ou 409 marca só aquela linha; um 401 expira a sessão; qualquer outra falha interrompe, e "Tentar de novo" reenvia apenas as pendentes, de forma idempotente pelo mesmo id. Fechar o diálogo por qualquer caminho, inclusive salvando um lançamento manual, descarta a prévia; se a importação já tinha criado lançamentos, o mês é relido e o toast anuncia quantos.
 
-**Estilo e acessibilidade.** Tailwind 4 com variáveis CSS (`bg-(--paper)`); tokens definidos em `theme.css` e descritos em [DESIGN.md](DESIGN.md). O contraste é validado por `npm --prefix web run test:contrast`. Foco visível, `prefers-reduced-motion`, alvos de 44 px e ausência de rolagem horizontal até 320 px e zoom de 200% são verificados nas jornadas Playwright.
+**Estilo e acessibilidade.** Tailwind 4 com variáveis CSS (`bg-(--paper)`); `web/src/styles/theme.css` é a fonte de verdade dos nomes e valores dos tokens, descritos em [DESIGN.md](DESIGN.md). O contraste é validado por `npm --prefix web run test:contrast`. Foco visível, `prefers-reduced-motion`, alvos de 44 px e ausência de rolagem horizontal até 320 px e zoom de 200% são verificados nas jornadas Playwright.
 
 ## 7. Contrato HTTP
 

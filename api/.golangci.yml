@@ -98,6 +98,33 @@ linters:
               desc: A persistência pertence ao adaptador de banco.
             - pkg: github.com/lib/pq
               desc: A persistência pertence ao adaptador de banco.
+        auth:
+          files: ["**/internal/auth/*.go"]
+          deny:
+            - pkg: ez-finance/api/internal/httpapi
+              desc: A sessão é validada sem conhecer os handlers; httpapi usa auth.
+            - pkg: ez-finance/api/internal/db
+              desc: A validação de sessão não acessa o banco.
+            - pkg: ez-finance/api/internal/server
+              desc: server compõe auth, não o contrário.
+        receipts:
+          files: ["**/internal/receipts/*.go"]
+          deny:
+            - pkg: ez-finance/api/internal/httpapi
+              desc: O registro de comprovantes não conhece HTTP; httpapi usa receipts.
+            - pkg: ez-finance/api/internal/db
+              desc: O registro de comprovantes fica em memória, fora do adaptador de banco.
+            - pkg: ez-finance/api/internal/server
+              desc: server compõe receipts, não o contrário.
+        env:
+          files: ["**/internal/env/*.go"]
+          deny:
+            - pkg: ez-finance/api/internal/httpapi
+              desc: A leitura do ambiente não conhece HTTP.
+            - pkg: ez-finance/api/internal/db
+              desc: A leitura do ambiente não acessa o banco.
+            - pkg: ez-finance/api/internal/server
+              desc: server lê o ambiente, não o contrário.
   exclusions:
     rules:
       # As jornadas de teste mantêm a preparação e as asserções juntas.
@@ -106,3 +133,8 @@ linters:
       - path: _test\.go$
         linters: [revive]
         text: file-length-limit
+      # G704 (SSRF) e G101 (credenciais) acusam clientes HTTP de teste e fixtures falsas;
+      # o código de produção continua sob gosec sem exceção.
+      - path: _test\.go$
+        linters: [gosec]
+        text: "G704|G101"
