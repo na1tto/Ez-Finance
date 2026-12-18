@@ -78,10 +78,14 @@ web:
 	@$(LOCAL) web
 
 # Gate
-.PHONY: check pre-pr ci-go ci-web ci-repo ci-security ci-security-go ci-container format test-helpers verify-go-modules lint-go lint-commits lint-ps typecheck-web test test-api test-web-unit build build-api build-web
+.PHONY: check check-changed pre-pr ci-go ci-web ci-repo ci-security ci-security-go ci-container format test-helpers verify-go-modules lint-go lint-commits lint-ps typecheck-web test test-api test-web-unit build build-api build-web
 
 # Executar as verificações offline.
 check: ci-go ci-web ci-repo
+
+# Executar o gate local apenas para as áreas alteradas.
+check-changed:
+	node scripts/check-changed.mjs
 
 # Executar o gate local completo antes de abrir PR (offline + PSScriptAnalyzer + commitlint).
 pre-pr: check lint-ps lint-commits

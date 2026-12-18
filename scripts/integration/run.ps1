@@ -1,4 +1,4 @@
-#requires -Version 7.2
+﻿#requires -Version 7.2
 <#
 From the repo root, with the local Supabase stack running:
   pwsh -NoProfile -File scripts/integration/run.ps1
@@ -74,6 +74,14 @@ COMMIT;
 "@
     Write-Host "Removed fixtures for $run."
 }
+$lockPath = Join-Path ([IO.Path]::GetTempPath()) "ez-finance-integration-$script:LocalProject.lock"
+$lock = $null
+try {
+    $lock = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+} catch [IO.IOException] {
+    throw "Já existe uma execução de integração em andamento (lock em $lockPath). Aguarde a conclusão antes de iniciar outra."
+}
+try {
 if ($manual) {
     if ($httpProbe) { Remove-ExpenseFixture } else { Remove-Fixture }
     return
@@ -149,4 +157,7 @@ COMMIT;
     if ($created) {
         if ($httpProbe) { Remove-ExpenseFixture } else { Remove-Fixture }
     }
+}
+} finally {
+    if ($lock) { $lock.Dispose() }
 }

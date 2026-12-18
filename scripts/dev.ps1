@@ -90,6 +90,12 @@ PowerShell alternative: pwsh -NoProfile -File scripts/dev.ps1 <task>
                 if (Test-Path -LiteralPath (Join-Path $script:RepoRoot 'node_modules/supabase/dist/supabase.js')) {
                     Invoke-LocalSupabase @('--version')
                 } else { Write-Host 'Supabase CLI local ausente; instale com make setup.' }
+                $cc = @('gcc','clang' | Where-Object { Get-Command $_ -CommandType Application -ErrorAction SilentlyContinue })
+                if ($cc.Count) {
+                    Write-Host ("CGO/-race: compilador C encontrado ({0}); use make check RACE=-race." -f ($cc -join ', '))
+                } else {
+                    Write-Host 'CGO/-race: gcc/clang ausente no PATH; make check RACE=-race requer um compilador C.'
+                }
             }
             test-helpers { Invoke-DevScript (Join-Path $PSScriptRoot 'test-helpers.ps1') }
             api { Invoke-DevScript (Join-Path $PSScriptRoot 'api-local.ps1') }

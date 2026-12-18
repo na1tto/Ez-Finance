@@ -72,6 +72,7 @@ cores fora do tema, leitura de URL fora de `routes.ts` e silenciar linter sem ju
 
 - Setup: `make setup` (`BROWSER=0` pula o Chromium) ou só a web: `npm ci --prefix web`.
 - Gate completo, igual ao CI: `make check` (= `ci-go ci-web ci-repo`).
+- Gate incremental (só áreas alteradas): `make check-changed` (ou `node scripts/check-changed.mjs --dry-run`).
 - Só a web: `make ci-web` (prettier, ESLint com 0 avisos, `tsc`, Vitest com cobertura, `vite build`).
 - Web, no dia a dia (em `web/`): `npm run lint`, `npm run format`, `npm test`, `npm run test:watch`.
 - Go: `go -C api test ./...`, `go -C api vet ./...`; integração só compilando:
