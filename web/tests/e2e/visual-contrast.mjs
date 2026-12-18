@@ -10,7 +10,8 @@ try {
   await page.addStyleTag({ content: await readFile(new URL('../../src/styles/theme.css', import.meta.url), 'utf8') })
   const groups = [
     ['ink body-ink muted action-hover link', 'paper canvas wash hover', 4.5],
-    ['paper', 'action action-hover', 4.5],
+    // Includes the destructive button label, at rest and on hover.
+    ['paper', 'action action-hover error-text error-hover', 4.5],
     // The retry button inherits the alert ink, including hover and press.
     ['error-text', 'paper error-paper wash hover', 4.5],
     ['balance-ink balance-accent', 'balance action-hover', 4.5],
