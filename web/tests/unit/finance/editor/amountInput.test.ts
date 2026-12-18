@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { formatAmountInput, type AmountInput } from '../../../../src/finance/editor/amountInput'
 

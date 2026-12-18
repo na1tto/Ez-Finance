@@ -1,6 +1,7 @@
-import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
+import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { client, signupClient, storageKey } from './client'
+import { client, signupClient } from './client'
+import { confirmationBlocker, exchangeConfirmation, isTransientAuthError, revokeLocalSession } from './sessionHelpers'
 import { signUpWithConfirmation, type AuthResult } from './signup'
 
 export type { AuthResult } from './signup'
@@ -59,22 +60,10 @@ export function useSession() {
     setVerified(null)
     setFailure('')
     setInitialized(false)
-    let warning = ''
-    try {
-      const { error } = await client.auth.signOut({ scope: 'local' })
-      if (error) warning = 'A revogação remota não foi confirmada.'
-    } catch {
-      warning = 'A revogação remota não foi confirmada.'
-    } finally {
-      try {
-        localStorage.removeItem(storageKey)
-      } catch {
-        warning = 'O navegador não permitiu limpar o armazenamento.'
-      }
-      signingOut.current = false
-      setFailure([message, warning].filter(Boolean).join(' '))
-      setInitialized(true)
-    }
+    const warning = await revokeLocalSession()
+    signingOut.current = false
+    setFailure([message, warning].filter(Boolean).join(' '))
+    setInitialized(true)
   }, [])
 
   const expire = useCallback(
@@ -93,34 +82,15 @@ export function useSession() {
   }, [])
 
   const verify = useCallback(async (tokenHash: string, type: string): Promise<AuthResult> => {
-    if (!client || type !== 'email' || !tokenHash)
-      return { kind: 'error', message: 'O link de confirmação é inválido ou expirou.' }
-    if (current.current) return { kind: 'error', message: 'Saia da conta atual antes de confirmar outro endereço.' }
-    await client.auth.getSession()
-    const saved = localStorage.getItem(storageKey)
-    if (saved)
-      return {
-        kind: 'error',
-        message:
-          'Há uma sessão anterior neste navegador. Saia antes de confirmar outro endereço; nenhum usuário será substituído.',
-      }
+    const blocked = await confirmationBlocker(tokenHash, type, Boolean(current.current))
+    if (blocked) return blocked
     const revision = ++authRevision.current
     let confirmed = false
     try {
       confirmationActive.current = true
       suppressAuthEvent.current = true
-      const { data, error } = await client.auth.verifyOtp({ token_hash: tokenHash, type: 'email' })
-      if (error || !data.user || revision !== authRevision.current)
-        return {
-          kind: 'error',
-          message: 'O link é inválido, expirou ou já foi utilizado. Solicite uma nova confirmação.',
-        }
-      const session = data.session ?? (await client.auth.getSession()).data.session
-      if (!session || session.user.id !== data.user.id)
-        return {
-          kind: 'error',
-          message: 'O e-mail foi confirmado, mas a sessão não corresponde ao endereço confirmado. Entre manualmente.',
-        }
+      const session = await exchangeConfirmation(tokenHash, () => revision !== authRevision.current)
+      if ('kind' in session) return session
       confirmed = true
       setFailure('')
       const next = { session, lifetime: new AbortController(), epoch: ++epoch.current }
@@ -134,7 +104,7 @@ export function useSession() {
       if (suppressAuthEvent.current) {
         suppressAuthEvent.current = false
         confirmationActive.current = false
-        if (confirmed && !current.current) {
+        if (client && confirmed && !current.current) {
           try {
             const session = (await client.auth.getSession()).data.session
             if (session) {
@@ -161,10 +131,7 @@ export function useSession() {
           return
         if (!error && data.user.id === current.current.session.user.id) {
           setVerified(candidateLifetime)
-        } else if (
-          error &&
-          (isAuthRetryableFetchError(error) || (error.status ?? 0) >= 500 || !error.status || error.status === 429)
-        ) {
+        } else if (error && isTransientAuthError(error)) {
           setFailure('Não foi possível verificar a sessão. Tente novamente.')
         } else {
           void signOut('Entre novamente para continuar.')

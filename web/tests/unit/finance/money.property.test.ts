@@ -1,3 +1,4 @@
+// @vitest-environment node
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { amountText, balanceSign, money, parseAmount } from '../../../src/finance/model/money'
