@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -137,4 +140,37 @@ func TestLoadSessionVerifier(t *testing.T) {
 			t.Fatalf("degraded config: verifier=%v err=%v", sessions, err)
 		}
 	})
+}
+
+func TestServeHTTPNamesListenFailureBySetting(t *testing.T) {
+	occupied, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = occupied.Close() })
+	addr := occupied.Addr().String()
+
+	err = serveHTTP(context.Background(), &http.Server{Addr: addr, ReadHeaderTimeout: time.Second}, "API_ADDR")
+	if err == nil || err.Error() != "API_ADDR: could not start HTTP listener" || strings.Contains(err.Error(), addr) {
+		t.Fatalf("serveHTTP() error = %v, want a sanitized listener error", err)
+	}
+}
+
+func TestServeHTTPShutsDownWhenContextEnds(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	httpServer := &http.Server{Addr: "127.0.0.1:0", ReadHeaderTimeout: time.Second}
+	done := make(chan error, 1)
+	go func() { done <- serveHTTP(ctx, httpServer, "API_ADDR") }()
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("serveHTTP() error = %v, want graceful shutdown", err)
+		}
+	case <-time.After(shutdownTimeout + time.Second):
+		t.Fatal("serveHTTP did not return after the context ended")
+	}
+	if err := httpServer.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		t.Fatalf("server reused after shutdown: %v", err)
+	}
 }

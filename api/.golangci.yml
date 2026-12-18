@@ -106,3 +106,8 @@ linters:
       - path: _test\.go$
         linters: [revive]
         text: file-length-limit
+      # G704 (SSRF) e G101 (credenciais) acusam clientes HTTP de teste e fixtures falsas;
+      # o código de produção continua sob gosec sem exceção.
+      - path: _test\.go$
+        linters: [gosec]
+        text: "G704|G101"
