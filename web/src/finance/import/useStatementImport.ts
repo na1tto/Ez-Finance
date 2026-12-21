@@ -4,7 +4,8 @@ import { today } from '../model/dates'
 import { decodeOfx, parseOfx } from '../model/ofx'
 import { buildImportRows, defaultCategory, monthsCovered } from '../model/statementImport'
 import type { Category } from '../model/categories'
-import { isAborted, isPending, runImport, type PreviewRow } from './importRun'
+import type { Item } from '../model/transaction'
+import { isAborted, isPending, retryRateLimited, runImport, sleep, type PreviewRow, type Wait } from './importRun'
 
 export type { PreviewRow } from './importRun'
 export type ImportPhase = 'idle' | 'reading' | 'preview' | 'saving' | 'review'
@@ -18,6 +19,8 @@ type Options = {
   onImported: (count: number) => void
   /** A importação terminou e o diálogo pode fechar. */
   onFinished: () => void
+  /** Espera entre tentativas depois de um 429; injetável nos testes. */
+  wait?: Wait
 }
 
 const maximumBytes = 2_097_152
@@ -28,7 +31,7 @@ const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(mo
 const monthSpan = (months: string[]) =>
   months.length === 0 ? 0 : monthIndex(months.at(-1) ?? '') - monthIndex(months.at(0) ?? '') + 1
 
-export function useStatementImport({ token, lifetime, expire, userId, onImported, onFinished }: Options) {
+export function useStatementImport({ token, lifetime, expire, userId, onImported, onFinished, wait = sleep }: Options) {
   const [mode, setMode] = useState<'manual' | 'import'>('manual')
   const [phase, setPhase] = useState<ImportPhase>('idle')
   const [rows, setRows] = useState<PreviewRow[]>([])
@@ -95,7 +98,7 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
       setPhase('reading')
       const known = new Set<string>()
       for (const month of months) {
-        const data = await getMonthly({ token, signal }, month, '')
+        const data = await retryRateLimited(() => getMonthly({ token, signal }, month, ''), signal, wait)
         for (const item of data.items) known.add(item.id)
       }
       if (isAborted(signal)) return
@@ -144,7 +147,8 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
       unannounced.current = current.filter(row => row.outcome === 'created').length
       setProgress({ done: unannounced.current, total })
     }
-    const end = await runImport(current, item => createTransaction({ token, signal }, item), mark, signal)
+    const send = (item: Item) => createTransaction({ token, signal }, item)
+    const end = await runImport(current, send, mark, signal, wait)
     if (controller.current === own) flight.current = false
     if (end === 'aborted') return
     const created = current.filter(row => row.outcome === 'created').length

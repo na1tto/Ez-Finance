@@ -42,7 +42,12 @@ export async function submitMutation(
 
 // Uma rejeição definitiva descarta a tentativa. Qualquer outra falha mantém a mutação
 // pendente, para repetir com os mesmos dados ou verificar o resultado.
+// 429 chega antes de a API ler o corpo: nada foi gravado e a tentativa pode ser descartada.
+// Com verificação ou operação pendente, a escrita anterior segue incerta e não se descarta.
 export function describeFailure(mutation: Mutation, status: number, verify: boolean, hasPending: boolean) {
+  if (!verify && !hasPending && status === 429) {
+    return { pending: false, message: 'Muitas requisições em sequência. Aguarde alguns segundos e tente novamente.' }
+  }
   if (!verify && !hasPending && (status === 400 || status === 404 || status === 401)) {
     return {
       pending: false,

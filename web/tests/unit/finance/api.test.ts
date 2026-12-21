@@ -9,7 +9,7 @@ import {
   type Operation,
 } from '../../../src/finance/api'
 import { access, expense, income, monthly } from '../support/fixtures'
-import { json, stubFetch } from '../support/http'
+import { json, limited, stubFetch } from '../support/http'
 
 const operation: Operation = { id: expense.id, operationId: '0f1e2d3c-4b5a-4968-8776-655443322110', method: 'PUT' }
 const receipt = (op: Operation) => ({ id: op.id, operationId: op.operationId, method: op.method })
@@ -182,5 +182,41 @@ describe('comprovantes de operação (X-Operation-Id)', () => {
   it('404 vira ApiError, sem confirmar nada', async () => {
     stubFetch(json(404, { code: 'not_found' }))
     await expect(verifyOperation(access(), operation)).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('ApiError com Retry-After', () => {
+  it('guarda os segundos pedidos no 429', async () => {
+    stubFetch(limited('3'))
+    const failure = getMonthly(access(), '2026-12', '')
+    await expect(failure).rejects.toBeInstanceOf(ApiError)
+    await expect(failure).rejects.toMatchObject({ status: 429, retryAfterSeconds: 3 })
+  })
+
+  it('lê o Retry-After também na gravação', async () => {
+    stubFetch(limited('30'))
+    await expect(createTransaction(access(), expense)).rejects.toMatchObject({ status: 429, retryAfterSeconds: 30 })
+  })
+
+  it.each([
+    ['ausente', undefined],
+    ['zero', '0'],
+    ['negativo', '-1'],
+    ['texto', 'abc'],
+    ['fração', '1.5'],
+    ['data HTTP', 'Wed, 21 Oct 2026 07:28:00 GMT'],
+    ['acima do inteiro seguro', '9007199254740993'],
+  ])('ignora Retry-After %s', async (_case, header) => {
+    stubFetch(limited(header))
+    const reason: unknown = await getMonthly(access(), '2026-12', '').catch((error: unknown) => error)
+    expect(reason).toBeInstanceOf(ApiError)
+    expect(reason).toMatchObject({ status: 429 })
+    expect((reason as ApiError).retryAfterSeconds).toBeUndefined()
+  })
+
+  it('não exige Retry-After nos demais erros', async () => {
+    stubFetch(json(503, {}))
+    const reason: unknown = await getMonthly(access(), '2026-12', '').catch((error: unknown) => error)
+    expect(reason).toMatchObject({ status: 503, retryAfterSeconds: undefined })
   })
 })

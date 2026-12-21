@@ -6,6 +6,17 @@ type Reply = Response | Error | ((call: Call) => Response | Error)
 export const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
+/** 429 da API: recusado antes de ler o corpo, com Retry-After opcional. */
+export const limited = (retryAfter?: string) =>
+  new Response(JSON.stringify({ code: 'rate_limited' }), {
+    status: 429,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      ...(retryAfter === undefined ? {} : { 'Retry-After': retryAfter }),
+    },
+  })
+
 /** Resposta que nunca chega ao navegador (ex.: conexão perdida depois do commit no servidor). */
 export const lost = () => new TypeError('Failed to fetch')
 

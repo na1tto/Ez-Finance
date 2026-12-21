@@ -145,6 +145,7 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 code: conflict
+        '429': {$ref: '#/components/responses/RateLimited'}
         '503':
           description: Serviço indisponível
           content:
@@ -173,6 +174,7 @@ paths:
         '400': {$ref: '#/components/responses/InvalidInput'}
         '401': {$ref: '#/components/responses/InvalidSession'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /v1/transactions/{id}:
     parameters:
@@ -211,6 +213,7 @@ paths:
         '400': {$ref: '#/components/responses/InvalidInput'}
         '401': {$ref: '#/components/responses/InvalidSession'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
         '503': {$ref: '#/components/responses/Unavailable'}
     put:
       summary: Substituir os campos editáveis do lançamento
@@ -233,6 +236,7 @@ paths:
         '401': {$ref: '#/components/responses/InvalidSession'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
         '503': {$ref: '#/components/responses/Unavailable'}
     delete:
       summary: Excluir lançamento e retornar comprovante
@@ -247,6 +251,7 @@ paths:
         '401': {$ref: '#/components/responses/InvalidSession'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /v1/monthly:
     get:
@@ -319,6 +324,7 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 code: invalid_session
+        '429': {$ref: '#/components/responses/RateLimited'}
         '503':
           description: Serviço indisponível
           content:
@@ -378,6 +384,18 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
           example: {code: unavailable}
+    RateLimited:
+      description: >-
+        Limite de requisições excedido, por IP antes da sessão ou por titular (leitura ou escrita)
+        depois dela. Nada foi lido nem gravado; repita só após Retry-After.
+      headers:
+        Retry-After:
+          description: Segundos inteiros até a próxima tentativa, no mínimo 1.
+          schema: {type: integer, minimum: 1}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/RateLimitedError'}
+          example: {code: rate_limited}
   securitySchemes:
     Supabase:
       type: http
@@ -571,3 +589,13 @@ components:
             - conflict
             - unavailable
             - not_found
+    RateLimitedError:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
+            - rate_limited

@@ -94,7 +94,7 @@ O smoke do job `container` confere: imagem sem shell e não root, `/v1` sempre n
 | Classe | Valores e regras |
 | --- | --- |
 | Públicos no build web | `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLIC_KEY` são incorporados ao bundle; mudar exige novo build. Nunca coloque credencial administrativa, senha ou token de sessão em `VITE_*`. |
-| Runtime da API, não secretos | `SUPABASE_URL`, `SUPABASE_PUBLIC_KEY`, `API_ADDR`, `WEB_DIR`, `DB_MAX_OPEN`, `DB_MAX_IDLE`, `DB_MAX_IDLE_TIME`. |
+| Runtime da API, não secretos | `SUPABASE_URL`, `SUPABASE_PUBLIC_KEY`, `API_ADDR`, `WEB_DIR`, `DB_MAX_OPEN`, `DB_MAX_IDLE`, `DB_MAX_IDLE_TIME`, `TRUSTED_PROXY_HOPS`, `RATE_LIMIT_IP_PER_MIN`, `RATE_LIMIT_IP_BURST`, `RATE_LIMIT_READ_PER_MIN`, `RATE_LIMIT_READ_BURST`, `RATE_LIMIT_WRITE_PER_MIN`, `RATE_LIMIT_WRITE_BURST`. |
 | Credencial da API | `DATABASE_URL`, injetada pelo Secret Manager. Login dedicado `NOINHERIT`, membro só de `authenticated`, sem superuser, `BYPASSRLS` nem grants financeiros diretos. Nunca `postgres`, a credencial de migrations ou `service_role`. |
 | Credencial de migrations | `MIGRATIONS_DATABASE_URL`, segredo de cada environment, disponível só ao job de migrations. Nunca no runtime da API nem no CI de PR. |
 | Identidade de deploy | OIDC/WIF com `ez-deployer`, tokens de curta duração e `id-token: write` só no job de deploy. Sem acesso ao banco nem aos segredos. |
@@ -110,7 +110,7 @@ O workflow [Deploy](../../.github/workflows/deploy.yml) roda depois de cada Chec
 | Migrations | Segredo `MIGRATIONS_DATABASE_URL` do environment; sem token do GCP | Confere `SHA256SUMS`, lista as migrations pendentes (`supabase db push --dry-run`) e aplica com o CLI fixado em 2.120.0. |
 | Deploy | OIDC/WIF com `ez-deployer` | Constrói a imagem com as variáveis públicas do environment, roda o smoke local, publica no Artifact Registry e cria uma revisão por digest **sem tráfego** (tag `candidate`). Roda o smoke na URL da candidata, move 100% do tráfego para ela, confere a revisão e o digest ativos e repete o smoke no endereço público. |
 
-Cada job de `production` pede aprovação no environment, então um deploy de produção pede duas: a das migrations e a do deploy. Candidata reprovada no smoke não recebe tráfego, e a revisão anterior continua servindo. A imagem de produção é construída do mesmo SHA, com as variáveis do environment `production`. O serviço roda com `--min-instances 0 --max-instances 1`, porque os comprovantes de PUT/DELETE ficam na memória do processo.
+Cada job de `production` pede aprovação no environment, então um deploy de produção pede duas: a das migrations e a do deploy. Candidata reprovada no smoke não recebe tráfego, e a revisão anterior continua servindo. A imagem de produção é construída do mesmo SHA, com as variáveis do environment `production`. O serviço roda com `--min-instances 0 --max-instances 1`, porque tanto os comprovantes de PUT/DELETE quanto os buckets do rate limiter ficam na memória do processo.
 
 | Configuração | Onde |
 | --- | --- |
