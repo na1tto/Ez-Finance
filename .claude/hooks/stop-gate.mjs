@@ -47,11 +47,12 @@ export function computeFingerprint(root, statusStdout, diff) {
   return hash.digest('hex')
 }
 
-const WEB_STEPS = [
+// Só scripts do package.json: `npm --prefix web exec` mantém a raiz como diretório atual, e o tsc não acha o tsconfig.
+export const WEB_STEPS = [
   ['npm', ['--prefix', 'web', 'run', 'format:check']],
   ['npm', ['--prefix', 'web', 'run', 'lint']],
-  ['npm', ['--prefix', 'web', 'exec', 'tsc', '--', '--noEmit']],
-  ['npm', ['--prefix', 'web', 'exec', 'vitest', '--', 'run']],
+  ['npm', ['--prefix', 'web', 'run', 'typecheck']],
+  ['npm', ['--prefix', 'web', 'test']],
 ]
 
 const GO_STEPS = [
