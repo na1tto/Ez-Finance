@@ -54,7 +54,7 @@ export function MonthlySummary({
       {query.outsideWrite && (
         <p
           id="outside-write-notice"
-          className="mb-3 rounded-lg border-s-3 border-(--link) bg-(--info-paper) p-3 text-sm text-(--link) [overflow-wrap:anywhere]"
+          className="mb-3 rounded-lg bg-(--info-paper) p-3 text-sm text-(--link) [overflow-wrap:anywhere]"
         >
           {query.outsideWrite}
         </p>
