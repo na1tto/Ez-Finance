@@ -4,7 +4,8 @@ import * as statementImport from '../../../../src/finance/model/statementImport'
 import { useStatementImport } from '../../../../src/finance/import/useStatementImport'
 import { importNamespace, uuidV5 } from '../../../../src/finance/model/uuid'
 import { expense, monthly } from '../../support/fixtures'
-import { json, lost, serveFetch, type Call } from '../../support/http'
+import type { Wait } from '../../../../src/finance/import/importRun'
+import { json, limited, lost, serveFetch, type Call } from '../../support/http'
 import { ofxFile, uploadOf } from '../../support/ofx'
 
 vi.mock('../../../../src/finance/model/statementImport', async importOriginal => {
@@ -28,7 +29,10 @@ const saved = (call: Call) =>
 const readMonth = (call: Call) =>
   json(200, monthly([], new URLSearchParams(call.path.split('?')[1]).get('month') ?? ''))
 
-function setup(handler: (call: Call) => Response | Error = call => (isPost(call) ? saved(call) : readMonth(call))) {
+function setup(
+  handler: (call: Call) => Response | Error = call => (isPost(call) ? saved(call) : readMonth(call)),
+  wait = vi.fn<Wait>(() => Promise.resolve()),
+) {
   const server = serveFetch(handler)
   const expire = vi.fn()
   const onImported = vi.fn()
@@ -42,6 +46,7 @@ function setup(handler: (call: Call) => Response | Error = call => (isPost(call)
       userId: 'user-1',
       onImported,
       onFinished,
+      wait,
     }),
   )
   const state = () => hook.result.current
@@ -49,7 +54,17 @@ function setup(handler: (call: Call) => Response | Error = call => (isPost(call)
     await act(() => state().chooseFile(fileOf(transactions)))
   }
   const confirm = () => act(() => state().confirm())
-  return { ...server, expire, onImported, onFinished, state, load, confirm, posts: () => server.calls.filter(isPost) }
+  return {
+    ...server,
+    expire,
+    wait,
+    onImported,
+    onFinished,
+    state,
+    load,
+    confirm,
+    posts: () => server.calls.filter(isPost),
+  }
 }
 
 describe('useStatementImport', () => {
@@ -316,5 +331,117 @@ describe('useStatementImport', () => {
     await act(() => reading)
     expect(state()).toMatchObject({ phase: 'idle', guarded: false, rows: [], error: null })
     expect(calls).toHaveLength(0)
+  })
+
+  describe('429 da API', () => {
+    const waited = (wait: ReturnType<typeof vi.fn<Wait>>) => wait.mock.calls.map(([milliseconds]) => milliseconds)
+
+    it('na gravação, espera o Retry-After e reenvia a mesma linha com o mesmo id', async () => {
+      let posts = 0
+      const {
+        state,
+        load,
+        confirm,
+        wait,
+        onImported,
+        onFinished,
+        posts: sent,
+      } = setup(call => {
+        if (!isPost(call)) return readMonth(call)
+        return ++posts === 2 ? limited('3') : saved(call)
+      })
+      await load()
+      await confirm()
+      const ids = sent().map(call => (call.body as { id: string }).id)
+      expect(ids).toHaveLength(4)
+      expect(ids[1]).toBe(ids[2])
+      expect(new Set(ids).size).toBe(3)
+      expect(waited(wait)).toEqual([3000])
+      expect(onImported).toHaveBeenCalledExactlyOnceWith(3)
+      expect(onFinished).toHaveBeenCalledOnce()
+      expect(state().error).toBeNull()
+    })
+
+    it('na prévia, espera e relê o mesmo mês', async () => {
+      let reads = 0
+      const { state, load, wait, calls } = setup(call => (++reads === 1 ? limited('120') : readMonth(call)))
+      await load()
+      expect(state()).toMatchObject({ phase: 'preview', error: null })
+      expect(calls.map(call => call.path)).toEqual(['/v1/monthly?month=2026-12', '/v1/monthly?month=2026-12'])
+      expect(waited(wait)).toEqual([30_000])
+    })
+
+    it('sem Retry-After espera 1 s', async () => {
+      let posts = 0
+      const { load, confirm, wait } = setup(call => {
+        if (!isPost(call)) return readMonth(call)
+        return ++posts === 1 ? limited() : saved(call)
+      })
+      await load()
+      await confirm()
+      expect(waited(wait)).toEqual([1000])
+    })
+
+    it('esgotadas as esperas na gravação, para e permite tentar de novo', async () => {
+      const { state, load, confirm, wait, posts: sent } = setup(call => (isPost(call) ? limited('1') : readMonth(call)))
+      await load()
+      await confirm()
+      expect(sent()).toHaveLength(6)
+      expect(wait).toHaveBeenCalledTimes(5)
+      expect(state()).toMatchObject({ phase: 'preview', selectedCount: 3 })
+      expect(state().error).toMatch(/^A importação parou: 0 de 3/)
+    })
+
+    it('esgotadas as esperas na prévia, mostra a falha de leitura', async () => {
+      const { state, load, calls, expire } = setup(() => limited('2'))
+      await load()
+      expect(calls).toHaveLength(6)
+      expect(state()).toMatchObject({
+        phase: 'idle',
+        error: 'Não foi possível conferir o que já foi importado. Tente escolher o arquivo de novo.',
+      })
+      expect(expire).not.toHaveBeenCalled()
+    })
+
+    it.each(['discard', 'reset'] as const)(
+      '%s durante a espera da gravação encerra sem nova requisição',
+      async action => {
+        let posts = 0
+        const hook: { state?: () => ReturnType<typeof useStatementImport> } = {}
+        const wait = vi.fn<Wait>(() => {
+          act(() => hook.state?.()[action]())
+          return Promise.resolve()
+        })
+        const {
+          state,
+          load,
+          confirm,
+          onImported,
+          posts: sent,
+        } = setup(call => {
+          if (!isPost(call)) return readMonth(call)
+          return ++posts === 2 ? limited('5') : saved(call)
+        }, wait)
+        hook.state = state
+        await load()
+        await confirm()
+        expect(sent()).toHaveLength(2)
+        expect(state()).toMatchObject({ phase: 'idle', rows: [], error: null, guarded: false })
+        expect(onImported).toHaveBeenCalledTimes(action === 'discard' ? 1 : 0)
+      },
+    )
+
+    it('reset durante a espera da prévia encerra sem reler', async () => {
+      const hook: { state?: () => ReturnType<typeof useStatementImport> } = {}
+      const wait = vi.fn<Wait>(() => {
+        act(() => hook.state?.().reset())
+        return Promise.resolve()
+      })
+      const { state, load, calls } = setup(() => limited('5'), wait)
+      hook.state = state
+      await load()
+      expect(calls).toHaveLength(1)
+      expect(state()).toMatchObject({ phase: 'idle', rows: [], error: null })
+    })
   })
 })

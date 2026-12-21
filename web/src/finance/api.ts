@@ -11,9 +11,20 @@ import {
 } from './model/transaction'
 
 export class ApiError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    /** Espera pedida pelo servidor (Retry-After), só quando é um inteiro de segundos >= 1. */
+    readonly retryAfterSeconds?: number,
+  ) {
     super(`HTTP ${status}`)
   }
+}
+
+// Aceita só o formato que a API emite (segundos decimais); data HTTP, zero ou fração viram undefined.
+function retryAfter(value: string | null) {
+  if (value === null || !/^\d+$/.test(value)) return undefined
+  const seconds = Number(value)
+  return Number.isSafeInteger(seconds) && seconds >= 1 ? seconds : undefined
 }
 
 type Access = { token: string; signal: AbortSignal }
@@ -38,7 +49,7 @@ async function request(
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
   })
-  if (!response.ok) throw new ApiError(response.status)
+  if (!response.ok) throw new ApiError(response.status, retryAfter(response.headers.get('Retry-After')))
   return { status: response.status, data: (await response.json()) as unknown }
 }
 

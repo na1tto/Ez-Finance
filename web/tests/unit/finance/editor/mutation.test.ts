@@ -10,7 +10,7 @@ import {
   type Mutation,
 } from '../../../../src/finance/editor/mutation'
 import { access, expense, income } from '../../support/fixtures'
-import { json, lost, stubFetch } from '../../support/http'
+import { json, limited, lost, stubFetch } from '../../support/http'
 
 const { id: _id, ...fields } = expense
 const create: Mutation = { action: 'create', item: expense }
@@ -129,6 +129,36 @@ describe('describeFailure', () => {
 
   it('com uma operação já pendente, nem 404 descarta a tentativa', () => {
     expect(describeFailure(remove(), 404, false, true).pending).toBe(true)
+  })
+
+  it.each([
+    ['criação', create],
+    ['atualização', update()],
+    ['exclusão', remove()],
+  ])('429 na primeira tentativa de %s descarta sem gravar nada', (_case, mutation) => {
+    expect(describeFailure(mutation, 429, false, false)).toEqual({
+      pending: false,
+      message: 'Muitas requisições em sequência. Aguarde alguns segundos e tente novamente.',
+    })
+  })
+
+  it.each([
+    ['criação', create, false, true],
+    ['atualização', update(), true, true],
+    ['atualização', update(), false, true],
+    ['exclusão', remove(), true, false],
+    ['exclusão', remove(), true, true],
+  ])('429 com escrita incerta (%s, verify=%s, pendente=%s) mantém a tentativa', (_case, mutation, verify, pending) => {
+    const failure = describeFailure(mutation, 429, verify, pending)
+    expect(failure.pending).toBe(true)
+    expect(failure.message).not.toContain('Muitas requisições')
+  })
+
+  it('429 não reenvia a mutação manual sozinho', async () => {
+    const { calls } = stubFetch(limited('1'))
+    const mutation = update()
+    await expect(submitMutation(access(), mutation, false, () => expense.id)).rejects.toMatchObject({ status: 429 })
+    expect(calls).toHaveLength(1)
   })
 })
 
