@@ -16,7 +16,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
           <span aria-hidden="true">EZ$</span>
           <span className="sr-only">Ez Finance</span>
         </p>
-        <div className="auth-card rounded-lg border border-(--border-subtle) bg-(--surface-raised) px-0 py-4 sm:p-8">
+        <div className="auth-card rounded-lg border border-(--border-subtle) bg-(--surface-raised) p-4 sm:p-8">
           {children}
         </div>
       </div>

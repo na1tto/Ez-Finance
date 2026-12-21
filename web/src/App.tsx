@@ -16,13 +16,14 @@ export function App() {
   const auth = useSession()
   const { identity } = auth
   const callback = isAuthCallbackPath()
+  const checking = !callback && !identity && Boolean(configurationError || auth.pending || auth.verifyingError)
   function signOut() {
     clearArea()
     void auth.signOut()
   }
   return (
     <main
-      className={`stage min-h-screen bg-(--surface-page) text-(--text-strong) ${identity ? '' : 'p-(--page-gutter)'}`}
+      className={`stage min-h-screen bg-(--surface-page) text-(--text-strong) ${checking ? 'p-(--page-gutter)' : ''}`}
     >
       {callback ? (
         <AuthFrame>
@@ -38,7 +39,7 @@ export function App() {
           expire={auth.expire}
           signOut={signOut}
         />
-      ) : configurationError || auth.pending || auth.verifyingError ? (
+      ) : checking ? (
         <section className={entrance} aria-labelledby="session-title">
           <div className="mb-8">
             <Brand />
@@ -76,7 +77,7 @@ export function App() {
           <AccessScreen signIn={auth.signIn} signUp={auth.signUp} message={auth.failure} />
         </AuthFrame>
       )}
-      {!identity && (
+      {checking && (
         <footer className="mx-auto mt-6 w-fit type-ui">
           <a className="inline-flex min-h-11 items-center px-2" href="/diagnostico">
             Diagnóstico local

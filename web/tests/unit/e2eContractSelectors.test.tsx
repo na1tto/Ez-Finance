@@ -70,6 +70,12 @@ describe('contrato de seletores das jornadas E2E', () => {
     found(selectors.authCard)
   })
 
+  it('a tela de acesso não tem moldura em volta do fundo nem rodapé repetido', () => {
+    render(<App />)
+    expect(css(selectors.stage)?.className).not.toMatch(/(^|\s)p[xytrbse]?-/)
+    expect(screen.getAllByRole('link', { name: 'Diagnóstico local' })).toHaveLength(1)
+  })
+
   it('o resumo mensal expõe os ids, as classes e os atributos de saldo', async () => {
     session.signedIn = true
     const item = { ...expense, occurredOn: today() }

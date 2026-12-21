@@ -178,7 +178,16 @@ try {
       await pageToCheck.setViewportSize({ width, height })
       await pageToCheck.evaluate(() => document.fonts.ready.then(() => window.scrollTo(0, 0)))
       assert(await pageToCheck.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-      assert.equal(Math.round((await pageToCheck.locator('.auth-card').boundingBox()).width), width === 320 ? 256 : 456)
+      assert.equal(Math.round((await pageToCheck.locator('.auth-card').boundingBox()).width), width === 320 ? 288 : 456)
+      // O fundo da entrada cobre a tela inteira: sem margem em volta nem faixa abaixo.
+      assert(
+        await pageToCheck.locator('.auth-frame').evaluate(node => {
+          const { left, top, right, bottom } = node.getBoundingClientRect()
+          const { clientWidth, scrollHeight } = document.documentElement
+          return left === 0 && top === 0 && right === clientWidth && Math.ceil(bottom) >= scrollHeight
+        }),
+        'O fundo da entrada deve cobrir a tela inteira.',
+      )
     }
   }
   const waitForCalls = async (predicate, label) => {
