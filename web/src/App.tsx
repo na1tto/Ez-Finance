@@ -10,8 +10,8 @@ import { clearArea, isAuthCallbackPath } from './routes'
 import './styles/fonts.css'
 import './styles/theme.css'
 
-const entrance = `mx-auto mt-[clamp(1rem,7vh,5rem)] w-full max-w-md p-[clamp(1.125rem,4vw,2rem)] ${panel}`
-const intro = 'mb-6 mt-3 text-(--muted)'
+const entrance = `mx-auto mt-8 w-full max-w-md p-4 sm:p-8 ${panel}`
+const intro = 'mb-6 mt-3 text-(--text-muted)'
 export function App() {
   const auth = useSession()
   const { identity } = auth
@@ -21,7 +21,9 @@ export function App() {
     void auth.signOut()
   }
   return (
-    <main className={`stage min-h-screen bg-(--canvas) text-(--ink) ${identity ? '' : 'p-[clamp(1rem,4vw,2.5rem)]'}`}>
+    <main
+      className={`stage min-h-screen bg-(--surface-page) text-(--text-strong) ${identity ? '' : 'p-(--page-gutter)'}`}
+    >
       {callback ? (
         <AuthFrame>
           <CallbackScreen verify={auth.verify} message={auth.failure} />
@@ -75,7 +77,7 @@ export function App() {
         </AuthFrame>
       )}
       {!identity && (
-        <footer className="mx-auto mt-6 w-fit text-sm">
+        <footer className="mx-auto mt-6 w-fit type-ui">
           <a className="inline-flex min-h-11 items-center px-2" href="/diagnostico">
             Diagnóstico local
           </a>

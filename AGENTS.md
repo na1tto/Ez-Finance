@@ -22,7 +22,7 @@ Sistema visual: [docs/contexto/DESIGN.md](docs/contexto/DESIGN.md). Gate e deplo
   linhas de importação, UUID v5); sem React.
 - `web/src/finance/{shell,summary,chart,cards,settings,editor,import}/`: uma área da UI cada.
 - `web/src/ui/`: peças visuais genéricas (`Icon`, `Brand`, `ReceiptArt`, `Toast`, `classes.ts`, `motion.ts`).
-- `web/src/styles/`: `index.css` (entrada Tailwind), `theme.css` (tokens), `fonts.css`.
+- `web/src/styles/`: `index.css` (entrada Tailwind e escala `type-*`), `theme.css` (valores crus e papéis), `fonts.css`.
 - `web/src/fonts/`: arquivos de fonte (e licenças) carregados por `styles/fonts.css`.
 - `web/tests/{unit,e2e,runners}/`: Vitest, jornadas Playwright, orquestradores.
 - `contracts/openapi.yaml`: contrato HTTP mantido à mão. `supabase/`: migrations e testes SQL.
@@ -31,7 +31,7 @@ Sistema visual: [docs/contexto/DESIGN.md](docs/contexto/DESIGN.md). Gate e deplo
 
 As regras que um linter cobra ficam só na configuração dele (`api/.golangci.yml`, `web/eslint.config.js`,
 `scripts/check-repo.ps1`): direção das dependências, tamanho de arquivo, um componente por arquivo, `any`,
-cores fora do tema, leitura de URL fora de `routes.ts` e silenciar linter sem justificativa.
+cores fora do tema, tipografia, espaço e raio fora da escala, leitura de URL fora de `routes.ts` e silenciar linter sem justificativa.
 
 1. Não criar pacotes, camadas ou pastas fora da estrutura acima (nada de `service/`, `utils/`, `pkg/`).
 2. Componentes PascalCase, hooks `useX.ts`, módulos TS camelCase, pastas web minúsculas, arquivos Go

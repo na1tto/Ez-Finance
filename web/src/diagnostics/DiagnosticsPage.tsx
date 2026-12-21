@@ -43,16 +43,19 @@ export function DiagnosticsPage() {
     return () => controller.abort()
   }, [attempt])
   return (
-    <main className="stage min-h-screen bg-(--canvas) text-(--ink)">
-      <div className="mx-auto max-w-xl px-5 py-16">
+    <main className="stage min-h-screen bg-(--surface-page) text-(--text-strong)">
+      <div className="mx-auto max-w-xl px-6 py-8">
         <div className="flex flex-wrap justify-between gap-2">
-          <p className="font-(family-name:--display) font-bold text-(--action-hover)">Ez Finance</p>
-          <a className="font-bold text-(--link)" href="/">
+          <p className="font-display font-bold text-(--text-accent)">Ez Finance</p>
+          <a className="font-bold text-(--text-link)" href="/">
             Voltar para Ez Finance
           </a>
         </div>
         <h1 className={`mt-2 ${title}`}>Conexão local</h1>
-        <dl aria-live="polite" className={`my-6 px-5 [&>div+div]:border-t [&>div+div]:border-(--line) ${panel}`}>
+        <dl
+          aria-live="polite"
+          className={`my-6 px-6 [&>div+div]:border-t [&>div+div]:border-(--border-subtle) ${panel}`}
+        >
           {(
             [
               ['API', states[0]],
@@ -61,7 +64,7 @@ export function DiagnosticsPage() {
           ).map(([name, state]) => (
             <div key={name} className="flex flex-wrap justify-between gap-2 py-4">
               <dt>{name}</dt>
-              <dd className="font-medium">{labels[state]}</dd>
+              <dd className="font-semibold">{labels[state]}</dd>
             </div>
           ))}
         </dl>

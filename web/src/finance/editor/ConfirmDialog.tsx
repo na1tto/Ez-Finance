@@ -39,7 +39,7 @@ export function ConfirmDialog({
   return (
     <dialog
       ref={ref}
-      className={`m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md overscroll-contain p-5 text-(--ink) shadow-lg ${overEditor ? 'backdrop:bg-transparent' : 'backdrop:bg-(--backdrop)'} ${panel}`}
+      className={`m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md overscroll-contain p-6 text-(--text-strong) shadow-lg ${overEditor ? 'backdrop:bg-transparent' : 'backdrop:bg-(--surface-backdrop)'} ${panel}`}
       onCancel={event => {
         event.preventDefault()
         ref.current?.close()

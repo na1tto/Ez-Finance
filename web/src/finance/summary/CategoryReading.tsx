@@ -28,13 +28,13 @@ export function CategoryReading({
       : 'Maior total de despesas deste recorte.'
   return (
     <section
-      className="min-w-0 rounded-lg border-s-3 border-(--action-hover) bg-(--success-paper) p-4 sm:p-5"
+      className="min-w-0 rounded-lg border-s-3 border-(--border-accent) bg-(--surface-success) p-4 sm:p-6"
       aria-labelledby="period-reading-title"
     >
       <h2 id="period-reading-title" tabIndex={-1} className={subtitle}>
         Leitura do período
       </h2>
-      <p className="mt-1 text-sm text-(--body-ink)">
+      <p className="mt-1 type-ui text-(--text-body)">
         {featured.length
           ? description
           : category
@@ -46,11 +46,11 @@ export function CategoryReading({
           {featured.map(([category, total]) => (
             <li
               key={category}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-(--paper) px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-(--surface-raised) px-3 py-2"
             >
               <div className="min-w-0">
                 <strong className="block">{categories[category]}</strong>
-                <span className="font-bold tabular-nums text-(--action-hover) [overflow-wrap:anywhere]">
+                <span className="font-bold tabular-nums text-(--text-accent) [overflow-wrap:anywhere]">
                   {money(total)}
                 </span>
               </div>

@@ -61,7 +61,7 @@ export function TransactionEditor({ controller, importer }: Props) {
           event.preventDefault()
           if (!importer.saving) choose({ action: 'reset' })
         }}
-        className={`expense inset-x-0 top-auto bottom-0 mx-auto mb-0 max-h-[92dvh] w-full max-w-none overscroll-contain rounded-b-none p-4 shadow-lg backdrop:bg-(--backdrop) sm:inset-0 sm:m-auto sm:w-[calc(100%-2rem)] ${importing ? 'sm:max-w-3xl' : 'sm:max-w-lg'} sm:rounded-b-lg sm:p-6 ${panel}`}
+        className={`expense inset-x-0 top-auto bottom-0 mx-auto mb-0 max-h-[92dvh] w-full max-w-none overscroll-contain rounded-b-none p-4 shadow-lg backdrop:bg-(--surface-backdrop) sm:inset-0 sm:m-auto sm:w-[calc(100%-2rem)] ${importing ? 'sm:max-w-3xl' : 'sm:max-w-lg'} sm:rounded-b-lg sm:p-6 ${panel}`}
       >
         <div className="flex items-center justify-between gap-2">
           <p className={eyebrow}>Carteira / Lançamentos</p>
@@ -81,7 +81,7 @@ export function TransactionEditor({ controller, importer }: Props) {
           <EntryModeSwitch mode={importer.mode} disabled={Boolean(busy) || importer.saving} change={importer.setMode} />
         ) : null}
         {editor.mode === 'edit' && (
-          <p className="mt-2 text-sm text-(--muted) [overflow-wrap:anywhere]">{`Editando: ${editor.item.description}`}</p>
+          <p className="mt-2 type-ui text-(--text-muted) [overflow-wrap:anywhere]">{`Editando: ${editor.item.description}`}</p>
         )}
         {noForm ? (
           <div className="mt-4 grid gap-3">

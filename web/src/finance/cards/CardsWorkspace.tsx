@@ -9,8 +9,8 @@ export function CardsWorkspace({ openAnalytics }: { openAnalytics: () => void })
         <h2 id="card-status-title" className={subtitle}>
           Situação
         </h2>
-        <div className="mt-3 rounded-lg border border-(--line) p-4">
-          <dl className="grid gap-2 text-sm text-(--body-ink)">
+        <div className="mt-3 rounded-lg border border-(--border-subtle) p-4">
+          <dl className="grid gap-2 type-ui text-(--text-body)">
             {[
               ['Cartão principal', 'Não configurado'],
               ['Vencimento', 'Não disponível'],
@@ -23,8 +23,8 @@ export function CardsWorkspace({ openAnalytics }: { openAnalytics: () => void })
             ))}
           </dl>
         </div>
-        <p className="mt-3 text-sm text-(--body-ink)">Enquanto isso, acompanhe as receitas e despesas em Análises.</p>
-        <button type="button" onClick={openAnalytics} className={`mt-3 border-(--action-hover)! ${secondary}`}>
+        <p className="mt-3 type-ui text-(--text-body)">Enquanto isso, acompanhe as receitas e despesas em Análises.</p>
+        <button type="button" onClick={openAnalytics} className={`mt-3 border-(--border-accent)! ${secondary}`}>
           Ver fluxo de caixa
         </button>
       </section>

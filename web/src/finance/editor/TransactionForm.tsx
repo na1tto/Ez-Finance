@@ -36,7 +36,7 @@ export function TransactionForm({ controller }: Props) {
 
   function fieldError(name: keyof Draft) {
     return error?.field === name ? (
-      <p id="expense-error" className={`mt-1.5 ${feedback}`} role="alert">
+      <p id="expense-error" className={`mt-2 ${feedback}`} role="alert">
         {error.message}
       </p>
     ) : null
@@ -69,7 +69,7 @@ export function TransactionForm({ controller }: Props) {
         <fieldset className="col-span-2 grid grid-cols-2 gap-2">
           <legend className={label}>Tipo</legend>
           {(['expense', 'income'] as const).map(kind => (
-            <label key={kind} className="mt-1.5">
+            <label key={kind} className="mt-2">
               <input
                 className="peer sr-only"
                 type="radio"
@@ -106,7 +106,7 @@ export function TransactionForm({ controller }: Props) {
             placeholder="0,00"
             aria-describedby={error?.field === 'amount' ? 'expense-error expense-amount-help' : 'expense-amount-help'}
           />
-          <p id="expense-amount-help" className="mt-1.5 text-xs text-(--muted)">
+          <p id="expense-amount-help" className="mt-2 type-micro text-(--text-muted)">
             Só números: 1234 vira 12,34.
           </p>
           {fieldError('amount')}

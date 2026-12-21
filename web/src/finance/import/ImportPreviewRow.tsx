@@ -17,7 +17,7 @@ function situation(row: PreviewRow) {
   if (row.existing) return { text: 'Já importado', className: '' }
   if (row.repeated) return { text: 'Repetida no extrato', className: '' }
   if (row.blocked) return { text: blockedLabel[row.blocked], className: '' }
-  if (row.outcome === 'failed') return { text: 'Não importado', className: 'text-(--error-text) font-bold' }
+  if (row.outcome === 'failed') return { text: 'Não importado', className: 'text-(--text-danger) font-bold' }
   if (row.outcome === 'created') return { text: 'Importado', className: '' }
   return null
 }
@@ -34,19 +34,19 @@ export function ImportPreviewRow({ row, locked, toggle, setCategory }: Props) {
         <label className="flex min-h-11 min-w-0 flex-1 basis-36 items-start gap-3 [overflow-wrap:anywhere]">
           <input
             type="checkbox"
-            className="mt-2.5 size-5 shrink-0 accent-(--action) disabled:cursor-not-allowed"
+            className="mt-3 size-6 shrink-0 accent-(--surface-accent) disabled:cursor-not-allowed"
             checked={row.selected}
             disabled={fixed}
             onChange={() => toggle(row.id)}
           />
-          <strong className="pt-2.5 leading-5">{row.description}</strong>
+          <strong className="pt-3 type-body">{row.description}</strong>
         </label>
         <span className="ms-auto whitespace-nowrap text-right font-bold tabular-nums">
           {money(expense ? -row.amountCents : row.amountCents)}
         </span>
       </div>
       <div className="ms-8 grid gap-x-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-        <p className="text-sm text-(--muted)">
+        <p className="type-ui text-(--text-muted)">
           {expense ? 'Despesa' : 'Receita'}
           {row.blocked === 'date' ? null : (
             <>

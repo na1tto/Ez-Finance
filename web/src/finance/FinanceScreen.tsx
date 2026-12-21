@@ -146,14 +146,14 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
             <div>
               <button
                 type="button"
-                className="min-h-11 font-bold text-(--action-hover) underline disabled:opacity-60"
+                className="min-h-11 font-bold text-(--text-accent) underline disabled:opacity-60"
                 disabled={Boolean(controller.busy || controller.pendingAction)}
                 onClick={returnToAnalytics}
               >
                 Voltar a Análises
               </button>
               {controller.pendingAction ? (
-                <p className="text-sm text-(--muted)">Resolva a operação antes de voltar a Análises.</p>
+                <p className="type-ui text-(--text-muted)">Resolva a operação antes de voltar a Análises.</p>
               ) : null}
             </div>
           ) : null}

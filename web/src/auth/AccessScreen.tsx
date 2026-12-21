@@ -5,7 +5,7 @@ import { authTitle, field, label, primary } from '../ui/classes'
 import { ConfirmationSent } from './ConfirmationSent'
 import { passwordRequirements } from './passwordPolicy'
 
-const controlLayout = 'mt-5 grid min-w-0 gap-4 sm:mt-6 sm:gap-5'
+const controlLayout = 'mt-6 grid min-w-0 gap-4 sm:mt-6 sm:gap-6'
 
 export function AccessScreen({
   signIn,
@@ -94,13 +94,13 @@ export function AccessScreen({
         {signup ? 'Crie sua conta' : 'Entre na sua conta'}
       </h1>
       {(error || (!signup && message)) && (
-        <p className="mt-5 rounded-lg bg-(--error-paper) p-3 text-sm text-(--error-text)" role="alert">
+        <p className="mt-6 rounded-lg bg-(--surface-danger) p-3 type-ui text-(--text-danger)" role="alert">
           {error || message}
         </p>
       )}
       <form className={controlLayout} onSubmit={event => void submit(event)} aria-busy={busy}>
-        <fieldset className="grid min-w-0 gap-4 sm:gap-5" disabled={busy} aria-label="Credenciais da conta">
-          <label className={`${label} text-(--body-ink)`}>
+        <fieldset className="grid min-w-0 gap-4 sm:gap-6" disabled={busy} aria-label="Credenciais da conta">
+          <label className={`${label} text-(--text-body)`}>
             Email
             <input
               className={field}
@@ -112,7 +112,7 @@ export function AccessScreen({
               required
             />
           </label>
-          <label className={`${label} text-(--body-ink)`}>
+          <label className={`${label} text-(--text-body)`}>
             Senha
             <input
               className={field}
@@ -128,10 +128,10 @@ export function AccessScreen({
           </label>
           {signup && (
             <>
-              <p id="password-guidance" className="text-xs text-(--muted)" aria-live="polite">
+              <p id="password-guidance" className="type-micro text-(--text-muted)" aria-live="polite">
                 {passwordError || 'Use ao menos 8 caracteres, com maiúscula, minúscula, número e símbolo.'}
               </p>
-              <label className={`${label} text-(--body-ink)`}>
+              <label className={`${label} text-(--text-body)`}>
                 Confirme a senha
                 <input
                   className={field}
@@ -146,7 +146,7 @@ export function AccessScreen({
                 />
               </label>
               {matchError && (
-                <p id="password-match" className="text-xs text-(--error-text)" role="status">
+                <p id="password-match" className="type-micro text-(--text-danger)" role="status">
                   {matchError}
                 </p>
               )}
@@ -157,30 +157,30 @@ export function AccessScreen({
           {busy ? (signup ? 'Criando conta…' : 'Entrando…') : signup ? 'Criar conta' : 'Entrar'}
         </button>
       </form>
-      <div className="mt-4 flex items-center gap-3 text-xs text-(--muted) sm:mt-5" aria-hidden="true">
-        <span className="h-px flex-1 bg-(--line)" />
+      <div className="mt-4 flex items-center gap-3 type-micro text-(--text-muted) sm:mt-6" aria-hidden="true">
+        <span className="h-px flex-1 bg-(--border-subtle)" />
         ou
-        <span className="h-px flex-1 bg-(--line)" />
+        <span className="h-px flex-1 bg-(--border-subtle)" />
       </div>
       <button
         type="button"
         disabled
         aria-describedby="google-availability"
-        className="mt-1 min-h-12 w-full cursor-not-allowed rounded-xs bg-(--line) px-2 py-2 text-sm font-bold text-(--muted)"
+        className="mt-1 min-h-12 w-full cursor-not-allowed rounded-xs bg-(--surface-disabled) px-2 py-2 type-ui font-bold text-(--text-muted)"
       >
         <span className="me-2" aria-hidden="true">
           G
         </span>
         Continuar com Google
       </button>
-      <p id="google-availability" className="mt-1.5 text-center text-xs text-(--muted)">
+      <p id="google-availability" className="mt-2 text-center type-micro text-(--text-muted)">
         Em breve
       </p>
-      <p className="mt-4 text-center text-sm text-(--balance) sm:mt-5">
+      <p className="mt-4 text-center type-ui text-(--text-brand) sm:mt-6">
         {signup ? 'Já tem conta? ' : 'Ainda não tem conta? '}
         <a
           href={authLink(!signup)}
-          className="inline-flex min-h-11 items-center font-bold text-(--link)"
+          className="inline-flex min-h-11 items-center font-bold text-(--text-link)"
           aria-disabled={busy || undefined}
           onClick={event => {
             if (flight.current) event.preventDefault()

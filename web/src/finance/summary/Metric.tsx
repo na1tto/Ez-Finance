@@ -2,7 +2,7 @@ import { panelEdge } from '../../ui/classes'
 import { Icon } from '../../ui/Icon'
 import { money } from '../model/money'
 
-const metric = `min-w-0 rounded-xl p-4 [overflow-wrap:anywhere] sm:p-5 ${panelEdge}`
+const metric = `min-w-0 rounded-lg p-4 [overflow-wrap:anywhere] sm:p-6 ${panelEdge}`
 
 export function Metric({ name, cents, wallet }: { name: string; cents: number; wallet: boolean }) {
   const amount = money(cents)
@@ -11,11 +11,11 @@ export function Metric({ name, cents, wallet }: { name: string; cents: number; w
   if (wallet)
     return (
       <div className="min-w-0 px-1 py-2 [overflow-wrap:anywhere]">
-        <dt className="flex items-center gap-1 text-sm font-medium text-(--muted)">
+        <dt className="flex items-center gap-1 type-ui font-semibold text-(--text-muted)">
           <Icon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" />
           {name}
         </dt>
-        <dd className="mt-2 text-base font-bold lg:text-lg/7">
+        <dd className="mt-1 type-body font-bold min-[24rem]:type-section">
           <span className="whitespace-nowrap">{amount.slice(0, currencyEnd)}</span>
           {amount[currencyEnd]}
           <wbr />
@@ -25,14 +25,14 @@ export function Metric({ name, cents, wallet }: { name: string; cents: number; w
       </div>
     )
   return (
-    <div className={`${metric} bg-(--paper)`}>
-      <dt className="flex items-center gap-2.5 text-sm font-bold text-(--muted)">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--wash) text-(--action)">
+    <div className={`${metric} bg-(--surface-raised)`}>
+      <dt className="flex items-center gap-3 type-ui font-bold text-(--text-muted)">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--surface-tint) text-(--icon-accent)">
           <Icon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" />
         </span>
         {name}
       </dt>
-      <dd className="mt-3 text-2xl font-bold leading-tight">
+      <dd className="mt-3 type-section">
         {amount.slice(0, decimal - 1)}
         <span className="whitespace-nowrap">{amount.slice(decimal - 1)}</span>
       </dd>

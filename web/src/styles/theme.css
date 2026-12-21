@@ -14,60 +14,121 @@
   initial-value: transparent;
 }
 
+/*
+ * Camada 1: valores crus. Só esta regra tem cor literal, e só a camada 2 lê `--raw-*`.
+ * Antes de acrescentar um valor aqui, procure um papel que já resolva a intenção.
+ */
 .stage {
-  --canvas: #f7f7f7;
-  --paper: #fff;
-  --wash: #effcf8;
-  --hover: #e3faf2;
-  --line: #ebebec;
-  --frame: #d8d9da;
-  --control-line: #767b7b;
-  --ink: #000;
-  --body-ink: #3d4045;
-  --muted: #64666a;
-  --action: #008254;
-  --action-hover: #006642;
-  --link: #005fb9;
-  --info-paper: #eaf4ff;
-  --focus: var(--link);
-  --logo: #9ae600;
-  --balance: #00482f;
-  --balance-ink: var(--paper);
-  --balance-negative-start: #571c17;
-  --balance-negative-end: #8b2a21;
-  --balance-negative-label: #ffe5df;
-  --balance-zero-start: #30343a;
-  --balance-zero-end: #4b5159;
-  --balance-zero-label: #e5e7eb;
-  --backdrop: color-mix(in srgb, var(--balance) 53%, transparent);
-  --error-text: #a42611;
-  --error-paper: #fff8f7;
-  --error-hover: #87200f;
-  --rail: var(--paper);
-  --rail-hover: var(--hover);
-  --rail-ink: var(--ink);
-  --rail-muted: var(--muted);
-  --rail-accent: var(--action-hover);
-  --balance-accent: #e8fdac;
-  --success-paper: var(--balance-accent);
-  --flow-income: var(--action);
-  --flow-expense: #b7ecda;
-  --flow-expense-stroke: var(--action-hover);
-  --display: Montserrat, Manrope, system-ui, sans-serif;
-  --auth-mint: #e8f6ef;
-  --auth-mint-ink: #00482f;
+  --raw-green-600: #008254;
+  --raw-green-700: #006642;
+  --raw-green-900: #00482f;
+  --raw-mint-50: #effcf8;
+  --raw-mint-100: #e3faf2;
+  --raw-mint-200: #b7ecda;
+  --raw-lime-200: #e8fdac;
+  --raw-lime-500: #9ae600;
+  --raw-neutral-0: #fff;
+  --raw-neutral-50: #f7f7f7;
+  --raw-neutral-100: #ebebec;
+  --raw-neutral-200: #d8d9da;
+  --raw-neutral-500: #767b7b;
+  --raw-neutral-600: #64666a;
+  --raw-neutral-700: #4b5159;
+  --raw-neutral-800: #3d4045;
+  --raw-neutral-900: #30343a;
+  --raw-neutral-1000: #000;
+  --raw-blue-50: #eaf4ff;
+  --raw-blue-600: #005fb9;
+  --raw-red-50: #fff8f7;
+  --raw-red-100: #ffe5df;
+  --raw-red-600: #a42611;
+  --raw-red-700: #87200f;
+  --raw-red-900: #571c17;
+}
+
+/* Camada 2: papéis. O nome diz a intenção; é o único vocabulário dos componentes. */
+.stage {
+  --surface-page: var(--raw-neutral-50);
+  --surface-raised: var(--raw-neutral-0);
+  --surface-sunken: var(--raw-neutral-50);
+  --surface-control: var(--raw-neutral-50);
+  --surface-disabled: var(--raw-neutral-100);
+  --surface-tint: var(--raw-mint-50);
+  --surface-hover: var(--raw-mint-100);
+  --surface-selected: var(--raw-mint-100);
+  --surface-accent: var(--raw-green-600);
+  --surface-accent-hover: var(--raw-green-700);
+  --surface-brand: var(--raw-green-900);
+  --surface-info: var(--raw-blue-50);
+  --surface-success: var(--raw-lime-200);
+  --surface-danger: var(--raw-red-50);
+  --surface-danger-strong: var(--raw-red-600);
+  --surface-danger-strong-hover: var(--raw-red-700);
+  --surface-backdrop: color-mix(in srgb, var(--raw-green-900) 53%, transparent);
+
+  --border-subtle: var(--raw-neutral-100);
+  --border-panel: var(--raw-neutral-200);
+  --border-control: var(--raw-neutral-500);
+  --border-accent: var(--raw-green-700);
+  --border-selected: var(--raw-green-600);
+  --border-danger: var(--raw-red-600);
+
+  --text-strong: var(--raw-neutral-1000);
+  --text-body: var(--raw-neutral-800);
+  --text-muted: var(--raw-neutral-600);
+  --text-accent: var(--raw-green-700);
+  --text-brand: var(--raw-green-900);
+  --text-link: var(--raw-blue-600);
+  --text-danger: var(--raw-red-600);
+  --text-on-fill: var(--raw-neutral-0);
+  --text-logo: var(--raw-lime-500);
+  --icon-accent: var(--raw-green-600);
+  --focus: var(--raw-blue-600);
+
+  --balance-ink: var(--raw-neutral-0);
+  --balance-ring: var(--raw-mint-100);
+  --balance-positive-start: var(--raw-green-900);
+  --balance-positive-end: var(--raw-green-700);
+  --balance-positive-label: var(--raw-lime-200);
+  --balance-negative-start: var(--raw-red-900);
+  --balance-negative-end: var(--raw-red-700);
+  --balance-negative-label: var(--raw-red-100);
+  --balance-zero-start: var(--raw-neutral-900);
+  --balance-zero-end: var(--raw-neutral-700);
+  --balance-zero-label: var(--raw-neutral-100);
+
+  --flow-income: var(--raw-green-600);
+  --flow-expense: var(--raw-mint-200);
+  --flow-expense-stroke: var(--raw-green-700);
+
+  --page-gutter: clamp(1rem, 3.3vw, 2rem);
 }
 
 .stage .auth-frame {
-  background: linear-gradient(155deg, var(--auth-mint), var(--paper) 72%);
+  background: linear-gradient(155deg, var(--surface-selected), var(--surface-raised) 72%);
 }
 .stage .auth-corner-top {
   height: 13.5rem;
   width: 13.5rem;
   border-radius: 0 0 3.875rem 0;
 }
+.stage .auth-corner-top,
+.stage .auth-corner-bottom {
+  background: var(--surface-selected);
+}
+.stage .auth-corner-bottom {
+  height: 3.875rem;
+  width: 13.5rem;
+  border-radius: 3.875rem 0 0 0;
+}
+.stage .auth-corner-accent {
+  height: 3.75rem;
+  width: 6.75rem;
+  border-radius: 2rem 0 0 0;
+  background: var(--surface-accent-hover);
+}
 .stage .auth-logo {
-  color: var(--auth-mint-ink);
+  color: var(--text-brand);
 }
 
 .stage :focus-visible {
@@ -82,9 +143,9 @@
   text-decoration-thickness: 0.15em;
 }
 .stage .balance-surface {
-  --balance-fill-start: var(--balance);
-  --balance-fill-end: var(--action-hover);
-  --balance-label: var(--balance-accent);
+  --balance-fill-start: var(--balance-positive-start);
+  --balance-fill-end: var(--balance-positive-end);
+  --balance-label: var(--balance-positive-label);
   background: linear-gradient(112deg, var(--balance-fill-start), var(--balance-fill-end));
 }
 .stage .balance-surface:is([data-balance='negative']:not([data-balance-tone]), [data-balance-tone='negative']) {
@@ -179,9 +240,9 @@
 }
 @keyframes balance-crossing {
   from {
-    --balance-fill-start: var(--balance-from-start, var(--balance));
-    --balance-fill-end: var(--balance-from-end, var(--action-hover));
-    --balance-label: var(--balance-from-label, var(--balance-accent));
+    --balance-fill-start: var(--balance-from-start, var(--balance-positive-start));
+    --balance-fill-end: var(--balance-from-end, var(--balance-positive-end));
+    --balance-label: var(--balance-from-label, var(--balance-positive-label));
   }
   50% {
     --balance-fill-start: var(--balance-zero-start);
@@ -218,7 +279,7 @@
 }
 @keyframes editorial-saved {
   from {
-    background-color: var(--hover);
+    background-color: var(--surface-hover);
   }
 }
 @keyframes toast-countdown {

@@ -10,6 +10,56 @@
   }
 }
 
+@theme inline {
+  --font-display: Montserrat, Manrope, system-ui, sans-serif;
+}
+
+/*
+ * Escala tipográfica: duas famílias, seis degraus. O degrau define família, tamanho e entrelinha;
+ * nos três degraus de texto, só o peso varia (400, 600 ou 700, os que a Manrope local tem).
+ */
+@utility type-display {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 1.375rem + 2.4vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.048em;
+}
+@utility type-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.625rem, 1.2rem + 1.25vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+@utility type-section {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+}
+@utility type-body {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+@utility type-ui {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+@utility type-micro {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+/* Variante de type-micro em caixa alta: só rótulo de seção e cabeçalho de coluna. */
+@utility type-caps {
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 body {
   font-family: Manrope, system-ui, sans-serif;
 }

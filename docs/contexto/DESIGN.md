@@ -176,45 +176,57 @@ A cor tem papéis distintos e o saldo tem presença, sem tirar a neutralidade da
 
 Verificar combinações de uso: 4,5:1 para texto normal e 3:1 para elementos essenciais não textuais. Os valores ficam em `web/src/styles/theme.css`; todo par novo entra em `npm --prefix web run test:contrast`.
 
-### Nomes das variáveis CSS
+### Valores crus e papéis
 
-`web/src/styles/theme.css` é a **fonte de verdade** dos nomes e valores dos tokens. As chaves de `colors` no frontmatter são apelidos de documentação (o frontmatter não é lido pela aplicação); a tabela abaixo liga cada uma à variável real. Os tokens sem chave no frontmatter aparecem só pelo nome CSS.
+`web/src/styles/theme.css` é a **fonte de verdade** e tem duas camadas:
 
-| Chave no frontmatter | Variável CSS | Valor em `theme.css` |
+1. **Valores crus** (`--raw-*`): poucos, sem intenção no nome. Só os papéis os leem.
+2. **Papéis** (`--surface-*`, `--border-*`, `--text-*`, `--balance-*`, `--flow-*`): dizem para que a cor serve. São o único vocabulário dos componentes.
+
+Variedade vem de mais papéis sobre os mesmos valores, não de mais valores. Dois papéis podem apontar para o mesmo valor (`--surface-hover` e `--surface-selected`): a intenção é diferente e um pode mudar sem o outro.
+
+| Intenção | Papéis | Valor cru |
 |---|---|---|
-| `primary` | `--action` | `#008254` |
-| `primary-hover` | `--action-hover` | `#006642` |
-| `balance` | `--balance` | `#00482F` |
-| `canvas` | `--canvas` | `#F7F7F7` |
-| `paper` | `--paper` | `#FFF` |
-| `mint` | `--hover` | `#E3FAF2` |
-| `mint-light` | `--wash` | `#EFFCF8` |
-| `mint-strong` | `--flow-expense` | `#B7ECDA` |
-| `lime` | `--logo` | `#9AE600` |
-| `body` | `--body-ink` | `#3D4045` |
-| `frame` | `--frame` | `#D8D9DA` |
-| `link` | `--link` | `#005FB9` |
-| `info-paper` | `--info-paper` | `#EAF4FF` |
-| `ink` | `--ink` | `#000` |
-| `muted` | `--muted` | `#64666A` |
-| `rule` | `--line` | `#EBEBEC` |
-| `control-line` | `--control-line` | `#767B7B` |
-| `lime-soft` | `--balance-accent` (e `--success-paper`) | `#E8FDAC` |
-| `error-text` | `--error-text` | `#A42611` |
-| `error-paper` | `--error-paper` | `#FFF8F7` |
-| — | `--error-hover` | `#87200F` |
-| — | `--balance-negative-start`, `--balance-negative-end`, `--balance-negative-label` | `#571C17`, `#8B2A21`, `#FFE5DF` |
-| — | `--balance-zero-start`, `--balance-zero-end`, `--balance-zero-label` | `#30343A`, `#4B5159`, `#E5E7EB` |
-| — | `--auth-mint`, `--auth-mint-ink` | `#E8F6EF`, `#00482F` |
-| — | `--flow-expense-stroke` (= `--action-hover`), `--focus` (= `--link`), `--backdrop` | derivados |
+| Fundo da página, área rebaixada, controle neutro | `--surface-page`, `--surface-sunken`, `--surface-control` | `neutral-50` |
+| Painel, campo, diálogo | `--surface-raised` | `neutral-0` |
+| Recorte, vazio e carregamento | `--surface-tint` | `mint-50` |
+| Hover; seleção persistente | `--surface-hover`; `--surface-selected` | `mint-100` |
+| Ação primária; hover dela | `--surface-accent`; `--surface-accent-hover` | `green-600`; `green-700` |
+| Fundo da marca | `--surface-brand` | `green-900` |
+| Informação; confirmação; erro | `--surface-info`; `--surface-success`; `--surface-danger` | `blue-50`; `lime-200`; `red-50` |
+| Ação destrutiva; hover dela | `--surface-danger-strong`; `--surface-danger-strong-hover` | `red-600`; `red-700` |
+| Indisponível; fundo do diálogo | `--surface-disabled`; `--surface-backdrop` | `neutral-100`; `green-900` a 53% |
+| Filete entre linhas; contorno de painel; limite de controle | `--border-subtle`; `--border-panel`; `--border-control` | `neutral-100`; `neutral-200`; `neutral-500` |
+| Contorno de ação; seleção; erro | `--border-accent`; `--border-selected`; `--border-danger` | `green-700`; `green-600`; `red-600` |
+| Título e dado; corpo; apoio | `--text-strong`; `--text-body`; `--text-muted` | `neutral-1000`; `neutral-800`; `neutral-600` |
+| Ação em texto; marca; link; erro | `--text-accent`; `--text-brand`; `--text-link`; `--text-danger` | `green-700`; `green-900`; `blue-600`; `red-600` |
+| Texto sobre fundo cheio; monograma | `--text-on-fill`; `--text-logo` | `neutral-0`; `lime-500` |
+| Ícone de ação; foco | `--icon-accent`; `--focus` | `green-600`; `blue-600` |
+| Saldo por sinal | `--balance-{positive,negative,zero}-{start,end,label}`, `--balance-ink`, `--balance-ring` | ver `theme.css` |
+| Gráfico | `--flow-income`; `--flow-expense`; `--flow-expense-stroke` | `green-600`; `mint-200`; `green-700` |
 
-Ao criar um token, altere primeiro `theme.css`; depois atualize esta tabela e, se for um par de cor, `test:contrast`.
+As chaves de `colors` no frontmatter são apelidos só desta documentação; a aplicação e o Figma usam os papéis acima.
+
+**Para criar um papel:** procure um existente com a mesma intenção; se não houver, declare o novo sobre um valor cru que já existe, atualize esta tabela e inclua o par em `test:contrast`. Valor cru novo só quando nenhum atual atende ao contraste ou à função.
 
 ## Typography
 
 Replicar o contraste de peso da referência, não as fontes licenciadas Gotham, GothamDisplay e Chronicle. **Montserrat** local (SIL OFL) em títulos, marca e saldo; **Manrope** nos controles e no extrato. Corpo 400, metadados 600, títulos e valores 700. Não usar corpo 300 para números ou instruções; sem serifa.
 
-16 px no corpo e nas linhas de dados; 14 px em controles e metadados; 12 px só em microcontexto, legenda curta e cabeçalho de coluna. Título de 26 a 36 px; saldo de aproximadamente 29 a 52 px. Números tabulares, em BRL e sem truncar valores ou descrições. Caixa alta apenas em microcontexto e cabeçalhos, não nos botões.
+A escala tem seis degraus, definidos em `web/src/styles/index.css`. O degrau traz família, tamanho e entrelinha juntos:
+
+| Classe | Uso | Forma |
+|---|---|---|
+| `type-display` | Valor do saldo | Montserrat 700, 29 a 52 px |
+| `type-title` | Título da tela | Montserrat 700, 26 a 36 px |
+| `type-section` | Título de painel; totais de receitas e despesas | Montserrat 700, 20 px |
+| `type-body` | Corpo, campos e linhas de dados | Manrope, 16 px |
+| `type-ui` | Controles, rótulos e metadados | Manrope, 14 px |
+| `type-micro` | Legenda curta e ajuda; `type-caps` é a variante em caixa alta | Manrope, 12 px |
+
+Nos degraus Manrope só o peso varia: normal (400), `font-semibold` (600) ou `font-bold` (700), os únicos arquivos carregados. Um peso 500 seria desenhado como 400. Abaixo de 384 px, os totais da Carteira usam `type-body` para não quebrar o valor.
+
+Números tabulares, em BRL e sem truncar valores ou descrições. Caixa alta apenas em microcontexto e cabeçalhos, não nos botões.
 
 ## Layout
 
@@ -290,10 +302,23 @@ Com `prefers-reduced-motion: reduce`, todas essas transições são omitidas: va
 
 ## Do's and Don'ts
 
-- Cores só por função, definidas em `theme.css`; nunca hex solto em componente.
 - Não usar só cor, animação ou `hover` para comunicar situação ou liberar informação.
 - Não inventar dado: sem zero fictício antes da leitura confirmada, sem cartão bancário, ranking ou limite ilustrativo.
 - Distinguir sempre dado confirmado, dado anterior e rascunho.
+
+### Nunca
+
+Cada regra é uma busca, não um julgamento. O ESLint (`never` em `web/eslint.config.js`) recusa as cinco primeiras; os testes `designRules.test.ts` e `themeColors.test.ts` cobram as duas últimas.
+
+1. Nunca hex nem função de cor em componente: sempre um papel.
+2. Nunca `--raw-*` nem cor da paleta do Tailwind (`text-white`, `bg-red-500`) em componente.
+3. Nunca tamanho, entrelinha, espaçamento entre letras ou peso avulso (`text-sm`, `leading-*`, `tracking-*`, `font-medium`): sempre um degrau `type-*`.
+4. Nunca margem, preenchimento ou `gap` fora de 1, 2, 3, 4, 6 e 8 (4, 8, 12, 16, 24 e 32 px).
+5. Nunca raio fora de `xs`, `sm`, `lg` e `full`.
+6. Nunca cor literal em papel, nem valor cru repetido ou sem papel que o use.
+7. Nunca papel que `theme.css` não declara: a variável falharia em silêncio.
+
+Se uma tela parecer exigir exceção, o que falta é um papel ou um degrau: proponha-o no sistema em vez de silenciar a regra.
 
 ### Referência para novas telas
 

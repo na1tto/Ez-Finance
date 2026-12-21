@@ -34,7 +34,7 @@ export function StatementImport({ importer }: Props) {
   const repeated = rows.filter(row => row.repeated).length
   const range = period(rows)
   return (
-    <div className="mt-4 grid min-w-0 gap-3.5" aria-busy={saving || phase === 'reading'}>
+    <div className="mt-4 grid min-w-0 gap-4" aria-busy={saving || phase === 'reading'}>
       {review ? null : (
         <div>
           <label className={label} htmlFor="statement-file">
@@ -53,7 +53,7 @@ export function StatementImport({ importer }: Props) {
               event.target.value = ''
             }}
           />
-          <p id="statement-file-help" className="mt-1.5 text-sm text-(--muted)">
+          <p id="statement-file-help" className="mt-2 type-ui text-(--text-muted)">
             Baixe o extrato da conta no app ou site do banco, no formato OFX.
           </p>
         </div>
@@ -74,13 +74,13 @@ export function StatementImport({ importer }: Props) {
             {account && (account.bankId || account.accountId) ? (
               <p className={eyebrow}>{`Conta ${account.bankId} · ••••${account.accountId.slice(-4)}`}</p>
             ) : null}
-            <p className="text-sm">
+            <p className="type-ui">
               {`${plural(rows.length, 'transação', 'transações')} · ${plural(existing, 'já importada', 'já importadas')} · ${plural(blocked, 'bloqueada', 'bloqueadas')}`}
               {repeated > 0 ? ` · ${plural(repeated, 'repetida', 'repetidas')}` : null}
             </p>
-            {range ? <p className="mt-1 text-sm text-(--muted)">{range}</p> : null}
+            {range ? <p className="mt-1 type-ui text-(--text-muted)">{range}</p> : null}
           </div>
-          <ul className="divide-y divide-(--line) border-y border-(--line)" role="list">
+          <ul className="divide-y divide-(--border-subtle) border-y border-(--border-subtle)" role="list">
             {rows.map((row, index) => (
               <ImportPreviewRow
                 key={`${row.id}-${index}`}
@@ -96,7 +96,7 @@ export function StatementImport({ importer }: Props) {
               <button type="button" className={primary} onClick={importer.finish}>
                 Concluir
               </button>
-              <p className="self-center text-sm">
+              <p className="self-center type-ui">
                 {failed === 1 ? '1 lançamento não foi importado.' : `${failed} lançamentos não foram importados.`}
               </p>
             </div>
