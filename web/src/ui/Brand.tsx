@@ -1,7 +1,7 @@
 export function Brand() {
   return (
-    <div className="flex items-center gap-2.5 whitespace-nowrap font-(family-name:--display) font-bold text-(--balance)">
-      <b className="rounded-sm bg-(--balance) px-2 py-1 text-base text-(--logo)">EZ$</b>
+    <div className="flex items-center gap-3 whitespace-nowrap font-display font-bold text-(--text-brand)">
+      <b className="rounded-sm bg-(--surface-brand) px-2 py-1 type-body text-(--text-logo)">EZ$</b>
       <span>Ez Finance</span>
     </div>
   )

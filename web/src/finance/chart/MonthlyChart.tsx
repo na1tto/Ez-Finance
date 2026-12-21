@@ -15,7 +15,7 @@ export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean 
   }
   const max = Math.max(1, ...weeks.flatMap(week => [week.income, week.expense]))
   return (
-    <section className={`min-w-0 p-4 ${wallet ? 'sm:px-5' : 'sm:p-6'} ${panel}`} aria-labelledby="cashflow-title">
+    <section className={`min-w-0 p-4 ${wallet ? 'sm:px-6' : 'sm:p-6'} ${panel}`} aria-labelledby="cashflow-title">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           {!wallet ? <p className={eyebrow}>Estatísticas</p> : null}
@@ -24,13 +24,13 @@ export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean 
           </h2>
         </div>
         <div
-          className={`flex flex-wrap gap-x-4 gap-y-1 text-xs text-(--muted) ${wallet ? 'font-medium' : 'font-bold'}`}
+          className={`flex flex-wrap gap-x-4 gap-y-1 type-micro text-(--text-muted) ${wallet ? 'font-semibold' : 'font-bold'}`}
         >
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-2">
             <span aria-hidden="true" className="size-2.5 rounded-full bg-(--flow-income)" />
             Receitas
           </span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-2">
             <span aria-hidden="true" className="size-2.5 border border-(--flow-expense-stroke) bg-(--flow-expense)" />
             Despesas
           </span>
@@ -39,15 +39,15 @@ export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean 
       {data.items.length ? (
         <div className={wallet ? 'mt-3' : 'mt-4'}>
           {wallet ? (
-            <p className="flex flex-wrap justify-between gap-x-3 text-xs font-medium text-(--muted)">
+            <p className="flex flex-wrap justify-between gap-x-3 type-micro font-semibold text-(--text-muted)">
               <span>Dias do mês</span>
               <span className="tabular-nums">Escala até {money(max)}</span>
             </p>
           ) : (
-            <p className="text-xs font-bold text-(--muted)">Maior total semanal: {money(max)}</p>
+            <p className="type-micro font-bold text-(--text-muted)">Maior total semanal: {money(max)}</p>
           )}
           <ul
-            className={`mt-2 flex ${wallet ? 'gap-2 tabular-nums' : 'gap-1.5'}`}
+            className={`mt-2 flex ${wallet ? 'gap-2 tabular-nums' : 'gap-2'}`}
             role="list"
             aria-label="Movimentação por faixa de dias"
           >
@@ -56,14 +56,14 @@ export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean 
               return (
                 <li
                   key={range}
-                  className={`min-w-0 flex-1 text-center text-xs text-(--muted) ${wallet ? 'font-medium' : 'font-bold'}`}
+                  className={`min-w-0 flex-1 text-center type-micro text-(--text-muted) ${wallet ? 'font-semibold' : 'font-bold'}`}
                 >
                   <span className="sr-only">
                     Dias {range}: receitas {money(income)}; despesas {money(expense)}.
                   </span>
                   <div
                     aria-hidden="true"
-                    className={`flex h-24 items-end justify-center gap-1 border-b border-(--line) sm:gap-2 ${wallet ? 'border-t border-dashed' : 'rounded-t-lg bg-(--canvas) sm:h-32'}`}
+                    className={`flex h-24 items-end justify-center gap-1 border-b border-(--border-subtle) sm:gap-2 ${wallet ? 'border-t border-dashed' : 'rounded-t-lg bg-(--surface-sunken) sm:h-32'}`}
                   >
                     <span
                       style={{ height: `${(income / max) * 100}%` }}
@@ -84,9 +84,9 @@ export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean 
               )
             })}
           </ul>
-          <details className="chart-values mt-2 border-t border-(--line) text-sm">
+          <details className="chart-values mt-2 border-t border-(--border-subtle) type-ui">
             <summary
-              className="control-motion flex min-h-11 cursor-pointer items-center justify-between gap-2 py-3 font-bold text-(--action-hover) [&::-webkit-details-marker]:hidden"
+              className="control-motion flex min-h-11 cursor-pointer items-center justify-between gap-2 py-3 font-bold text-(--text-accent) [&::-webkit-details-marker]:hidden"
               onClick={event => {
                 const details = event.currentTarget.closest('details')
                 if (details)
@@ -108,7 +108,7 @@ export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean 
             >
               <caption className="sr-only">Valores por faixa de dias</caption>
               <thead>
-                <tr className="text-(--muted)">
+                <tr className="text-(--text-muted)">
                   <th className="w-1/4 text-left" scope="col">
                     Dias
                   </th>
@@ -120,7 +120,7 @@ export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean 
                 {weeks.map(({ income, expense }, index) => {
                   const first = index * 7 + 1
                   return (
-                    <tr key={first} className="border-b border-(--line)">
+                    <tr key={first} className="border-b border-(--border-subtle)">
                       <th className="py-2 text-left" scope="row">
                         {first}–{Math.min(lastDay, first + 6)}
                       </th>
@@ -134,7 +134,7 @@ export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean 
           </details>
         </div>
       ) : (
-        <p className="mt-4 rounded-lg bg-(--wash) p-4 text-sm text-(--muted)">
+        <p className="mt-4 rounded-lg bg-(--surface-tint) p-4 type-ui text-(--text-muted)">
           Sem movimentação para montar o gráfico deste recorte.
         </p>
       )}

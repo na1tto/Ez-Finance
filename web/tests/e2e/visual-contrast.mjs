@@ -9,22 +9,26 @@ try {
   await page.setContent('<main class="stage"></main>')
   await page.addStyleTag({ content: await readFile(new URL('../../src/styles/theme.css', import.meta.url), 'utf8') })
   const groups = [
-    ['ink body-ink muted action-hover link', 'paper canvas wash hover', 4.5],
+    [
+      'text-strong text-body text-muted text-accent text-link',
+      'surface-raised surface-page surface-sunken surface-tint surface-hover surface-selected',
+      4.5,
+    ],
     // Includes the destructive button label, at rest and on hover.
-    ['paper', 'action action-hover error-text error-hover', 4.5],
+    ['text-on-fill', 'surface-accent surface-accent-hover surface-danger-strong surface-danger-strong-hover', 4.5],
     // The retry button inherits the alert ink, including hover and press.
-    ['error-text', 'paper error-paper wash hover', 4.5],
-    ['balance-ink balance-accent', 'balance action-hover', 4.5],
+    ['text-danger', 'surface-raised surface-control surface-danger surface-tint surface-hover', 4.5],
+    ['balance-ink balance-positive-label', 'balance-positive-start balance-positive-end', 4.5],
     ['balance-ink balance-negative-label', 'balance-negative-start balance-negative-end', 4.5],
     ['balance-ink balance-zero-label', 'balance-zero-start balance-zero-end', 4.5],
-    ['logo', 'balance', 4.5],
-    ['auth-mint-ink', 'auth-mint', 4.5],
-    ['action-hover', 'paper auth-mint', 4.5],
-    ['link', 'info-paper', 4.5],
-    ['action-hover body-ink ink', 'success-paper', 4.5],
-    ['rail-ink rail-muted rail-accent', 'rail rail-hover', 4.5],
-    ['control-line focus', 'paper canvas wash hover error-paper', 3],
-    ['flow-income flow-expense-stroke', 'canvas paper', 3],
+    ['text-logo', 'surface-brand', 4.5],
+    ['text-brand', 'surface-raised surface-selected', 4.5],
+    ['text-accent', 'surface-control', 4.5],
+    ['text-link', 'surface-info', 4.5],
+    ['text-accent text-body text-strong', 'surface-success', 4.5],
+    ['border-control focus', 'surface-raised surface-page surface-tint surface-hover surface-danger', 3],
+    ['icon-accent', 'surface-tint', 3],
+    ['flow-income flow-expense-stroke', 'surface-sunken surface-raised', 3],
     ['flow-expense-stroke', 'flow-expense', 3],
   ]
   const rows = await page.evaluate(groups => {

@@ -22,7 +22,7 @@ export function Toast({
       {toast && (
         <div
           key={toast.id}
-          className="overflow-hidden rounded-lg border border-(--action-hover) bg-(--success-paper) text-(--action-hover) shadow-lg"
+          className="overflow-hidden rounded-lg border border-(--border-accent) bg-(--surface-success) text-(--text-accent) shadow-lg"
         >
           <div aria-hidden="true" className="h-1 bg-current/20">
             <div
@@ -30,7 +30,7 @@ export function Toast({
               style={{ animationDuration: `${duration}ms` }}
             />
           </div>
-          <p className="px-4 py-3 text-sm font-semibold [overflow-wrap:anywhere]">{toast.message}</p>
+          <p className="px-4 py-3 type-ui font-semibold [overflow-wrap:anywhere]">{toast.message}</p>
         </div>
       )}
     </div>

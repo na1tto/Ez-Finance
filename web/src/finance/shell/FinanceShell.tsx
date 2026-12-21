@@ -5,7 +5,7 @@ import { destinations, Navigation, type FinanceView } from './Navigation'
 
 export type { FinanceView }
 
-const rail = 'border-e border-(--frame) bg-(--rail) text-(--rail-ink)'
+const rail = 'border-e border-(--border-panel) bg-(--surface-raised) text-(--text-strong)'
 
 export function FinanceShell({
   view,
@@ -54,7 +54,7 @@ export function FinanceShell({
     <div className="min-h-screen lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]">
       <a
         href="#monthly-title"
-        className="sr-only bg-(--paper) p-3 font-bold text-(--link) focus:not-sr-only focus:absolute focus:z-10"
+        className="sr-only bg-(--surface-raised) p-3 font-bold text-(--text-link) focus:not-sr-only focus:absolute focus:z-10"
       >
         Pular para o conteúdo
       </a>
@@ -66,15 +66,15 @@ export function FinanceShell({
         id="finance-menu"
         aria-label="Menu financeiro"
         onClose={() => setMenuOpen(false)}
-        className={`m-0 ms-auto h-dvh max-h-none w-[min(18.75rem,calc(100%-1rem))] max-w-none overflow-y-auto overscroll-contain backdrop:bg-(--backdrop) ${rail}`}
+        className={`m-0 ms-auto h-dvh max-h-none w-[min(18.75rem,calc(100%-1rem))] max-w-none overflow-y-auto overscroll-contain backdrop:bg-(--surface-backdrop) ${rail}`}
       >
         <Navigation view={view} email={email} select={navigate} close={() => dialog.current?.close()} />
       </dialog>
       <div className="min-w-0">
-        <header className="border-b border-(--line) bg-(--paper)">
-          <div className="mx-auto flex min-h-[5.5rem] max-w-[75rem] flex-wrap items-center justify-between gap-x-5 gap-y-2 px-[clamp(1rem,3.3vw,2rem)] py-3">
+        <header className="border-b border-(--border-subtle) bg-(--surface-raised)">
+          <div className="mx-auto flex min-h-[5.5rem] max-w-[75rem] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-(--page-gutter) py-3">
             <div className="min-w-0 flex-1 basis-[10rem]">
-              <p className="text-xs font-bold uppercase tracking-[.14em] text-(--muted)">Finanças pessoais</p>
+              <p className="type-caps text-(--text-muted)">Finanças pessoais</p>
               <h1
                 ref={title}
                 id="monthly-title"
@@ -90,12 +90,12 @@ export function FinanceShell({
                   type="button"
                   aria-haspopup="dialog"
                   onClick={event => onRegister(event.currentTarget)}
-                  className={`inline-flex items-center gap-1.5 ${primary}`}
+                  className={`inline-flex items-center gap-2 ${primary}`}
                 >
                   <Icon name="plus" className="size-4" /> Registrar
                 </button>
               )}
-              <button type="button" className={`${secondary} text-sm`} disabled={busy} onClick={signOut}>
+              <button type="button" className={`${secondary} type-ui`} disabled={busy} onClick={signOut}>
                 Sair
               </button>
               <button
@@ -115,7 +115,7 @@ export function FinanceShell({
             </div>
           </div>
         </header>
-        <div className="mx-auto grid max-w-[75rem] gap-5 px-[clamp(1rem,3.3vw,2rem)] py-5 lg:py-6">{children}</div>
+        <div className="mx-auto grid max-w-[75rem] gap-6 px-(--page-gutter) py-6 lg:py-6">{children}</div>
       </div>
     </div>
   )

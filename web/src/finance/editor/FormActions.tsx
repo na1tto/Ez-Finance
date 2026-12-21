@@ -21,12 +21,14 @@ export function FormActions({ controller }: Props) {
 
   return (
     <>
-      {pendingAction && <p className="text-sm text-(--muted)">Resolva a operação pendente para fechar o formulário.</p>}
+      {pendingAction && (
+        <p className="type-ui text-(--text-muted)">Resolva a operação pendente para fechar o formulário.</p>
+      )}
       <div className="flex flex-wrap gap-2">
         {!pendingAction && (
           <button
             type="button"
-            className={`border-(--action-hover)! ${secondary}`}
+            className={`border-(--border-accent)! ${secondary}`}
             disabled={Boolean(busy)}
             onClick={() => choose({ action: 'reset' })}
           >

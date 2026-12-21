@@ -17,10 +17,8 @@ export function BalanceCard({
       data-balance={sign}
       className={`balance-surface grid min-w-0 gap-2 overflow-hidden rounded-lg p-4 text-(--balance-ink) ${wallet ? 'col-span-2 lg:grid-cols-[1fr_auto]' : 'sm:col-span-full lg:col-span-1'}`}
     >
-      <dt className="text-sm font-medium text-(--balance-label)">Saldo do período</dt>
-      <dd
-        className={`min-w-0 font-(family-name:--display) text-[clamp(1.8rem,1.375rem+2.4vw,3.25rem)] leading-[1.2] font-bold tracking-[-.048em] [overflow-wrap:anywhere] ${wallet ? 'lg:col-span-2 lg:row-start-2' : ''}`}
-      >
+      <dt className="type-ui font-semibold text-(--balance-label)">Saldo do período</dt>
+      <dd className={`min-w-0 type-display [overflow-wrap:anywhere] ${wallet ? 'lg:col-span-2 lg:row-start-2' : ''}`}>
         <span className="sr-only" data-balance-final>
           {money(cents)}
         </span>
@@ -30,7 +28,7 @@ export function BalanceCard({
       </dd>
       <dd
         data-balance-sign
-        className={`flex items-center gap-1 text-xs font-semibold text-(--balance-label) ${wallet ? 'lg:col-start-2 lg:row-start-1 lg:justify-self-end' : ''}`}
+        className={`flex items-center gap-1 type-micro font-semibold text-(--balance-label) ${wallet ? 'lg:col-start-2 lg:row-start-1 lg:justify-self-end' : ''}`}
       >
         {cents !== 0 && <Icon name={cents > 0 ? 'arrowUp' : 'arrowDown'} className="size-3.5" />}
         {sign === 'positive' ? 'Positivo' : sign === 'negative' ? 'Negativo' : 'Zerado'}

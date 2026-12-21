@@ -54,7 +54,7 @@ export function MonthlySummary({
       {query.outsideWrite && (
         <p
           id="outside-write-notice"
-          className="mb-3 rounded-lg bg-(--info-paper) p-3 text-sm text-(--link) [overflow-wrap:anywhere]"
+          className="mb-3 rounded-lg bg-(--surface-info) p-3 type-ui text-(--text-link) [overflow-wrap:anywhere]"
         >
           {query.outsideWrite}
         </p>
@@ -63,9 +63,9 @@ export function MonthlySummary({
         {monthly.loading ? <p className={`state-box mb-3 ${notice}`}>Carregando resumo…</p> : null}
       </div>
       {monthly.loading ? (
-        <div aria-hidden="true" className={`grid gap-3 p-5 ${panel}`}>
-          <span className="h-3 w-24 rounded-full bg-(--wash)" />
-          <span className="h-8 w-32 rounded-lg bg-(--wash)" />
+        <div aria-hidden="true" className={`grid gap-3 p-6 ${panel}`}>
+          <span className="h-3 w-24 rounded-full bg-(--surface-tint)" />
+          <span className="h-8 w-32 rounded-lg bg-(--surface-tint)" />
         </div>
       ) : null}
       {monthly.failed ? (
@@ -97,10 +97,10 @@ export function MonthlySummary({
             ref={scope}
             id="confirmed-scope"
             tabIndex={-1}
-            className={`state-box mb-3 flex w-fit max-w-full flex-wrap items-center gap-x-3 border-s-3 px-3 py-1.5 text-sm [overflow-wrap:anywhere] ${
+            className={`state-box mb-3 flex w-fit max-w-full flex-wrap items-center gap-x-3 border-s-3 px-3 py-2 type-ui [overflow-wrap:anywhere] ${
               monthly.failed
-                ? 'border-(--error-text) bg-(--error-paper) text-(--error-text)'
-                : 'border-(--action) bg-(--hover)'
+                ? 'border-(--border-danger) bg-(--surface-danger) text-(--text-danger)'
+                : 'border-(--border-selected) bg-(--surface-selected)'
             }`}
           >
             <p>
@@ -142,7 +142,7 @@ export function MonthlySummary({
               </div>
               <div
                 className={
-                  wallet ? 'contents' : 'mt-5 grid items-start gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'
+                  wallet ? 'contents' : 'mt-6 grid items-start gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]'
                 }
               >
                 <MonthlyChart data={data} wallet={wallet} />
@@ -168,8 +168,8 @@ export function MonthlySummary({
             />
           ) : null}
           {wallet ? (
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 text-sm">
-              <p className="text-(--muted)">Cartões · Em breve</p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 type-ui">
+              <p className="text-(--text-muted)">Cartões · Em breve</p>
               <button type="button" className={summaryAction} onClick={openCards}>
                 Ver cartões
               </button>

@@ -1,10 +1,10 @@
 export function ReceiptArt({ className }: { className: string }) {
   return (
     <svg aria-hidden="true" focusable="false" viewBox="0 0 104 80" className={className}>
-      <circle cx="52" cy="40" r="35" fill="var(--hover)" />
+      <circle cx="52" cy="40" r="35" fill="var(--surface-selected)" />
       <path
         d="M33 14h38v51l-5-4-5 4-5-4-5 4-5-4-5 4-4-4-4 4z"
-        fill="var(--paper)"
+        fill="var(--surface-raised)"
         stroke="currentColor"
         strokeWidth="2"
         strokeLinejoin="round"

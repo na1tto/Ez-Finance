@@ -31,6 +31,30 @@ const colorRules = [
   { selector: `TemplateElement[value.raw=${colorLiteral}]`, message: colorMessage },
 ]
 
+// Regras negativas do sistema visual (docs/contexto/DESIGN.md, "Nunca"): cada uma é uma busca, não um julgamento.
+const never = [
+  [
+    /--raw-|(?<![\w-])(bg|text|border|fill|stroke|outline|ring|decoration|divide|accent|from|via|to)-(white|black|[a-z]+-\d{2,3})(?![\w-])/,
+    'Nunca valor cru nem paleta do Tailwind em componente: use um papel de styles/theme.css (surface-, border-, text-).',
+  ],
+  [
+    /(?<![\w-])(text-(xs|sm|base|lg|[2-9]?xl)(?![\w-])|text-\[|leading-|tracking-|font-\(|font-\[|font-(thin|extralight|light|medium|extrabold|black)(?![\w-]))/,
+    'Nunca tamanho, entrelinha ou peso avulso: use um degrau type-* de styles/index.css, com peso normal, semibold ou bold.',
+  ],
+  [
+    /(?<![\w-])(p[xytbse]?|m[xytbse]?|gap(-[xy])?|space-[xy])-(?!(0|px|1|2|3|4|6|8)(?![\w.]))[\d[]/,
+    'Nunca espaçamento fora da escala: 1, 2, 3, 4, 6 ou 8 (4, 8, 12, 16, 24 e 32 px).',
+  ],
+  [
+    /(?<![\w-])rounded-(?!([trblse]{1,2}-)?(none|xs|sm|lg|full)(?![\w-]))[\w[(]/,
+    'Nunca raio fora da escala: xs (controle), sm (marca), lg (painel) ou full.',
+  ],
+]
+const designRules = never.flatMap(([pattern, message]) => [
+  { selector: `Literal[value=${pattern}]`, message },
+  { selector: `TemplateElement[value.raw=${pattern}]`, message },
+])
+
 // Toda leitura da URL atual passa por routes.ts.
 const urlMessage = 'Leia a URL só em routes.ts.'
 const urlParts = '/^(href|pathname|search|hash)$/'
@@ -78,12 +102,12 @@ export default tseslint.config(
       'no-console': 'error',
       // Estilo: números e booleanos em template literal são intencionais nas mensagens e classes.
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true, allowBoolean: true }],
-      'no-restricted-syntax': ['error', ...colorRules, ...urlRules],
+      'no-restricted-syntax': ['error', ...colorRules, ...designRules, ...urlRules],
     },
   },
   {
     files: ['src/routes.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...colorRules] },
+    rules: { 'no-restricted-syntax': ['error', ...colorRules, ...designRules] },
   },
   {
     files: ['src/ui/**/*.{ts,tsx}'],

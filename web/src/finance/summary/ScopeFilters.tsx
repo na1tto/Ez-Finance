@@ -3,7 +3,7 @@ import { expenseCategories, incomeCategories, type Category } from '../model/cat
 import { monthLabel, moveMonth, today } from '../model/dates'
 import { field, label, panel, secondary, summaryAction } from '../../ui/classes'
 
-const monthButton = `${secondary} min-w-11 text-xl leading-none`
+const monthButton = `${secondary} min-w-11 px-0! type-section!`
 
 export function ScopeFilters({
   query,
@@ -22,10 +22,10 @@ export function ScopeFilters({
 }) {
   return (
     <div
-      className={`bg-(--wash)! ${
+      className={`bg-(--surface-tint)! ${
         wallet
-          ? `mb-4 grid items-end gap-x-6 gap-y-2 px-3 pb-3 sm:grid-cols-[minmax(0,19rem)_minmax(0,15rem)] sm:px-4 ${panel}`
-          : `mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-4 p-4 ${panel}`
+          ? `mb-4 grid items-end gap-x-6 gap-y-2 p-3 sm:grid-cols-[repeat(2,minmax(0,19rem))] sm:p-4 ${panel}`
+          : `mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-4 p-4 ${panel}`
       }`}
     >
       <div role="group" aria-labelledby="summary-month-label">
@@ -39,9 +39,7 @@ export function ScopeFilters({
             </button>
           ) : null}
         </div>
-        <div
-          className={`grid max-w-xs grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 ${wallet ? '' : 'mt-1.5'}`}
-        >
+        <div className={`grid max-w-xs grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 ${wallet ? '' : 'mt-2'}`}>
           <button
             type="button"
             className={monthButton}
@@ -51,7 +49,7 @@ export function ScopeFilters({
           >
             ‹
           </button>
-          <span className="text-center text-sm font-bold [overflow-wrap:anywhere]" aria-live="polite">
+          <span className="text-center type-ui font-bold [overflow-wrap:anywhere]" aria-live="polite">
             {monthLabel(query.month)}
           </span>
           <button
@@ -83,7 +81,7 @@ export function ScopeFilters({
         </div>
         <select
           ref={categoryRef}
-          className={field}
+          className={wallet ? `${field} mt-0!` : field}
           id="summary-category"
           value={query.category}
           onChange={event => selectCategory(event.target.value as Category | '')}
