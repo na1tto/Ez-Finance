@@ -74,13 +74,15 @@ flowchart TD
 | --- | --- | --- |
 | `cmd/api` | Lê a configuração, abre o pool, cria `auth.Verifier` e `db.Store`, sobe e derruba o `http.Server`. | Regra de negócio. |
 | `server` | Injeta os métodos concretos em `httpapi.Dependencies` e monta a SPA. | — |
-| `httpapi` | Rotas, exigência de sessão, parse estrito de JSON, query e cabeçalhos, prazo por operação, mapeamento de erro para status. | Não importa `db`; só recebe funções. |
+| `httpapi` | Rotas, limite de requisições (token bucket em memória), exigência de sessão, parse estrito de JSON, query e cabeçalhos, prazo por operação, mapeamento de erro para status. | Não importa `db`; só recebe funções. |
 | `finance` | Tipos, normalização e validação puras, erros sentinela. | HTTP ou SQL. |
 | `db` | SQL em `READ COMMITTED`, identidade RLS, prontidão e classificação de falhas. | — |
 | `auth` | Valida `Bearer <jwt>` e consulta o Supabase Auth, sem seguir redirects. | — |
 | `receipts` | Reserva por sujeito e operação antes de PUT/DELETE; publica o comprovante só após commit. Até 4.096 entradas, 10 min, só em memória. | Persistência. |
 
 A injeção é por campos-função em `httpapi.Dependencies`, não por interfaces: cada teste de handler fornece só as funções que usa. A ordem é sempre sessão antes de qualquer interpretação da entrada.
+
+**Limite de requisições.** As seis operações financeiras passam por três token buckets em memória (`httpapi/ratelimit.go`), nesta ordem: por IP do cliente antes de consultar o Auth; sessão; por titular (UUID em minúsculas), num bucket de leitura (`GET`) ou de escrita (`POST`, `PUT`, `DELETE`), antes de ler corpo, query ou banco. `/v1/health`, `/v1/ready` e a SPA não são limitados. Cada limitador guarda até 4.096 chaves; com a tabela cheia, descarta só buckets já recarregados e, se nenhum puder sair, recusa a chave nova com 429 (fail-closed) e registra `capacity_exhausted` com o rótulo da camada, sem IP, titular ou token. O IP vem de `RemoteAddr`; com `TRUSTED_PROXY_HOPS=N`, da N-ésima entrada de `X-Forwarded-For` a partir da direita (as da esquerda são do cliente e podem ser forjadas), com fallback para `RemoteAddr`. Como os comprovantes, os buckets valem por processo.
 
 **Rotas** (todas sob `/v1`, com `Cache-Control: no-store` e `X-Request-ID`): `GET /health`, `GET /ready`, `POST /expenses`, `POST /incomes`, `GET|PUT|DELETE /transactions/{id}` e `GET /monthly?month=YYYY-MM[&categoryId=]`.
 
@@ -95,6 +97,7 @@ A injeção é por campos-função em `httpapi.Dependencies`, não por interface
 | Entrada inválida | 400 | `{"code":"invalid_input"}` |
 | Lançamento inexistente ou de outra conta | 404 | `{"code":"not_found"}` |
 | Conflito de criação ou de operação | 409 | `{"code":"conflict"}` |
+| Limite por IP ou por titular excedido, ou limitador sem espaço | 429 + `Retry-After: <segundos ≥ 1>` | `{"code":"rate_limited"}` |
 | Banco, timeout ou capacidade de comprovantes | 503 | `{"code":"unavailable"}` |
 
 | Configuração | Padrão |
@@ -104,6 +107,10 @@ A injeção é por campos-função em `httpapi.Dependencies`, não por interface
 | `API_ADDR` | `127.0.0.1:8080`; sem ele, `0.0.0.0:$PORT` se `PORT` existir |
 | `WEB_DIR` | Ausente: só `/v1` |
 | `DB_MAX_OPEN`, `DB_MAX_IDLE`, `DB_MAX_IDLE_TIME` | `5`, `2`, `5m` |
+| `TRUSTED_PROXY_HOPS` | `0` (usa `RemoteAddr`); `1` no Cloud Run |
+| `RATE_LIMIT_IP_PER_MIN`, `RATE_LIMIT_IP_BURST` | `300`, `100` |
+| `RATE_LIMIT_READ_PER_MIN`, `RATE_LIMIT_READ_BURST` | `120`, `30` |
+| `RATE_LIMIT_WRITE_PER_MIN`, `RATE_LIMIT_WRITE_BURST` | `120`, `100` |
 
 Tempos: verificação de sessão 2 s; operação financeira 5 s; prontidão 2 s; servidor com ReadHeader 5 s, Write 10 s, Idle 60 s e Shutdown 5 s. Erros de configuração citam o nome da variável, nunca o valor.
 
@@ -134,9 +141,9 @@ Tempos: verificação de sessão 2 s; operação financeira 5 s; prontidão 2 s;
 
 - **Sessão:** a identidade só é exposta depois de `getUser` confirmar o token. A troca de usuário aborta o `lifetime` anterior e incrementa o `epoch`, que é a `key` de `FinanceScreen` e força a remontagem.
 - **Leituras:** `useMonthly` cancela leituras superadas. Em falha, mostra o último recorte confirmado, rotulado como dados anteriores.
-- **Escritas:** a criação gera o UUID no cliente e o reaproveita nas tentativas. PUT e DELETE geram `operationId`; com resultado incerto, o editor bloqueia e oferece "Verificar operação" em vez de repetir. Uma falha de leitura nunca autoriza repetir uma gravação.
+- **Escritas:** a criação gera o UUID no cliente e o reaproveita nas tentativas. PUT e DELETE geram `operationId`; com resultado incerto, o editor bloqueia e oferece "Verificar operação" em vez de repetir. Uma falha de leitura nunca autoriza repetir uma gravação. Um `429` numa primeira tentativa (sem operação pendente nem verificação em andamento) descarta a tentativa e orienta aguardar alguns segundos, pois a API rejeita antes de gravar; se já houver operação incerta/pendente, o `429` preserva a pendência.
 - **Rascunho:** não é cache nem estado persistido, e não altera o resumo.
-- **Importação de extrato OFX:** acontece só no navegador e não muda a API, o contrato nem o banco. Em Registrar → "Importar extrato", `useStatementImport` lê o arquivo (até 2 MB), `finance/model/ofx` o interpreta e `statementImport` o transforma em linhas. Cada linha recebe um UUID v5 derivado do usuário, do banco, da conta e do FITID, então reenviar o mesmo extrato gera os mesmos ids. A prévia consulta `GET /v1/monthly` dos meses cobertos (no máximo 13) e marca como "Já importado" o que já existe; um FITID que se repete no mesmo arquivo só é enviado na primeira ocorrência, e as demais aparecem como "Repetida no extrato"; datas futuras e valores ou datas inválidos ficam bloqueados. Ao confirmar, as linhas selecionadas seguem uma a uma por `createTransaction` (`POST /v1/expenses` ou `/v1/incomes`), sem concorrência. Um 400 ou 409 marca só aquela linha; um 401 expira a sessão; qualquer outra falha interrompe, e "Tentar de novo" reenvia apenas as pendentes, de forma idempotente pelo mesmo id. Fechar o diálogo por qualquer caminho, inclusive salvando um lançamento manual, descarta a prévia; se a importação já tinha criado lançamentos, o mês é relido e o toast anuncia quantos.
+- **Importação de extrato OFX:** acontece só no navegador e não muda a API, o contrato nem o banco. Em Registrar → "Importar extrato", `useStatementImport` lê o arquivo (até 2 MB), `finance/model/ofx` o interpreta e `statementImport` o transforma em linhas. Cada linha recebe um UUID v5 derivado do usuário, do banco, da conta e do FITID, então reenviar o mesmo extrato gera os mesmos ids. A prévia consulta `GET /v1/monthly` dos meses cobertos (no máximo 13) e marca como "Já importado" o que já existe; um FITID que se repete no mesmo arquivo só é enviado na primeira ocorrência, e as demais aparecem como "Repetida no extrato"; datas futuras e valores ou datas inválidos ficam bloqueados. Ao confirmar, as linhas selecionadas seguem uma a uma por `createTransaction` (`POST /v1/expenses` ou `/v1/incomes`), sem concorrência. Tanto na prévia quanto na gravação, um `429` aguarda o `Retry-After` (limitado a 1–30 s, até 5 esperas seguidas por requisição e cancelável ao fechar ou descartar) e reenvia a mesma requisição idempotente automaticamente. Um 400 ou 409 marca só aquela linha; um 401 expira a sessão; qualquer outra falha (ou `429` após esgotar as esperas) interrompe, e "Tentar de novo" reenvia apenas as pendentes, de forma idempotente pelo mesmo id. Fechar o diálogo por qualquer caminho, inclusive salvando um lançamento manual, descarta a prévia; se a importação já tinha criado lançamentos, o mês é relido e o toast anuncia quantos.
 
 **Estilo e acessibilidade.** Tailwind 4 com variáveis CSS (`bg-(--paper)`); `web/src/styles/theme.css` é a fonte de verdade dos nomes e valores dos tokens, descritos em [DESIGN.md](DESIGN.md). O contraste é validado por `npm --prefix web run test:contrast`. Foco visível, `prefers-reduced-motion`, alvos de 44 px e ausência de rolagem horizontal até 320 px e zoom de 200% são verificados nas jornadas Playwright.
 
@@ -171,4 +178,5 @@ Tempos: verificação de sessão 2 s; operação financeira 5 s; prontidão 2 s;
 - Login de aplicação sem privilégios diretos; titularidade imposta por RLS e verificada na prontidão e nas mutações.
 - Chaves `service_role` e `sb_secret_` recusadas pela API e pelo navegador; a chave administrativa só chega aos processos de fixture.
 - Logs com rótulos fixos (`FailureReason`), sem corpo, token ou DSN.
+- Limite de requisições por IP antes do Auth e por titular depois dele (seção 4): impede que um cliente esgote o Supabase Auth ou o banco. `X-Forwarded-For` só é lido até o número de proxies confiáveis configurado.
 - Comprovantes em memória não sobrevivem a reinício nem a várias réplicas; por isso o Cloud Run roda com uma instância no máximo.
