@@ -112,3 +112,32 @@ func loadWebSite() (fs.FS, error) {
 	}
 	return site, nil
 }
+
+// loadRateLimitConfig reads the optional rate limit variables over the server
+// defaults. Errors name the variable, never its value.
+func loadRateLimitConfig() (server.RateLimitConfig, error) {
+	cfg := server.DefaultRateLimitConfig()
+	hops, err := strconv.Atoi(env.GetString("TRUSTED_PROXY_HOPS", strconv.Itoa(cfg.TrustedProxyHops)))
+	if err != nil || hops < 0 {
+		return server.RateLimitConfig{}, errors.New("TRUSTED_PROXY_HOPS: must be a non-negative integer")
+	}
+	cfg.TrustedProxyHops = hops
+	for _, setting := range []struct {
+		name  string
+		value *int
+	}{
+		{"RATE_LIMIT_IP_PER_MIN", &cfg.IP.PerMinute},
+		{"RATE_LIMIT_IP_BURST", &cfg.IP.Burst},
+		{"RATE_LIMIT_READ_PER_MIN", &cfg.Read.PerMinute},
+		{"RATE_LIMIT_READ_BURST", &cfg.Read.Burst},
+		{"RATE_LIMIT_WRITE_PER_MIN", &cfg.Write.PerMinute},
+		{"RATE_LIMIT_WRITE_BURST", &cfg.Write.Burst},
+	} {
+		n, err := strconv.Atoi(env.GetString(setting.name, strconv.Itoa(*setting.value)))
+		if err != nil || n < 1 {
+			return server.RateLimitConfig{}, errors.New(setting.name + ": must be a positive integer")
+		}
+		*setting.value = n
+	}
+	return cfg, nil
+}

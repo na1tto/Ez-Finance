@@ -36,6 +36,10 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	limits, err := loadRateLimitConfig()
+	if err != nil {
+		return err
+	}
 	site, err := loadWebSite()
 	if err != nil && !errors.Is(err, errWebDisabled) {
 		return err
@@ -69,7 +73,7 @@ func run(logger *slog.Logger) error {
 	}
 	httpServer := &http.Server{
 		Addr:              listen.addr,
-		Handler:           server.WithWeb(server.Routes(logger, sessions, store), site),
+		Handler:           server.WithWeb(server.RoutesWithConfig(logger, sessions, store, limits), site),
 		ReadHeaderTimeout: readHeaderTimeout,
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,

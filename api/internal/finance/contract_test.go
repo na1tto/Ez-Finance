@@ -197,8 +197,8 @@ func TestOpenAPIMatchesFinanceRules(t *testing.T) {
 			t.Errorf("Error.required = %q, want [code]", errSchema.Required)
 		}
 		// The codes written by httpapi: input, session, idempotency conflict,
-		// availability and missing resource.
-		want := []string{"invalid_input", "invalid_session", "conflict", "unavailable", "not_found"}
+		// availability, missing resource and rate limit.
+		want := []string{"invalid_input", "invalid_session", "conflict", "unavailable", "not_found", "rate_limited"}
 		if got := errSchema.property(t, "code").Enum; !slices.Equal(got, want) {
 			t.Errorf("Error.code enum = %q, want %q", got, want)
 		}

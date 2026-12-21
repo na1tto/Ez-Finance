@@ -24,6 +24,8 @@ type Dependencies struct {
 	GetOperationReceipt func(context.Context, string, finance.Operation) (finance.OperationReceipt, error)
 	ReplaceTransaction  func(context.Context, string, finance.Replacement) (finance.OperationReceipt, error)
 	DeleteTransaction   func(context.Context, string, finance.Operation) (finance.OperationReceipt, error)
+	// RateLimits throttles the financial routes; nil leaves them unlimited.
+	RateLimits *RateLimits
 }
 
 // Handler joins the route handlers without constructing their dependencies.

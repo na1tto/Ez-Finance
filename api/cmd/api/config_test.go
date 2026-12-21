@@ -6,8 +6,11 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+
+	"ez-finance/api/internal/server"
 )
 
 func unsetEnv(t *testing.T, names ...string) {
@@ -84,5 +87,74 @@ func TestRunRejectsInvalidPlatformConfig(t *testing.T) {
 	t.Setenv("PORT", "8080")
 	if err := run(slog.New(slog.NewJSONHandler(io.Discard, nil))); err == nil || !strings.HasPrefix(err.Error(), "WEB_DIR:") {
 		t.Fatalf("WEB_DIR without index.html: %v", err)
+	}
+}
+
+var rateLimitVars = []string{
+	"TRUSTED_PROXY_HOPS",
+	"RATE_LIMIT_IP_PER_MIN", "RATE_LIMIT_IP_BURST",
+	"RATE_LIMIT_READ_PER_MIN", "RATE_LIMIT_READ_BURST",
+	"RATE_LIMIT_WRITE_PER_MIN", "RATE_LIMIT_WRITE_BURST",
+}
+
+func TestLoadRateLimitConfigDefaults(t *testing.T) {
+	unsetEnv(t, rateLimitVars...)
+	got, err := loadRateLimitConfig()
+	if err != nil || got != server.DefaultRateLimitConfig() {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if got.TrustedProxyHops != 0 || got.IP != (server.RateLimitRule{PerMinute: 300, Burst: 100}) ||
+		got.Read != (server.RateLimitRule{PerMinute: 120, Burst: 30}) ||
+		got.Write != (server.RateLimitRule{PerMinute: 120, Burst: 100}) {
+		t.Fatalf("unexpected defaults %+v", got)
+	}
+}
+
+func TestLoadRateLimitConfigOverrides(t *testing.T) {
+	unsetEnv(t, rateLimitVars...)
+	for i, name := range rateLimitVars {
+		t.Setenv(name, strconv.Itoa(i+1))
+	}
+	got, err := loadRateLimitConfig()
+	want := server.RateLimitConfig{
+		TrustedProxyHops: 1,
+		IP:               server.RateLimitRule{PerMinute: 2, Burst: 3},
+		Read:             server.RateLimitRule{PerMinute: 4, Burst: 5},
+		Write:            server.RateLimitRule{PerMinute: 6, Burst: 7},
+	}
+	if err != nil || got != want {
+		t.Fatalf("got %+v, %v; want %+v", got, err, want)
+	}
+	t.Setenv("TRUSTED_PROXY_HOPS", "0")
+	if got, err := loadRateLimitConfig(); err != nil || got.TrustedProxyHops != 0 {
+		t.Fatalf("zero hops: %+v, %v", got, err)
+	}
+}
+
+func TestLoadRateLimitConfigRejectsInvalid(t *testing.T) {
+	for _, name := range rateLimitVars {
+		invalid := []string{"", "1.5", "abc", "DO_NOT_LOG_FIXTURE", "-1", " 2"}
+		if name != "TRUSTED_PROXY_HOPS" {
+			invalid = append(invalid, "0")
+		}
+		for _, value := range invalid {
+			unsetEnv(t, rateLimitVars...)
+			t.Setenv(name, value)
+			_, err := loadRateLimitConfig()
+			if err == nil || !strings.HasPrefix(err.Error(), name+":") || strings.Contains(err.Error(), "DO_NOT_LOG") {
+				t.Errorf("%s=%q: got %v", name, value, err)
+			}
+		}
+	}
+}
+
+func TestRunRejectsInvalidRateLimit(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://fixture@127.0.0.1:1/postgres?sslmode=disable&connect_timeout=1")
+	unsetEnv(t, append([]string{"API_ADDR", "PORT", "WEB_DIR", "SUPABASE_URL", "SUPABASE_PUBLIC_KEY",
+		"DB_MAX_OPEN", "DB_MAX_IDLE", "DB_MAX_IDLE_TIME"}, rateLimitVars...)...)
+	t.Setenv("RATE_LIMIT_WRITE_BURST", "0")
+	if err := run(slog.New(slog.NewJSONHandler(io.Discard, nil))); err == nil ||
+		!strings.HasPrefix(err.Error(), "RATE_LIMIT_WRITE_BURST:") {
+		t.Fatalf("invalid RATE_LIMIT_WRITE_BURST: %v", err)
 	}
 }
