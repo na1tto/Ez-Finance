@@ -32,13 +32,17 @@ type openAPIResponses struct {
 	Components struct {
 		Responses map[string]openAPIResponse `yaml:"responses"`
 		Schemas   struct {
-			Error struct {
-				Properties struct {
+			RateLimitedError struct {
+				Type                 string   `yaml:"type"`
+				AdditionalProperties *bool    `yaml:"additionalProperties"`
+				Required             []string `yaml:"required"`
+				Properties           struct {
 					Code struct {
+						Type string   `yaml:"type"`
 						Enum []string `yaml:"enum"`
 					} `yaml:"code"`
 				} `yaml:"properties"`
-			} `yaml:"Error"`
+			} `yaml:"RateLimitedError"`
 		} `yaml:"schemas"`
 	} `yaml:"components"`
 }
@@ -69,8 +73,17 @@ func TestOpenAPIDeclaresRateLimit(t *testing.T) {
 	if err := yaml.Unmarshal(data, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(doc.Components.Schemas.Error.Properties.Code.Enum, "rate_limited") {
-		t.Error("Error.code does not list rate_limited")
+	// 429 has its own schema so the shared Error enum, returned by the older
+	// statuses, never advertises rate_limited.
+	limited := doc.Components.Schemas.RateLimitedError
+	if limited.Type != "object" || limited.AdditionalProperties == nil || *limited.AdditionalProperties {
+		t.Error("RateLimitedError must be a closed object")
+	}
+	if !slices.Equal(limited.Required, []string{"code"}) {
+		t.Errorf("RateLimitedError.required = %q, want [code]", limited.Required)
+	}
+	if code := limited.Properties.Code; code.Type != "string" || !slices.Equal(code.Enum, []string{"rate_limited"}) {
+		t.Errorf("RateLimitedError.code = %s %q, want string [rate_limited]", code.Type, code.Enum)
 	}
 	for _, op := range [][2]string{
 		{http.MethodPost, "/v1/expenses"}, {http.MethodPost, "/v1/incomes"},
@@ -90,8 +103,8 @@ func TestOpenAPIDeclaresRateLimit(t *testing.T) {
 			t.Errorf("%s %s 429 must declare an integer Retry-After >= 1", op[0], op[1])
 		}
 		body := response.Content["application/json"]
-		if body.Schema.Ref != "#/components/schemas/Error" || body.Example["code"] != "rate_limited" {
-			t.Errorf("%s %s 429 must return Error with code rate_limited", op[0], op[1])
+		if body.Schema.Ref != "#/components/schemas/RateLimitedError" || body.Example["code"] != "rate_limited" {
+			t.Errorf("%s %s 429 must return RateLimitedError with code rate_limited", op[0], op[1])
 		}
 	}
 	for _, path := range []string{"/v1/health", "/v1/ready"} {

@@ -394,7 +394,7 @@ components:
           schema: {type: integer, minimum: 1}
       content:
         application/json:
-          schema: {$ref: '#/components/schemas/Error'}
+          schema: {$ref: '#/components/schemas/RateLimitedError'}
           example: {code: rate_limited}
   securitySchemes:
     Supabase:
@@ -589,4 +589,13 @@ components:
             - conflict
             - unavailable
             - not_found
+    RateLimitedError:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          enum:
             - rate_limited
