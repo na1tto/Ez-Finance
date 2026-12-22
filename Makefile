@@ -114,9 +114,9 @@ ci-security: ci-security-go
 ci-security-go:
 	go -C api tool -modfile=tools.mod govulncheck ./...
 
-# Construir a imagem de deploy e conferir a origem única (SPA + /v1). Exige Docker.
+# Construir a imagem de deploy, conferir a origem única (SPA + /v1) e varrer vulnerabilidades. Exige Docker.
 ci-container:
-	node scripts/smoke-container.mjs
+	node scripts/smoke-container.mjs --scan
 
 # Conferir a formatação Go.
 format:

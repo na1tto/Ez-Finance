@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 # Imagem única da API Go e da SPA, servidas na mesma origem (ver docs/plano-de-deployment.md).
 # As bases são fixadas por digest; o Dependabot (ecossistema docker) propõe as atualizações.
 
@@ -26,6 +25,8 @@ RUN go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=api /out/api /app/api
 COPY --from=web /src/web/dist /app/web
+# CA pública do banco, usada por DATABASE_URL com sslmode=verify-full (origem em docs/contexto/CI.md).
+COPY api/certs/supabase-ca.crt /app/certs/supabase-ca.crt
 ENV WEB_DIR=/app/web PORT=8080
 EXPOSE 8080
 USER 65532:65532
