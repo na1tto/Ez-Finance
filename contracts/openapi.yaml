@@ -403,14 +403,28 @@ components:
       bearerFormat: JWT
   schemas:
     IncomeInput:
-      $ref: '#/components/schemas/Income'
+      type: object
+      additionalProperties: false
+      required: [id, description, amountCents, occurredOn, categoryId, kind]
+      properties:
+        id: {type: string, format: uuid, description: UUID estável gerado para a intenção de criação.}
+        description:
+          type: string
+          minLength: 1
+          maxLength: 500
+          pattern: \S
+          description: Até 500 pontos de código Unicode após aparar espaços externos conforme ECMAScript.
+        amountCents: {type: integer, minimum: 1, maximum: 99999999}
+        occurredOn: {type: string, format: date, description: 'Dia civil YYYY-MM-DD, anos 0001–9999, até hoje em America/Sao_Paulo.'}
+        categoryId: {type: string, enum: [income-salary, income-extra, income-yield, income-other]}
+        kind: {type: string, enum: [income]}
     TransactionFields:
       type: object
       additionalProperties: false
       required: [kind, description, amountCents, occurredOn, categoryId]
       properties:
         kind: {type: string, enum: [income, expense]}
-        description: {type: string, minLength: 1}
+        description: {type: string, minLength: 1, maxLength: 500, description: 'Até 500 pontos de código Unicode após aparar.'}
         amountCents: {type: integer, minimum: 1, maximum: 99999999}
         occurredOn: {type: string, format: date, description: 'Dia civil até hoje em America/Sao_Paulo.'}
         categoryId: {type: string, description: 'Categoria existente e compatível com o tipo.'}
@@ -439,8 +453,9 @@ components:
         description:
           type: string
           minLength: 1
+          maxLength: 500
           pattern: \S
-          description: Aparar espaços externos conforme ECMAScript.
+          description: Até 500 pontos de código Unicode após aparar espaços externos conforme ECMAScript.
         amountCents:
           type: integer
           minimum: 1

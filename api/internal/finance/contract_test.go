@@ -21,6 +21,7 @@ type contractSchema struct {
 	Enum                 []string                  `yaml:"enum"`
 	Minimum              *int64                    `yaml:"minimum"`
 	Maximum              *int64                    `yaml:"maximum"`
+	MaxLength            *int64                    `yaml:"maxLength"`
 }
 
 type contractParameter struct {
@@ -107,6 +108,7 @@ func TestOpenAPIMatchesFinanceRules(t *testing.T) {
 		}{
 			{"ExpenseInput", expenseCategories},
 			{"Expense", expenseCategories},
+			{"IncomeInput", incomeCategories},
 			{"Income", incomeCategories},
 		} {
 			got := doc.schema(t, tc.schema).property(t, "categoryId").Enum
@@ -136,6 +138,7 @@ func TestOpenAPIMatchesFinanceRules(t *testing.T) {
 		}{
 			{"TransactionFields", []string{IncomeKind, ExpenseKind}},
 			{"Expense", []string{ExpenseKind}},
+			{"IncomeInput", []string{IncomeKind}},
 			{"Income", []string{IncomeKind}},
 		} {
 			got := doc.schema(t, tc.schema).property(t, "kind").Enum
@@ -146,13 +149,28 @@ func TestOpenAPIMatchesFinanceRules(t *testing.T) {
 	})
 
 	t.Run("amountCents", func(t *testing.T) {
-		for _, schema := range []string{"TransactionFields", "ExpenseInput", "Expense", "Income"} {
+		for _, schema := range []string{"TransactionFields", "ExpenseInput", "Expense", "IncomeInput", "Income"} {
 			amount := doc.schema(t, schema).property(t, "amountCents")
 			if got := bound(t, schema+".amountCents minimum", amount.Minimum); got != 1 {
 				t.Errorf("%s.amountCents minimum = %d, want 1", schema, got)
 			}
 			if got := bound(t, schema+".amountCents maximum", amount.Maximum); got != maxAmountCents {
 				t.Errorf("%s.amountCents maximum = %d, want %d", schema, got, maxAmountCents)
+			}
+		}
+	})
+
+	t.Run("description", func(t *testing.T) {
+		for _, schema := range []string{"TransactionFields", "ExpenseInput", "IncomeInput"} {
+			limit := doc.schema(t, schema).property(t, "description").MaxLength
+			if got := bound(t, schema+".description maxLength", limit); got != maxDescriptionLength {
+				t.Errorf("%s.description maxLength = %d, want %d", schema, got, maxDescriptionLength)
+			}
+		}
+		// Rows written before the limit may be longer, so responses declare none.
+		for _, schema := range []string{"Expense", "Income"} {
+			if limit := doc.schema(t, schema).property(t, "description").MaxLength; limit != nil {
+				t.Errorf("%s.description maxLength = %d, want none in responses", schema, *limit)
 			}
 		}
 	})
@@ -180,7 +198,7 @@ func TestOpenAPIMatchesFinanceRules(t *testing.T) {
 	t.Run("closed objects", func(t *testing.T) {
 		closed := map[string]contractSchema{"Month.totals": doc.schema(t, "Month").property(t, "totals")}
 		for _, name := range []string{
-			"TransactionFields", "ExpenseInput", "Expense", "Income", "Month", "OperationReceipt", "Error",
+			"TransactionFields", "ExpenseInput", "Expense", "IncomeInput", "Income", "Month", "OperationReceipt", "Error",
 		} {
 			closed[name] = doc.schema(t, name)
 		}

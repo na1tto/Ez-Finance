@@ -55,7 +55,7 @@ func (h *Handler) replaceTransactionHandler(w http.ResponseWriter, r *http.Reque
 		writeError(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	fields, ok := decodeTransactionFields(http.MaxBytesReader(w, r.Body, maxTransactionBody))
+	fields, ok := decodeTransactionFields(limitedBody(w, r))
 	if !ok {
 		writeError(w, http.StatusBadRequest, "invalid_input")
 		return
@@ -73,6 +73,11 @@ func (h *Handler) deleteTransactionHandler(w http.ResponseWriter, r *http.Reques
 	}
 	op, ok := parseOperation(r, true)
 	if !ok {
+		writeError(w, http.StatusBadRequest, "invalid_input")
+		return
+	}
+	// The contract has no body here; a small one is ignored, a large one refused.
+	if _, err := io.Copy(io.Discard, limitedBody(w, r)); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
