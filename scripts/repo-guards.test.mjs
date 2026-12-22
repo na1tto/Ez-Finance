@@ -201,6 +201,16 @@ test('no Deploy staging, só quem publica entra na fila do deploy', () => {
   }
 })
 
+test('a credencial de migrations só chega ao CLI pelo script que a separa', () => {
+  const migrate = job('migrate')
+  assert.doesNotMatch(deploy, /--db-url/)
+  assert.equal(migrate.match(/secrets\.MIGRATIONS_DATABASE_URL/g).length, 2)
+  assert.deepEqual(
+    [...migrate.matchAll(/run: node scripts\/push-migrations\.mjs (\S+)/g)].map(([, mode]) => mode),
+    ['--dry-run', '--yes'],
+  )
+})
+
 test('npm ci nos workflows nunca roda scripts de instalação', () => {
   for (const name of workflows) {
     for (const [command] of read(`.github/workflows/${name}`).matchAll(/npm ci\b.*$/gm)) {

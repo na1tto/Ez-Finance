@@ -58,14 +58,15 @@ jobs:
           # Todo .sql que o CLI possa aplicar precisa estar na lista, e a lista só cita o que existe.
           diff <(awk '{print $2}' SHA256SUMS | LC_ALL=C sort) \
             <(find migrations tests ! -type d -iname '*.sql' | LC_ALL=C sort)
+      # O script tira a senha da URL e a entrega ao CLI por PGPASSWORD, fora dos argumentos.
       - name: Listar as migrations pendentes
         env:
-          DB_URL: ${{ secrets.MIGRATIONS_DATABASE_URL }}
-        run: npx --no-install supabase db push --db-url "$DB_URL" --dry-run
+          MIGRATIONS_DATABASE_URL: ${{ secrets.MIGRATIONS_DATABASE_URL }}
+        run: node scripts/push-migrations.mjs --dry-run
       - name: Aplicar as migrations
         env:
-          DB_URL: ${{ secrets.MIGRATIONS_DATABASE_URL }}
-        run: npx --no-install supabase db push --db-url "$DB_URL" --yes
+          MIGRATIONS_DATABASE_URL: ${{ secrets.MIGRATIONS_DATABASE_URL }}
+        run: node scripts/push-migrations.mjs --yes
 
   deploy:
     name: Deploy (${{ inputs.environment }})
