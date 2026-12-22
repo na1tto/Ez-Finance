@@ -161,6 +161,7 @@ Com a stack local já iniciada, as provas explícitas são `make test-sql`, `mak
 
 - [Guia de desenvolvimento e comandos](docs/desenvolvimento.md)
 - [CI, integração e deploy](docs/contexto/CI.md)
+- [Regras de segurança](docs/contexto/SEGURANCA.md)
 - [Visão geral da arquitetura](docs/contexto/ARCHITECTURE.md)
 - [Arquitetura e fronteiras da API](docs/arquitetura-api.md)
 - [Proposta e comparação com Go-Social](docs/historico/fundacao-engenharia.md)

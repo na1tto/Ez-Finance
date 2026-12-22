@@ -17,7 +17,7 @@ A interface abaixo é o contrato dos helpers; confira `make help` no clone. Os r
 | `make db-start` | Iniciar somente o Supabase local configurado no clone; requer Docker e baixa imagens. |
 | `make db-status` | Conferir identidade e URLs locais; o helper não imprime chaves. O status bruto do CLI continua sensível. |
 | `make migrate-up` | Aplicar migrations locais pendentes, sem reset e sem usar projeto remoto vinculado. |
-| `make migration name=nome_da_mudanca` | Criar SQL versionado em `supabase/migrations/`; revisar antes de aplicar. |
+| `make migration name=nome_da_mudanca` | Criar SQL versionado em `supabase/migrations/`. Exige autorização do dono do projeto e a entrada em `supabase/SHA256SUMS`; regras em [segurança](contexto/SEGURANCA.md#4-banco). |
 | `make api` | Executar `scripts/api-local.ps1`, provisionando login local dedicado. Processo de longa duração. |
 | `make web` | Executar Vite em 127.0.0.1:5173. Processo de longa duração. |
 | `make check` | Helpers offline; Go: formato, verificação dos módulos, build, vet e unitários; web: testes sem navegador, typecheck e build. `RACE=-race` ativa o detector de corridas e exige compilador C. Não requer banco/segredos. |
