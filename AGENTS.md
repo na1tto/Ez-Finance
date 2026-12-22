@@ -2,6 +2,7 @@
 
 Fonte única de regras para agentes de IA (o `CLAUDE.md` só importa este arquivo).
 Arquitetura e fluxos: [docs/contexto/ARCHITECTURE.md](docs/contexto/ARCHITECTURE.md) e [docs/arquitetura-api.md](docs/arquitetura-api.md).
+Segurança, obrigatória em toda mudança: [docs/contexto/SEGURANCA.md](docs/contexto/SEGURANCA.md).
 Sistema visual: [docs/contexto/DESIGN.md](docs/contexto/DESIGN.md). Gate e deploy: [docs/contexto/CI.md](docs/contexto/CI.md). Não repita aqui o que está lá.
 
 ## Estrutura (uma responsabilidade por diretório)
@@ -12,6 +13,7 @@ Sistema visual: [docs/contexto/DESIGN.md](docs/contexto/DESIGN.md). Gate e deplo
 - `api/internal/finance/`: tipos e regras de domínio; sem HTTP nem SQL.
 - `api/internal/db/`: SQL, pool, transações e contexto de RLS.
 - `api/internal/{auth,env,receipts}/`: sessão, ambiente/`.env`, registro de idempotência.
+- `api/certs/`: CA pública do banco, copiada para a imagem; nunca chave privada.
 - `api/internal/integration/`: testes `//go:build integration` (HTTP + Supabase local).
 - `scripts/`: `dev.ps1` (tarefas), `local.ps1` (portas, projeto, guardas), runners de integração.
 - `web/src/` (raiz): só `main.tsx`, `routes.ts` (toda leitura de URL) e `App.tsx`.
@@ -38,7 +40,8 @@ cores fora do tema, tipografia, espaço e raio fora da escala, leitura de URL fo
    por recurso.
 3. Não mudar o contrato HTTP (caminhos, status, corpos, `Cache-Control: no-store`, `WWW-Authenticate`,
    `X-Operation-Id`) nem `contracts/openapi.yaml` sem a tarefa pedir.
-4. Nunca editar nem renomear `supabase/migrations/*` e `supabase/tests/*` (hashes em `SHA256SUMS`).
+4. Nunca editar nem renomear os arquivos existentes de `supabase/migrations/` e `supabase/tests/`. Arquivo novo
+   exige autorização do dono do projeto e entra em `supabase/SHA256SUMS` no mesmo commit.
 5. Não renomear valores legados: `ez_expenses_probe`, `ez_rls_probe`, `EZ_EXPENSE_*`, `EZ_RLS_PASSWORD`,
    e-mails `ez-expense-*`, marcadores `ez-finance-*:<run>`.
 6. Preservar os seletores das jornadas E2E: ids (`monthly-title`, `ledger-title`, `period-reading-title`,
@@ -55,6 +58,8 @@ cores fora do tema, tipografia, espaço e raio fora da escala, leitura de URL fo
 10. Mover arquivo = atualizar referências em `docs/`, `README.md`, `Makefile` e `scripts/` no mesmo commit.
 11. Commits: [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/) em português,
     no infinitivo (`fix(web): …`, `test(api): …`). Uma tarefa por commit. Preserve a autoria principal.
+12. Toda mudança segue [docs/contexto/SEGURANCA.md](docs/contexto/SEGURANCA.md). Regra que não puder ser cumprida
+    vira exceção registrada lá, com aprovação do dono do projeto.
 
 ## Forma de trabalho
 

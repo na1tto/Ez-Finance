@@ -1,6 +1,6 @@
 # CI, integração e deploy
 
-Como o código é verificado e publicado. Comandos locais e portas estão no [guia de desenvolvimento](../desenvolvimento.md).
+Como o código é verificado e publicado. As regras de segurança para código novo estão em [SEGURANCA.md](SEGURANCA.md). Comandos locais e portas estão no [guia de desenvolvimento](../desenvolvimento.md).
 
 ## Regras da `main`
 
@@ -8,7 +8,7 @@ A `main` não aceita push direto nem force push. Toda mudança entra por PR, com
 
 ## Gate de pull request
 
-O workflow [Check](../../.github/workflows/check.yml) roda em `pull_request`, em `push` na `main`, numa agenda diária e por `workflow_dispatch`. Push em outras branches não dispara o Check: o PR já cobre o mesmo commit. A execução mais nova cancela a anterior do mesmo workflow e ref. O token tem só `contents: read`, e o checkout descarta as credenciais. O job `ci-ok` é o único check exigido pela proteção da `main`: exige que `changes` tenha concluído e que todos os outros jobs tenham passado ou sido pulados. Ele não roda na agenda diária, que só audita dependências.
+O workflow [Check](../../.github/workflows/check.yml) roda em `pull_request`, em `push` na `main`, numa agenda diária e por `workflow_dispatch`. Push em outras branches não dispara o Check: o PR já cobre o mesmo commit. A execução mais nova cancela a anterior do mesmo evento e ref; a agenda e o disparo manual não cancelam o push na `main`, de que o deploy depende. O token tem só `contents: read`, e o checkout descarta as credenciais. O job `ci-ok` é o único check exigido pela proteção da `main`: exige que `changes` tenha concluído e que todos os outros jobs tenham passado ou sido pulados. Ele não roda na agenda diária, que só audita dependências.
 
 | Job | Verificações |
 | --- | --- |

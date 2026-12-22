@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.workflow }}-${{ github.ref }}
+  # Um grupo por evento: a agenda não pode cancelar o push na main, senão o deploy recusa o commit.
+  group: check-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
