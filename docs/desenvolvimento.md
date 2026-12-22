@@ -28,6 +28,7 @@ A interface abaixo é o contrato dos helpers; confira `make help` no clone. Os r
 | `make test-web-stage2` | Incluir edição/exclusão, perda de resposta, comprovantes e isolamento cruzado no navegador. |
 | `make test-web-stage2-pilot` | Rodar a Etapa 2 e exigir a conclusão das provas do piloto da Carteira. Requer a mesma stack e Chromium. |
 | `make test-web-signup` | Validar o cadastro com Auth simulado e o layout com zoom real de 200%. Requer Chromium e roda sem Supabase. |
+| `make test-web-csp` | Construir a web com configuração fictícia, servi-la pela API Go em porta livre e reprovar violações da CSP no acesso, na Carteira, nas Análises, no editor e no Toast. Requer Go e Chromium e roda sem Docker nem Supabase. |
 | `make smoke` | Login real, despesa e resumo exato por HTTP na API temporária 8084, com limpeza; sem iniciar Chromium. |
 
 Os testes web ficam em [`web/tests/unit/`](../web/tests/unit/), as jornadas Playwright em [`web/tests/e2e/`](../web/tests/e2e/) e os orquestradores em [`web/tests/runners/`](../web/tests/runners/).
