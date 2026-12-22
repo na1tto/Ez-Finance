@@ -77,10 +77,12 @@ func TestReplaceRespectsMonthLimit(t *testing.T) {
 				}
 				return fakeResponse{columns: []string{"id"}, rows: [][]driver.Value{{fixtureID}}}
 			}}
-			_, err := newFakeStore(t, backend).ReplaceTransaction(context.Background(), fixtureSubject, finance.Replacement{
+			store := newFakeStore(t, backend)
+			input := finance.Replacement{
 				Operation: finance.Operation{ID: fixtureID, OperationID: "22222222-2222-4222-8222-222222222222"},
 				Fields:    fixtureTransaction("expense").TransactionFields,
-			})
+			}
+			_, err := store.ReplaceTransaction(context.Background(), fixtureSubject, input)
 			if !errors.Is(err, tc.want) || (tc.want == nil && err != nil) {
 				t.Fatalf("ReplaceTransaction() error = %v, want %v", err, tc.want)
 			}
@@ -91,6 +93,13 @@ func TestReplaceRespectsMonthLimit(t *testing.T) {
 				assertLimitOrder(t, backend, "UPDATE public.transactions")
 			} else if backend.ran("pg_advisory_xact_lock") {
 				t.Fatal("an edit inside the same month took the month lock")
+			}
+			if tc.want != nil {
+				// The refusal was rolled back: once there is room, the same operation ID works.
+				backend.monthRows = finance.MaxMonthTransactions
+				if _, err := store.ReplaceTransaction(context.Background(), fixtureSubject, input); err != nil {
+					t.Fatalf("same operation after a full month: %v", err)
+				}
 			}
 		})
 	}

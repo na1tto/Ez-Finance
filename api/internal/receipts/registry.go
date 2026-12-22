@@ -53,9 +53,9 @@ func New(limit, subjectLimit int, ttl time.Duration, now func() time.Time) *Regi
 }
 
 // Run reserves the operation ID before I/O and only publishes a receipt after a confirmed commit.
-// A missing row changed nothing for certain, so its reservation is released. Any other
-// failure, a panic included, is uncertain: it keeps the reservation for the same TTL
-// without a receipt.
+// A missing row or a full month changed nothing for certain: both are refused before the
+// commit, so the reservation is released. Any other failure, a panic included, is
+// uncertain: it keeps the reservation for the same TTL without a receipt.
 func (r *Registry) Run(
 	subject string,
 	op finance.Operation,
@@ -67,18 +67,18 @@ func (r *Registry) Run(
 		return finance.OperationReceipt{}, err
 	}
 	var receipt finance.OperationReceipt
-	missing := false
+	unchanged := false
 	defer func() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		if missing {
+		if unchanged {
 			r.remove(key)
 			return
 		}
 		r.entries[key] = operationEntry{receipt: receipt, expires: r.now().Add(r.ttl)}
 	}()
 	if err := commit(); err != nil {
-		missing = errors.Is(err, finance.ErrTransactionNotFound)
+		unchanged = errors.Is(err, finance.ErrTransactionNotFound) || errors.Is(err, finance.ErrMonthFull)
 		return finance.OperationReceipt{}, err
 	}
 	receipt = finance.OperationReceipt{Operation: op, Method: method}
