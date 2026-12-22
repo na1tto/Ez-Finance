@@ -228,6 +228,24 @@ describe('CallbackScreen', () => {
     expect(await screen.findByRole('heading', { name: 'E-mail confirmado' })).toBeTruthy()
   })
 
+  it.each([
+    ['no fragmento', '/auth/callback#token_hash=frag&type=email', 'frag'],
+    ['na query (formato antigo)', '/auth/callback?token_hash=antigo&type=email', 'antigo'],
+    [
+      'nos dois, valendo o fragmento',
+      '/auth/callback?token_hash=antigo&type=recovery#token_hash=frag&type=email',
+      'frag',
+    ],
+  ])('lê o token %s e limpa a URL', async (_case, url, expected) => {
+    const user = userEvent.setup()
+    window.history.replaceState(null, '', url)
+    const verify = vi.fn(() => Promise.resolve<AuthResult>({ kind: 'verified' }))
+    render(<CallbackScreen verify={verify} message="" />)
+    expect(window.location.search + window.location.hash).toBe('')
+    await user.click(screen.getByRole('button', { name: 'Confirmar e-mail' }))
+    expect(verify).toHaveBeenCalledWith(expected, 'email')
+  })
+
   it('link inválido desabilita a confirmação; erro de verificação aparece como alerta', async () => {
     const user = userEvent.setup()
     window.history.replaceState(null, '', '/auth/callback?token_hash=abc&type=email')

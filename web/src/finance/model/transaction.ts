@@ -19,6 +19,11 @@ export type Monthly = {
   totals: { incomeCents: number; expenseCents: number; balanceCents: number }
 }
 
+const maximumDescription = 500
+export const descriptionLimit = `até ${maximumDescription} caracteres`
+// Conta pontos de código Unicode, não unidades UTF-16 (por isso sem `.length` nem `maxLength` no input).
+export const isDescriptionTooLong = (description: string) => Array.from(description).length > maximumDescription
+
 // A data existe no calendário (rejeita 2023-02-29). Date inválida não tem ISO, daí o getTime().
 function sameCalendarDay(date: string) {
   const parsed = new Date(`${date}T00:00:00Z`)
@@ -49,6 +54,8 @@ export function normalizeTransaction(
 ): TransactionFields | { field: keyof Draft; message: string } {
   const description = draft.description.trim()
   if (!description) return { field: 'description', message: 'Informe uma descrição.' }
+  if (isDescriptionTooLong(description))
+    return { field: 'description', message: `Use uma descrição de ${descriptionLimit}.` }
   const amountCents = parseAmount(draft.amount)
   if (amountCents === null || amountCents < 1 || amountCents > 99999999)
     return { field: 'amount', message: 'Informe um valor de R$ 0,01 a R$ 999.999,99.' }

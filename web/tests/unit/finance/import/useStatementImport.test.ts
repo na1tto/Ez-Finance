@@ -445,3 +445,36 @@ describe('useStatementImport', () => {
     })
   })
 })
+
+describe('limites do extrato', () => {
+  const many: Transactions = Array.from({ length: 2001 }, (_, i) => ({ fitId: `F${String(i)}` }))
+
+  it('recusa mais de 2.000 transações sem gerar linhas nem chamar a API', async () => {
+    const { state, load, calls } = setup()
+    vi.mocked(statementImport.buildImportRows).mockClear()
+    await load(many)
+    expect(state()).toMatchObject({ phase: 'idle', rows: [], error: 'O arquivo passa de 2.000 transações.' })
+    expect(statementImport.buildImportRows).not.toHaveBeenCalled()
+    expect(calls).toHaveLength(0)
+  })
+
+  it('recusa arquivo com mais de uma conta', async () => {
+    const { state, calls } = setup()
+    const text = ['1', '2'].map(accountId => ofxFile({ format: 'sgml', accountId, transactions: three })).join('\n')
+    await act(() => state().chooseFile(uploadOf(text)))
+    expect(state()).toMatchObject({
+      phase: 'idle',
+      rows: [],
+      error: 'O arquivo tem mais de uma conta. Exporte um extrato de cada conta.',
+    })
+    expect(calls).toHaveLength(0)
+  })
+
+  it('bloqueia na prévia a descrição acima de 500 caracteres', async () => {
+    const { state, load } = setup()
+    await load([{ fitId: 'L', memo: 'x'.repeat(501), postedOn: '2026-12-01' }, ...three])
+    const long = state().rows.find(row => row.description.length > 500)
+    expect(long).toMatchObject({ blocked: 'description', selected: false })
+    expect(state().selectedCount).toBe(3)
+  })
+})

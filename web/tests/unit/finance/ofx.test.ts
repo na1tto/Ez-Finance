@@ -77,3 +77,37 @@ describe('decodeOfx', () => {
     expect(decodeOfx(bytes)).toContain('Açaí')
   })
 })
+
+describe('limites do arquivo', () => {
+  const many = (count: number) =>
+    ofxFile({ format: 'sgml', transactions: Array.from({ length: count }, (_, i) => ({ fitId: `F${String(i)}` })) })
+
+  it('aceita exatamente 2.000 transações', () => {
+    const statement = parseOfx(many(2000))
+    expect(statement?.refusal).toBeUndefined()
+    expect(statement?.transactions).toHaveLength(2000)
+  })
+
+  it('interrompe na transação 2.001, sem devolver linhas', () => {
+    expect(parseOfx(many(2001))).toMatchObject({ refusal: 'too-many', transactions: [] })
+  })
+
+  const block = (options: { bankId?: string; accountId?: string }) =>
+    ofxFile({ format: 'sgml', transactions: [{}], ...options })
+
+  it.each([
+    ['outra conta', { accountId: '999' }],
+    ['outro banco', { bankId: '0260' }],
+  ])('recusa arquivo com %s', (_case, other) => {
+    expect(parseOfx(block({}) + block(other))).toMatchObject({ refusal: 'accounts', transactions: [] })
+  })
+
+  it('aceita a mesma conta repetida em dois blocos', () => {
+    expect(parseOfx(block({}) + block({}))?.transactions).toHaveLength(2)
+  })
+
+  it('recusa conta corrente junto com cartão, que não tem BANKID', () => {
+    const card = '<CCACCTFROM>\n<ACCTID>5555\n</CCACCTFROM>'
+    expect(parseOfx(block({}) + card)?.refusal).toBe('accounts')
+  })
+})

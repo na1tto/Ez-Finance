@@ -55,6 +55,8 @@ Auth aponta para a aplicação web local na porta 5173, sem redirects móveis Ex
 
 ## CLI e operação
 
+> **Nunca use `supabase config push` no projeto hospedado.** Este `config.toml` é local: enviá-lo trocaria URLs de redirect, limites, SMTP e outras regras de Auth de staging ou produção por valores de desenvolvimento. Ajustes no hospedado são feitos no painel. O link de confirmação do template `templates/confirmation.html` usa o fragmento (`#token_hash=…&type=email`) e precisa ser copiado para o painel de cada projeto; a web ainda aceita o formato antigo em query até lá.
+
 A versão fixada é **Supabase CLI 2.120.0**. Use sempre o pacote exato (não a CLI global nem `latest`):
 
 ```sh
