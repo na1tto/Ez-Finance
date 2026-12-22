@@ -184,6 +184,29 @@ Assert-True ((Get-LocalExecutableName 'api' $false) -ceq 'api') 'Linux binary na
         Assert-Throws { Invoke-DevTask migration 'invalid name' } 'Migration must reject an invalid name before calling the CLI.'
     } finally { $env:EZ_WEB_TEST_STAGE2 = $priorStage }
 }
+# SQL inventory: every .sql must be listed, and every listed file must exist.
+$fixture = Join-Path ([IO.Path]::GetTempPath()) "ez-sums-$([guid]::NewGuid().ToString('n'))"
+try {
+    foreach ($directory in 'migrations', 'tests') { $null = New-Item -ItemType Directory -Force -Path (Join-Path $fixture $directory) }
+    function Set-Fixture([string]$Path, [string]$Text) { [IO.File]::WriteAllText((Join-Path $fixture $Path), $Text) }
+    function Get-SumLine([string]$Path) { '{0}  {1}' -f (Get-FileHash -Algorithm SHA256 (Join-Path $fixture $Path)).Hash.ToLowerInvariant(), $Path }
+    Set-Fixture 'migrations/1.sql' "select 1;`n"
+    Set-Fixture 'tests/1.sql' "select 2;`n"
+    $manifest = (Get-SumLine 'migrations/1.sql'), (Get-SumLine 'tests/1.sql') -join "`n"
+    Set-Fixture 'SHA256SUMS' $manifest
+    $null = Assert-SqlInventory $fixture 6>$null
+    $script:passed++
+    foreach ($extra in 'migrations/2.sql', 'tests/x.SQL') {
+        Set-Fixture $extra 'drop table x;'
+        Assert-Throws { Assert-SqlInventory $fixture 6>$null } "Must refuse unlisted $extra."
+        Remove-Item -LiteralPath (Join-Path $fixture $extra)
+    }
+    Set-Fixture 'SHA256SUMS' "$manifest`n$('0' * 64)  migrations/missing.sql"
+    Assert-Throws { Assert-SqlInventory $fixture 6>$null } 'Must refuse a listed file that does not exist.'
+    Set-Fixture 'SHA256SUMS' $manifest
+    Set-Fixture 'migrations/1.sql' "select 3;`n"
+    Assert-Throws { Assert-SqlInventory $fixture 6>$null } 'Must refuse changed content.'
+} finally { if (Test-Path -LiteralPath $fixture) { Remove-Item -Recurse -Force -LiteralPath $fixture } }
 Write-Host "OK: $script:passed PowerShell helper assertions (offline; no stack changes)."
-& node --test (Join-Path $PSScriptRoot 'smoke-http.test.mjs') (Join-Path $PSScriptRoot 'browser-local.test.mjs') (Join-Path $PSScriptRoot 'smoke-container.test.mjs') (Join-Path $PSScriptRoot 'ci-changes.test.mjs')
+& node --test (Join-Path $PSScriptRoot 'smoke-http.test.mjs') (Join-Path $PSScriptRoot 'browser-local.test.mjs') (Join-Path $PSScriptRoot 'smoke-container.test.mjs') (Join-Path $PSScriptRoot 'ci-changes.test.mjs') (Join-Path $PSScriptRoot 'require-ci-ok.test.mjs') (Join-Path $PSScriptRoot 'repo-guards.test.mjs') (Join-Path $PSScriptRoot 'scan-image.test.mjs') (Join-Path $script:RepoRoot '.claude/hooks/hooks.test.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Node helper tests failed.' }

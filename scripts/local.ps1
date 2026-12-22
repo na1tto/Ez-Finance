@@ -118,3 +118,35 @@ function New-LocalScram([string]$Password) {
     $server = [Security.Cryptography.HMACSHA256]::HashData($key, [Text.Encoding]::ASCII.GetBytes('Server Key'))
     return 'SCRAM-SHA-256$4096:{0}${1}:{2}' -f [Convert]::ToBase64String($salt), [Convert]::ToBase64String($stored), [Convert]::ToBase64String($server)
 }
+
+# Checks supabase/SHA256SUMS against migrations/ and tests/, in both directions.
+function Assert-SqlInventory([string]$Root) {
+    $manifest = @(Get-Content -LiteralPath (Join-Path $Root 'SHA256SUMS') | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    if (!$manifest.Count) { throw 'Empty Supabase checksum manifest.' }
+    foreach ($line in $manifest) {
+        if ($line -cnotmatch '^([0-9a-f]{64})  ((?:migrations|tests)/[\w.-]+\.sql)$') {
+            throw "Invalid Supabase checksum entry: $line"
+        }
+        $expected, $path = $Matches[1], $Matches[2]
+        $fullPath = Join-Path $Root $path
+        $hash = Get-FileHash -Algorithm SHA256 -LiteralPath $fullPath
+        if ($hash.Hash -ine $expected) {
+            $message = "Supabase checksum mismatch: $path (expected: $expected, actual: $($hash.Hash.ToLowerInvariant()))"
+            $raw = [IO.File]::ReadAllText($fullPath)
+            if ($raw.Contains("`r`n")) {
+                $message += "`nHint: File contains CRLF line endings. Ensure .gitattributes normalizes *.sql with 'text eol=lf' and check git config core.autocrlf (renormalize checkout with LF)."
+            }
+            throw $message
+        }
+        Write-Host "${path}: OK"
+    }
+
+    # Every .sql the CLI could apply must be listed; a listed file that is missing fails above.
+    $listed = @($manifest | ForEach-Object { ($_ -split '  ', 2)[1] })
+    $files = Get-ChildItem -Recurse -File -Force -LiteralPath (Join-Path $Root 'migrations'), (Join-Path $Root 'tests') |
+        Where-Object Extension -eq '.sql'
+    foreach ($file in $files) {
+        $path = [IO.Path]::GetRelativePath($Root, $file.FullName).Replace('\', '/')
+        if ($listed -cnotcontains $path) { throw "Supabase SQL file missing from SHA256SUMS: $path" }
+    }
+}

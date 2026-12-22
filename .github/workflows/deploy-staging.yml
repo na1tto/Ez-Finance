@@ -38,13 +38,21 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read
-      checks: read
       contents: read
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
       deploy: ${{ steps.changes.outputs.deploy }}
       migrations: ${{ steps.changes.outputs.migrations }}
     steps:
+      # O script que decide vem sempre da main, nunca do commit que está sendo conferido.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.18.0'
       - id: sha
         name: Exigir main e ci-ok verde no commit
         env:
@@ -55,21 +63,10 @@ jobs:
             echo 'O deploy manual só roda a partir da main.' >&2
             exit 1
           fi
-          ok=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=ci-ok" \
-            --jq '[.check_runs[].conclusion] | any(. == "success")')
-          if [ "$ok" != true ]; then
-            echo "O commit $SHA não tem ci-ok verde." >&2
-            exit 1
-          fi
+          node scripts/require-ci-ok.mjs
+          # Classifica com o ci-changes.mjs do próprio commit publicado.
+          git checkout --detach "$SHA"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ steps.sha.outputs.sha }}
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22.18.0'
       - id: changes
         name: Comparar com o último deploy concluído
         env:
