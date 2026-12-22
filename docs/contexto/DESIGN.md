@@ -152,13 +152,13 @@ components:
 
 **Fontes.** O [design system no Figma](https://www.figma.com/design/ZECYkXctl5BbQy3Ae5W4Je/Ez-Finance-Design-System) define a identidade. Os tokens de produção estão em `web/src/styles/theme.css`; este documento descreve como usá-los.
 
-**Diferenças em relação ao Figma.** As pranchas de Carteira e Análises ilustram barras horizontais e posicionam o extrato antes do gráfico a 320 px. O produto usa o gráfico proporcional por faixa de dias, com alternativa em tabela, e a ordem saldo → gráfico → extrato. O menu móvel em diálogo, os filtros, a entrada real e o editor têm controles que não estão nas pranchas estáticas. Em Cartões, a prévia não interativa e o painel de situação seguem a separação do Figma, sem adicionar dados ou funcionalidades bancárias. Em Configurações, o suporte fictício não é parte da aplicação.
+**Diferenças em relação ao Figma.** As pranchas de Carteira, Lançamentos e Análises seguem o código: cabeçalho em uma linha, totais comparados, extrato em colunas, “Maiores despesas” e gráfico por faixa de dias. A tabela do gráfico, a faixa de recorte filtrado, o menu móvel em diálogo e a entrada real não estão nas pranchas estáticas. Em Cartões, a prévia não interativa e o painel de situação seguem a separação do Figma, sem adicionar dados ou funcionalidades bancárias. Em Configurações, o suporte fictício não é parte da aplicação.
 
-**Navegação e reflow no produto.** O título precede as ações no cabeçalho móvel, na mesma ordem do DOM; Configurações permanece no grupo da conta. O resumo da Carteira passa a duas colunas a 768 px, e descrição, tipo, data e valor refluem conforme o espaço disponível. A entrada e o mês vazio reutilizam o recibo decorativo; o filtro sem resultados não recebe ilustração.
+**Navegação e reflow no produto.** O título precede as ações no cabeçalho móvel, na mesma ordem do DOM; Configurações permanece no grupo da conta. A partir de 1024 px, cada lançamento é uma linha em colunas (data, descrição, categoria, valor); abaixo disso, duas linhas. A partir de 1280 px, os filtros cabem na linha do título e o extrato divide a tela com a coluna de apoio. A entrada e o mês vazio reutilizam o recibo decorativo; o filtro sem resultados não recebe ilustração.
 
 Ao recarregar, a URL restaura a área selecionada (por exemplo, `?area=analises`). Sem uma área válida, abrir a Carteira. A URL guarda apenas a área: não registra filtros, rascunhos ou resultados, nem cria novas entradas no histórico do navegador.
 
-**Atalhos e explicação na Carteira.** Os dois atalhos “Ver cartões” são intencionais: um junto aos filtros, antes do extrato na ordem de teclado, e outro no rodapé, para quem já percorreu a lista. A explicação do saldo fica dentro do painel, logo após os totais. Em Análises, o gráfico e a leitura focal podem ocupar colunas vizinhas no desktop, mantendo a ordem de leitura e empilhando em telas estreitas.
+**Leitura da Carteira.** Saldo, receitas e despesas → extrato → “Maiores despesas” → “Fluxo de caixa”, na mesma ordem no DOM, no teclado e no celular. Cartões se abre pela navegação, sem atalho repetido na tela. A explicação do saldo vem logo após os totais. Em Análises, o gráfico e a leitura focal podem ocupar colunas vizinhas no desktop, mantendo a ordem de leitura e empilhando em telas estreitas.
 
 A cor tem papéis distintos e o saldo tem presença, sem tirar a neutralidade da lista. A [análise independente do NerdWallet](https://getdesign.md/nerdwallet/design-md) combina uma abertura editorial saturada com superfícies claras de comparação. Aqui, a abertura pertence ao **saldo**; a matriz de comparação vira **extrato**.
 
@@ -230,9 +230,9 @@ Números tabulares, em BRL e sem truncar valores ou descrições. Caixa alta ape
 
 ## Layout
 
-Da referência: linhas compactas, respiro entre seções, passos de 4 e 8 px e conteúdo de até 1200 px. A navegação fica clara; ordem de leitura título/ação → filtros → saldo → fluxo → extrato → formulário. Não copiar pesquisa, categorias promocionais ou menu público.
+Da referência: linhas compactas, respiro entre seções, passos de 4 e 8 px e conteúdo de até 1200 px. A navegação fica clara; ordem de leitura título/ação → filtros → totais → extrato → apoio (maiores despesas e fluxo). Não copiar pesquisa, categorias promocionais ou menu público.
 
-Abaixo de 1024 px, navegação em diálogo; perto de 688 px, resumo em uma coluna; a 480 px, descrição e valor em linhas distintas. Alvos principais de 44 px. A primeira parada de teclado pula a navegação; mudar de área foca o título. Sem rolagem horizontal ou corte de dados.
+Abaixo de 1024 px, navegação em diálogo; abaixo de 768 px, saldo na largura toda com receitas e despesas lado a lado; abaixo de 640 px, “Registrar” vira ícone com nome acessível e “Sair” vai para o menu. Alvos principais de 44 px. A primeira parada de teclado pula a navegação; mudar de área foca o título. Sem rolagem horizontal ou corte de dados.
 
 ## Elevation & Depth
 
@@ -248,7 +248,7 @@ Usar filetes e preenchimento, sem sombras nos indicadores ou na tabela. O saldo 
 |---|---|
 | `hero-band`, `stat-block-dark`, `stat-chip-light`, `spec-cell` | **Carteira e Análises:** saldo em gradiente; receitas e despesas em branco, rótulo acima do valor. Gráfico distingue séries por texto, preenchimento e contorno. |
 | Escada menta e ícones circulares | **Filtros e navegação:** menta clara enquadra o recorte; menta média, faixa lateral e ícone preenchido marcam seleção. Foco é independente. |
-| `comparison-row`, links verdes e azuis | **Lançamentos:** descrição, data e valor com filetes horizontais. Linha inteira abre editor. Azul para apoio, verde para ação. No celular, manter valor, tipo e data. |
+| `comparison-row`, links verdes e azuis | **Lançamentos:** data, descrição, categoria e valor com filetes horizontais. Linha inteira abre editor. Azul para apoio, verde para ação. No celular, descrição e valor na primeira linha, categoria e data na segunda; o tipo fica no sinal do valor e no texto para leitor de tela. |
 | Botões retangulares, formulário de acesso, overlay | **Entrada, registro e edição:** título Montserrat, ação em Manrope, erro ligado ao campo. Diálogo destrutivo começa no botão seguro, fecha com Escape e restaura foco. |
 | `expert-tip-panel`, painéis claros e aviso de apoio | **Estados:** carregamento sem totais inventados; vazio menta com próximo passo; falha vermelha com recorte anterior explícito; aviso azul para gravação fora do recorte; confirmação lima com texto. |
 | Cartão de produto, módulos editoriais e exemplos SaaS | **Cartões e Configurações:** manter estados e atalhos atuais sem inventar cartão bancário, ranking, estrelas, fitas promocionais, depoimentos, assinatura ou carrinho. |
@@ -263,7 +263,9 @@ Na Carteira e em Análises, o saldo confirmado usa o rótulo **Positivo**, **Neg
 
 | Peça | Uso e comportamento |
 |---|---|
-| Faixa de contexto (`award-ribbon-pill`) | Reaproveita a forma retangular sem significado de prêmio. Vem antes dos dados para identificar o mês e a categoria confirmados. Oferece “Limpar categoria” quando aplicável: o foco volta ao seletor. Em falha, mostra “Exibindo dados anteriores” sem ação de limpeza até uma nova leitura bem-sucedida. |
+| Faixa de contexto (`award-ribbon-pill`) | Reaproveita a forma retangular sem significado de prêmio. Aparece antes dos dados quando há filtro de categoria ou dados anteriores; sem filtro, o mês do cabeçalho já diz o recorte, e a faixa fica só para leitor de tela e foco. Oferece “Limpar categoria” quando aplicável: o foco volta ao seletor. Em falha, mostra “Exibindo dados anteriores” sem ação de limpeza até uma nova leitura bem-sucedida. |
+| Comparação do total | Uma linha `type-micro` sob cada total da Carteira: “R$ 188,00 a menos que de 1 a 21 de novembro”. O mês em curso se compara só com os mesmos dias do anterior; um mês encerrado, com o anterior inteiro. Sem julgamento por cor. Sem lançamentos antes, dizer isso; se a leitura falhar, a linha some sem virar erro. Mês futuro não tem comparação. |
+| Maiores despesas | Até quatro categorias, com valor e barra proporcional à maior. A linha é um botão: filtra a tela, marca a seleção em menta (`aria-pressed`) e o segundo clique desfaz. O foco vai ao seletor de categoria, que permanece durante a leitura. |
 | Vazio ilustrado (`media-frame-mint`) | Recibo vetorial decorativo em menta só no mês sem lançamentos e sem filtro; o texto e o acesso ao formulário funcionam sem a imagem. Em vazio de categoria, mensagem simples e ação na faixa. |
 | Leitura do período (`expert-tip-panel`, `rate-card`) | Só em Análises. Cartões brancos mostram categoria e total dentro da faixa lima. “Ver lançamentos de [categoria]” abre o extrato no mesmo mês e na categoria correspondente; após a leitura, o foco vai ao título da lista. Sem atalho sobre dados anteriores. Empates e ausência de despesas recebem texto explícito. Não é aconselhamento. |
 | Expansão (`accordion-row`) | “Como o saldo é calculado?” aparece depois do resumo. Começa fechada; Enter/Espaço alternam sem mover o foco. Explica receitas menos despesas e o efeito do filtro. |
@@ -326,10 +328,28 @@ O [catálogo de componentes no Figma](https://www.figma.com/design/ZECYkXctl5BbQ
 
 | Tipo de tela | Ordem de leitura e comportamento |
 |---|---|
-| Consulta e comparação | Título e ação principal → filtros e recorte → lista comparável. Manter número inteiro, data e descrição mesmo quando as colunas virarem linhas. |
+| Consulta e comparação | Título, filtros e ação principal na mesma faixa → totais com contexto → lista comparável → apoio. Manter número inteiro, data e descrição mesmo quando as colunas virarem linhas. |
 | Visão analítica | Título e recorte → síntese → gráfico com tabela em “Ver valores do gráfico” → acesso aos registros. A tabela usa as mesmas faixas e totais do gráfico; manter cabeçalhos, moeda e sinal. |
 | Edição focada | Identificar o registro → campos e erros junto da causa → salvar ou cancelar. Devolver foco ao acionador ou, se a linha deixar o recorte, ao título da lista. |
 | Preferências | Nome da seção → grupos de informações ou controles → suporte contextual. Não usar indicadores decorativos para preencher uma tela curta. |
+
+### Densidade: o que reaproveitar
+
+Densidade é responder mais perguntas por tela, não encolher letras. O espaço vem de tirar repetição; texto, contraste e alvos de 44 px não diminuem. A Carteira é o exemplo de referência.
+
+| Prática | Como aplicar | Peça pronta |
+|---|---|---|
+| Começar pela pergunta | Escrever as duas ou três perguntas da tela antes de escolher componentes. Bloco que não responde nenhuma sai. | — |
+| Número com contexto | Todo total principal diz “comparado a quê”, em texto e com a mesma base de dias. Se exigir outra leitura, ela vem depois do número e só quando a pessoa para no recorte. | `ComparisonNote`, `compareMonths` |
+| Recorte no título | Período e filtros na linha do título, sempre no mesmo lugar; não repetir o recorte em cada painel. | `toolbar` de `FinanceShell`, `ScopeFilters` |
+| Linha comparável | Um registro por linha no desktop e duas no celular; colunas fixas, números tabulares à direita. | `EntryRow`, `ledgerColumns` |
+| Lista larga, apoio estreito | O conteúdo principal ocupa a coluna flexível; resumos ficam numa coluna de 300 px, que desce para depois da lista em telas menores. | grade de `MonthlySummary` |
+| Resumo que filtra | Um ranking ou total é também o caminho para os registros que o formam. | `TopExpenses`, `rankCategories` |
+| Vazio não é preenchido | Tela curta pode terminar cedo; não criar indicador para ocupar espaço. | — |
+
+**Onde não aplicar.** Entrada, edição, confirmação e erro pedem uma decisão por vez: mantêm o respiro. Preferências só adensa se houver uma lista longa.
+
+**Antes de aprovar uma tela.** A 1280×900 e a 390×844, conferir se a primeira tela mostra o número principal, seu contexto e as primeiras linhas da lista; se algum texto aparece duas vezes; e se cada elemento responde a uma das perguntas. Uma peça usada por uma segunda área deixa `summary/` e vai para `ui/` se for genérica; até lá, não abstrair antes do uso.
 
 **Ida e volta.** De Análises, abrir os lançamentos de uma categoria mantém o mês. “Voltar a Análises” restaura o recorte anterior e o cartão de origem; se a categoria deixou de aparecer, focar o título de “Leitura do período”. Com edição não salva, confirmar descarte antes de retornar. Cancelar a confirmação preserva o rascunho.
 

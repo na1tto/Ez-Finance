@@ -15,6 +15,7 @@ export function FinanceShell({
   signOut,
   editor,
   onRegister,
+  toolbar,
   children,
 }: {
   view: FinanceView
@@ -24,6 +25,8 @@ export function FinanceShell({
   signOut: () => void
   editor: boolean
   onRegister: (trigger: HTMLButtonElement) => void
+  /** Controles do recorte, na linha do título (abaixo dela quando não cabem). */
+  toolbar?: ReactNode
   children: ReactNode
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -50,6 +53,11 @@ export function FinanceShell({
     select(next)
   }
 
+  function leave() {
+    dialog.current?.close()
+    signOut()
+  }
+
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]">
       <a
@@ -68,34 +76,34 @@ export function FinanceShell({
         onClose={() => setMenuOpen(false)}
         className={`m-0 ms-auto h-dvh max-h-none w-[min(18.75rem,calc(100%-1rem))] max-w-none overflow-y-auto overscroll-contain backdrop:bg-(--surface-backdrop) ${rail}`}
       >
-        <Navigation view={view} email={email} select={navigate} close={() => dialog.current?.close()} />
+        <Navigation view={view} email={email} select={navigate} close={() => dialog.current?.close()} signOut={leave} />
       </dialog>
       <div className="min-w-0">
         <header className="border-b border-(--border-subtle) bg-(--surface-raised)">
-          <div className="mx-auto flex min-h-[5.5rem] max-w-[75rem] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-(--page-gutter) py-3">
-            <div className="min-w-0 flex-1 basis-[10rem]">
-              <p className="type-caps text-(--text-muted)">Finanças pessoais</p>
+          <div className="mx-auto flex min-h-18 max-w-[75rem] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-(--page-gutter) py-3">
+            <div className="min-w-0 flex-1 basis-32 xl:flex-none xl:basis-auto">
               <h1
                 ref={title}
                 id="monthly-title"
                 tabIndex={-1}
-                className={`mt-1 w-fit max-w-full [overflow-wrap:anywhere] ${titleStyle}`}
+                className={`w-fit max-w-full [overflow-wrap:anywhere] ${titleStyle}`}
               >
                 {destinations[view].title}
               </h1>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 xl:order-last">
               {editor && (
                 <button
                   type="button"
                   aria-haspopup="dialog"
                   onClick={event => onRegister(event.currentTarget)}
-                  className={`inline-flex items-center gap-2 ${primary}`}
+                  className={`inline-flex items-center justify-center gap-2 max-sm:w-11 max-sm:px-0! ${primary}`}
                 >
-                  <Icon name="plus" className="size-4" /> Registrar
+                  <Icon name="plus" className="size-4" />
+                  <span className="max-sm:sr-only">Registrar</span>
                 </button>
               )}
-              <button type="button" className={`${secondary} type-ui`} disabled={busy} onClick={signOut}>
+              <button type="button" className={`max-sm:hidden ${secondary}`} disabled={busy} onClick={signOut}>
                 Sair
               </button>
               <button
@@ -113,6 +121,7 @@ export function FinanceShell({
                 <Icon name="menu" />
               </button>
             </div>
+            {toolbar && <div className="min-w-0 basis-full xl:flex-1 xl:basis-0">{toolbar}</div>}
           </div>
         </header>
         <div className="mx-auto grid max-w-[75rem] gap-6 px-(--page-gutter) py-6 lg:py-6">{children}</div>

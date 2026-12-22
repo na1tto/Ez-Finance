@@ -4,13 +4,9 @@ import { Icon } from '../../ui/Icon'
 // para sobreviver às trocas de recorte que remontam o painel.
 export function BalanceHelp({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
-    <details
-      open={open}
-      onToggle={event => onOpenChange(event.currentTarget.open)}
-      className="balance-help mt-2 border-t border-(--border-subtle) type-ui"
-    >
+    <details open={open} onToggle={event => onOpenChange(event.currentTarget.open)} className="balance-help type-ui">
       <summary
-        className="control-motion flex min-h-11 cursor-pointer items-center justify-between gap-2 py-3 font-bold text-(--text-accent) [&::-webkit-details-marker]:hidden"
+        className="control-motion flex min-h-11 w-fit cursor-pointer items-center gap-2 py-3 font-bold text-(--text-accent) [&::-webkit-details-marker]:hidden"
         onClick={event => {
           const details = event.currentTarget.closest('details')
           if (details)

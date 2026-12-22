@@ -17,7 +17,7 @@ Sistema visual: [docs/contexto/DESIGN.md](docs/contexto/DESIGN.md). Gate e deplo
 - `web/src/` (raiz): só `main.tsx`, `routes.ts` (toda leitura de URL) e `App.tsx`.
 - `web/src/auth/`: cliente Supabase, `useSession`, telas de acesso/callback.
 - `web/src/diagnostics/`: página `/diagnostico`, sem depender da API.
-- `web/src/finance/`: `api.ts`, `apiSchemas.ts` (schemas valibot), `useMonthly.ts`, `useBalanceCount.ts`, `useReportMotion.ts`, `FinanceScreen.tsx`.
+- `web/src/finance/`: `api.ts`, `apiSchemas.ts` (schemas valibot), `useMonthly.ts`, `useComparison.ts`, `useBalanceCount.ts`, `useReportMotion.ts`, `FinanceScreen.tsx`.
 - `web/src/finance/model/`: lógica pura (categorias, dinheiro, datas, transação, leitura OFX,
   linhas de importação, UUID v5); sem React.
 - `web/src/finance/{shell,summary,chart,cards,settings,editor,import}/`: uma área da UI cada.
@@ -97,6 +97,6 @@ cores fora do tema, tipografia, espaço e raio fora da escala, leitura de URL fo
 ## Hooks do Claude Code
 
 `.claude/settings.json` bloqueia `Edit`/`Write` em `supabase/migrations/` e `supabase/tests/` (`PreToolUse`: `.claude/hooks/pre-tool-guard.mjs`) e formata/corrige o arquivo editado (`PostToolUse`: `gofmt`, `prettier`, `eslint --fix`).
-O `Stop` roda o gate rápido incremental (`.claude/hooks/stop-gate.mjs`), só para o que mudou: em `web/` roda `format:check`, `lint`, `tsc --noEmit` e `vitest run` (sem cobertura nem build); em `.go` roda `gofmt -l`, `go vet` (normal e `-tags=integration`), compilação dos testes de integração e `go test ./...`; em `contracts/`, `scripts/`, `supabase/` ou `.claude/hooks/` roda `scripts/check-repo.ps1`. Se o hook devolver falhas,
+O `Stop` roda o gate rápido incremental (`.claude/hooks/stop-gate.mjs`), só para o que mudou: em `web/` roda `format:check`, `lint`, `typecheck` e `test` (sem cobertura nem build); em `.go` roda `gofmt -l`, `go vet` (normal e `-tags=integration`), compilação dos testes de integração e `go test ./...`; em `contracts/`, `scripts/`, `supabase/` ou `.claude/hooks/` roda `scripts/check-repo.ps1`. Se o hook devolver falhas,
 corrija antes de encerrar as que estão em arquivos que você criou ou alterou; falha em arquivo que você
 não tocou (ex.: rascunho não rastreado do usuário) se relata ao usuário, sem editar o arquivo.

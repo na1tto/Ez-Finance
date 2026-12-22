@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { clean, exact, selectors } from './selectors.mjs'
+import { clean, comparisonSettled, exact, selectors } from './selectors.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, ...exact })
 
@@ -152,6 +152,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
   console.log('OK: login real, mês vazio, POST 201, lançamento único de R$ 35,90 e três totais após reload.')
 
+  await comparisonSettled(page)
   const previousRead = page.waitForResponse(response => response.url().includes('/v1/monthly?'))
   await button(page, 'Mês anterior').click()
   const previousMonth = new URL((await previousRead).url()).searchParams.get('month')
@@ -279,12 +280,6 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     'Tab após filtro de categoria deve focar "Como o saldo é calculado?".',
   )
   await page.keyboard.press('Tab')
-  assert.equal(
-    await page.evaluate(() => document.activeElement.textContent.trim()),
-    'Ver valores do gráfico',
-    'Próximo Tab deve focar "Ver valores do gráfico".',
-  )
-  await page.keyboard.press('Tab')
   assert(
     await entry.evaluate(node => node === document.activeElement && getComputedStyle(node).outlineStyle !== 'none'),
     'Próximo Tab deve focar o lançamento com outline de foco visível.',
@@ -295,6 +290,15 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await entry.evaluate(node => {
     if (node !== document.activeElement) throw new Error('O foco não voltou ao lançamento.')
   })
+  for (const [name, message] of [
+    [/^Alimentação R\$\s35,90$/, 'Tab após o extrato deve focar a maior despesa.'],
+    ['Ver valores do gráfico', 'Próximo Tab deve focar "Ver valores do gráfico".'],
+  ]) {
+    await page.keyboard.press('Tab')
+    const label = await page.evaluate(() => document.activeElement.textContent.trim())
+    if (typeof name === 'string') assert.equal(label, name, message)
+    else assert.match(label, name, message)
+  }
   await layout(1280, 900, 'resumo-1280.png')
   if (screenshots) {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -345,6 +349,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   assert.equal(await setZoom(1), 1, 'Zoom do navegador deve ser restaurado para 100%.')
   console.log('OK: 320×720 e 1280×900, foco/Tab/Enter e zoom real de navegador 200%, sem overflow horizontal.')
 
+  await comparisonSettled(page)
   let failRead, releaseRead
   const readStarted = new Promise(resolve => {
     failRead = resolve
@@ -447,6 +452,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await button(page, 'Sair').click()
   await login(a)
   await text(expenseName).waitFor()
+  await comparisonSettled(page)
   await page.evaluate(() => {
     window.holdNextMonthly = true
   })

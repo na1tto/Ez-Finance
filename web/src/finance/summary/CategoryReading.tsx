@@ -1,5 +1,6 @@
 import { categories, type Category } from '../model/categories'
 import { money } from '../model/money'
+import { rankCategories } from '../model/summary'
 import type { Item } from '../model/transaction'
 import { subtitle, summaryAction } from '../../ui/classes'
 
@@ -12,12 +13,8 @@ export function CategoryReading({
   category: Category | ''
   openCategory?: (category: Category) => void
 }) {
-  const totals = new Map<Category, number>()
-  for (const item of items)
-    if (category ? item.categoryId === category : item.kind === 'expense')
-      totals.set(item.categoryId, (totals.get(item.categoryId) ?? 0) + item.amountCents)
-  const ranked = [...totals].sort(
-    ([a, amountA], [b, amountB]) => amountB - amountA || categories[a].localeCompare(categories[b], 'pt-BR'),
+  const ranked = rankCategories(
+    items.filter(item => (category ? item.categoryId === category : item.kind === 'expense')),
   )
   const top = ranked[0]?.[1]
   const featured = ranked.filter(([, total]) => total === top)

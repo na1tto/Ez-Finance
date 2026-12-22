@@ -1,6 +1,6 @@
 import type { Category } from '../model/categories'
 import type { Item } from '../model/transaction'
-import { panel, subtitle } from '../../ui/classes'
+import { ledgerColumns, panel, subtitle } from '../../ui/classes'
 import { Icon } from '../../ui/Icon'
 import { ReceiptArt } from '../../ui/ReceiptArt'
 import { EntryRow } from './EntryRow'
@@ -25,13 +25,17 @@ export function Ledger({
   register: (trigger: HTMLButtonElement) => void
 }) {
   return (
-    <div className={`ledger mt-6 p-4 sm:p-6 ${panel}`}>
+    <div className={`ledger min-w-0 p-4 ${panel}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="flex flex-wrap items-baseline gap-x-3">
           <h2 id="ledger-title" tabIndex={-1} className={subtitle}>
             {wallet ? 'Lançamentos do período' : 'Histórico do período'}
           </h2>
-          <p className="mt-1 type-ui text-(--text-muted)">Selecione um lançamento para ver ou editar.</p>
+          {items.length ? (
+            <p className="type-ui text-(--text-muted)">
+              {items.length === 1 ? '1 lançamento' : `${items.length} lançamentos`}
+            </p>
+          ) : null}
         </div>
         {!wallet ? (
           <span className="inline-flex items-center gap-2 rounded-lg border border-(--border-subtle) px-3 py-2 type-micro font-bold text-(--text-muted)">
@@ -43,10 +47,11 @@ export function Ledger({
         <>
           <div
             aria-hidden="true"
-            className={`mt-4 hidden grid-cols-[minmax(0,1fr)_7rem_9rem] gap-4 px-2 py-3 text-(--text-muted) lg:grid ${wallet ? 'border-b border-(--border-subtle) type-ui font-semibold' : 'rounded-lg bg-(--surface-sunken) type-caps'}`}
+            className={`mt-2 hidden gap-x-3 border-b border-(--border-panel) px-2 py-2 type-micro font-semibold text-(--text-muted) lg:grid ${ledgerColumns}`}
           >
-            <span>Descrição</span>
             <span>Data</span>
+            <span>Descrição</span>
+            <span>Categoria</span>
             <span className="text-right">Valor</span>
           </div>
           <ul
@@ -54,7 +59,7 @@ export function Ledger({
             role="list"
           >
             {items.map(item => (
-              <EntryRow key={item.id} item={item} open={open} locked={locked} wallet={wallet} />
+              <EntryRow key={item.id} item={item} open={open} locked={locked} />
             ))}
           </ul>
         </>

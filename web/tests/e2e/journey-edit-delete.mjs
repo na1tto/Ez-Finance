@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { clean, exact, selectors } from './selectors.mjs'
+import { clean, comparisonSettled, exact, selectors } from './selectors.mjs'
 
 export async function runWalletPilotJourney(page, screenshots, expense, origin) {
   if (process.env.EZ_WEB_TEST_PILOT !== '1') return
@@ -27,6 +27,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const openEntry = async name => row(name).getByRole('button').first().click()
   const isMonthly = response => response.url().includes('/v1/monthly?')
   const waitMonthly = async action => {
+    await comparisonSettled(page)
     const response = page.waitForResponse(isMonthly)
     await action()
     const result = await response
@@ -251,6 +252,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   page.on('request', observeWrite)
   await frames()
   await resetMotions()
+  await comparisonSettled(page)
   await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
   const expensePost = page.waitForResponse(r => r.url().endsWith('/v1/expenses'))
   await button('Salvar despesa').click()
@@ -269,6 +271,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await text('Tentar novamente só atualiza o resumo; não é preciso salvar de novo.').waitFor()
   if (screenshots)
     await page.screenshot({ path: join(screenshots, 'resumo-salvo-releitura-falhou.png'), fullPage: true })
+  await comparisonSettled(page)
   await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
   await button('Tentar novamente').press('Enter')
   await failedAfterSave.waitFor()
@@ -343,11 +346,13 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   )
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
 
+  await comparisonSettled(page)
   await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
   await field('Categoria do resumo').selectOption('expense-food')
   await text('Não foi possível carregar o resumo.').waitFor()
   const releaseRetry = Promise.withResolvers()
   const retryStarted = Promise.withResolvers()
+  await comparisonSettled(page)
   await page.route(
     '**/v1/monthly?*',
     async route => {
@@ -394,6 +399,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
 
   assert.equal((await waitMonthly(() => categoryFilter.selectOption('expense-food'))).month, activeMonth)
   await row(expenseName).waitFor()
+  await comparisonSettled(page)
   await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
   await categoryFilter.selectOption('income-salary')
   await scope.getByText(/Exibindo dados anteriores:/).waitFor()
@@ -643,6 +649,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     if (request.url().endsWith(expensePath) && request.method() === 'PUT') sent.push(request.method())
   }
   page.on('request', watchSave)
+  await comparisonSettled(page)
   await page.route(
     '**/v1/monthly?*',
     async route => {
@@ -791,6 +798,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
       assert.equal(await row(expenseName).count(), 1, '404 isolado não confirma a exclusão.')
       assert.equal(await field('Descrição').inputValue(), 'Rascunho mantido ao cancelar')
       assert.equal(await button('Verificar operação').isEnabled(), true)
+      await comparisonSettled(page)
       await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
       await button('Verificar operação').click()
       await page

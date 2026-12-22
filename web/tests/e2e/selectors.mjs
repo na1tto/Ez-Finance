@@ -23,11 +23,17 @@ export const selectors = {
   authCard: '.auth-card',
   balance: '[data-balance]',
   balanceFinal: '[data-balance-final]',
-  // Saldo final, receitas e despesas, nessa ordem.
-  balanceSelector: '[data-balance-final], .totals > :not([data-balance]) dd',
+  // Saldo final, receitas e despesas, nessa ordem; a linha de comparação não é um total.
+  balanceSelector: '[data-balance-final], .totals > :not([data-balance]) dd:not([data-comparison])',
+  comparisonPending: '[data-comparison="pending"]',
   transactionDialog: `#${ids.transactionDialog}`,
   confirmedScope: `#${ids.confirmedScope}`,
 }
+
+// A Carteira lê o mês anterior depois do recorte. Espere essa leitura antes de observar ou interceptar
+// o próximo `/v1/monthly`, senão a resposta da comparação passa pela do recorte.
+export const comparisonSettled = page =>
+  page.waitForFunction(selector => !document.querySelector(selector), selectors.comparisonPending)
 
 export const entrySelector = id => `#entry-${id}`
 export const categorySelector = id => `#category-${id}`

@@ -15,7 +15,7 @@ export function MonthlyChart({ data, wallet }: { data: Monthly; wallet: boolean 
   }
   const max = Math.max(1, ...weeks.flatMap(week => [week.income, week.expense]))
   return (
-    <section className={`min-w-0 p-4 ${wallet ? 'sm:px-6' : 'sm:p-6'} ${panel}`} aria-labelledby="cashflow-title">
+    <section className={`min-w-0 p-4 ${wallet ? '' : 'sm:p-6'} ${panel}`} aria-labelledby="cashflow-title">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           {!wallet ? <p className={eyebrow}>Estatísticas</p> : null}

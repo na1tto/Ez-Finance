@@ -18,6 +18,8 @@ const message = 'rounded-lg p-3 type-ui [overflow-wrap:anywhere]'
 export const feedback = `${message} bg-(--surface-danger) text-(--text-danger)`
 export const notice = `${message} bg-(--surface-tint) text-(--text-strong)`
 export const summaryAction = `${textAction} type-ui text-(--text-accent)`
+// Colunas do extrato a partir de 1024 px: data, descrição, categoria e valor. Cabeçalho e linhas usam a mesma.
+export const ledgerColumns = 'lg:grid-cols-[3rem_minmax(0,1fr)_7rem_8rem] lg:items-center'
 export const dialogActions = 'mt-3 flex flex-wrap gap-2'
 export const segmentOption =
   'grid min-h-11 cursor-pointer place-items-center rounded-xs border border-(--border-accent) px-2 type-ui font-bold text-(--text-accent) peer-checked:border-(--border-selected) peer-checked:bg-(--surface-accent) peer-checked:text-(--text-on-fill) peer-focus-visible:outline-3 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-(--focus) peer-disabled:cursor-not-allowed peer-disabled:opacity-[.68]'

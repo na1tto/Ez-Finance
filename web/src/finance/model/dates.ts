@@ -13,6 +13,11 @@ const monthFormatter = new Intl.DateTimeFormat('pt-BR', {
 })
 const dayFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' })
 export const monthLabel = (month: string) => monthFormatter.format(new Date(`${month}-01T00:00:00Z`))
+const shortMonthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+export const shortMonthLabel = (month: string) =>
+  shortMonthFormatter.format(new Date(`${month}-01T00:00:00Z`)).replace('. de ', ' ')
+// Dia e mês: o ano já está no recorte exibido.
+export const shortDayLabel = (day: string) => `${day.slice(8)}/${day.slice(5, 7)}`
 export const dayLabel = (day: string) => dayFormatter.format(new Date(`${day}T00:00:00Z`))
 
 export function moveMonth(month: string, offset: -1 | 1) {

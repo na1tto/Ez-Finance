@@ -1,13 +1,13 @@
 // Testes dos hooks: `node --test .claude/hooks/hooks.test.mjs`
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { formatFailure, run } from './shared.mjs'
-import { classifyChangedFiles, computeFingerprint } from './stop-gate.mjs'
+import { classifyChangedFiles, computeFingerprint, WEB_STEPS } from './stop-gate.mjs'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
 
@@ -61,6 +61,16 @@ function guard(file) {
     env: { ...process.env, CLAUDE_PROJECT_DIR: process.cwd() },
   })
 }
+
+test('os passos da web são scripts do package.json, que rodam dentro de web/', () => {
+  const { scripts } = JSON.parse(readFileSync(new URL('../../web/package.json', import.meta.url), 'utf8'))
+  for (const [command, args] of WEB_STEPS) {
+    const [prefix, folder, ...rest] = args
+    assert.deepEqual([command, prefix, folder], ['npm', '--prefix', 'web'])
+    const name = rest[0] === 'run' ? rest[1] : rest[0]
+    assert.ok(name in scripts, `npm ${args.join(' ')} não é um script de web/package.json`)
+  }
+})
 
 test('pre-tool-guard bloqueia supabase/migrations e supabase/tests', () => {
   for (const file of ['supabase/migrations/001_x.sql', path.join(process.cwd(), 'supabase', 'tests', 'a.sql')]) {

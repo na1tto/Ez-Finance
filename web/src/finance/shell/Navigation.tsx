@@ -1,4 +1,5 @@
 import { Brand } from '../../ui/Brand'
+import { secondary } from '../../ui/classes'
 import { Icon } from '../../ui/Icon'
 
 export const destinations = {
@@ -16,11 +17,13 @@ export function Navigation({
   email,
   select,
   close,
+  signOut,
 }: {
   view: FinanceView
   email?: string
   select: (view: FinanceView) => void
   close?: () => void
+  signOut?: () => void
 }) {
   function item(id: FinanceView) {
     return (
@@ -70,6 +73,11 @@ export function Navigation({
             <p className="mt-1 type-micro text-(--text-muted) [overflow-wrap:anywhere]">{email}</p>
           </div>
         </div>
+        {signOut && (
+          <button type="button" className={`mt-4 w-full sm:hidden ${secondary}`} onClick={signOut}>
+            Sair
+          </button>
+        )}
       </div>
     </nav>
   )
