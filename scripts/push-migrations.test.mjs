@@ -51,6 +51,40 @@ test('recusa credencial fora do formato sem repetir o valor', () => {
   }
 })
 
+test('exige um sslmode=verify-full e um sslrootcert, sem repetir a URL', () => {
+  const ca = 'sslrootcert=ca.crt'
+  const base = 'postgres://u:segredo@host.test/postgres'
+  const message = /exatamente um sslmode=verify-full e um sslrootcert/
+  for (const bad of [
+    '',
+    `?${ca}`,
+    `?sslmode=require&${ca}`,
+    `?sslmode=VERIFY-FULL&${ca}`,
+    `?sslmode=verify-full&sslmode=verify-full&${ca}`,
+    `?sslmode=verify-full&sslmode=disable&${ca}`,
+    `?sslmode=verify-full&SSLMODE=disable&${ca}`,
+    '?sslmode=verify-full',
+    '?sslmode=verify-full&sslrootcert=',
+    '?sslmode=verify-full&sslrootcert=%20',
+    `?sslmode=verify-full&${ca}&sslrootcert=outra.crt`,
+  ]) {
+    assert.throws(
+      () => splitCredential(base + bad),
+      error => message.test(error.message) && !/segredo|host\.test/.test(error.message),
+      bad,
+    )
+  }
+  assert.equal(splitCredential(`${base}?a=1&sslmode=verify-full&${ca}`).password, 'segredo')
+
+  const script = fileURLToPath(new URL('./push-migrations.mjs', import.meta.url))
+  const env = { ...process.env, GITHUB_ACTIONS: 'true', MIGRATIONS_DATABASE_URL: `${base}?sslmode=require&${ca}` }
+  const result = spawnSync(process.execPath, [script, '--dry-run'], { encoding: 'utf8', env })
+  assert.equal(result.status, 1)
+  assert.equal(result.stdout, '', 'O script não pode passar da conferência')
+  assert.match(result.stderr, message)
+  assert.doesNotMatch(result.stderr, /segredo|host\.test/)
+})
+
 test('sem credencial válida o script falha antes de chamar o CLI', () => {
   const script = fileURLToPath(new URL('./push-migrations.mjs', import.meta.url))
   const env = { ...process.env, MIGRATIONS_DATABASE_URL: 'postgres://u:segredo%zz@127.0.0.1:1/postgres' }

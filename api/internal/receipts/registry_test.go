@@ -173,6 +173,28 @@ func TestOnlyACertainMissReleasesTheReservation(t *testing.T) {
 	}
 }
 
+func TestAFullMonthReleasesTheReservation(t *testing.T) {
+	t.Parallel()
+	registry := New(8, 1, time.Minute, time.Now)
+	full := fmt.Errorf("replacing: %w", finance.ErrMonthFull)
+	if _, err := registry.Run("owner", numbered(1), "PUT", func() error { return full }); !errors.Is(err, finance.ErrMonthFull) {
+		t.Fatalf("full month: %v", err)
+	}
+	if len(registry.entries) != 0 || len(registry.subjects) != 0 {
+		t.Fatalf("a full month kept %d entries and %d counts", len(registry.entries), len(registry.subjects))
+	}
+	uncertain := errors.New("connection lost during commit")
+	if _, err := registry.Run("owner", numbered(1), "PUT", func() error { return uncertain }); !errors.Is(err, uncertain) {
+		t.Fatalf("the same operation after a full month: %v", err)
+	}
+	if _, err := registry.Run("owner", numbered(1), "PUT", succeed); !errors.Is(err, finance.ErrOperationConflict) {
+		t.Fatalf("an uncertain result released the reservation: %v", err)
+	}
+	if _, err := registry.Run("owner", numbered(2), "PUT", succeed); !errors.Is(err, ErrCapacity) {
+		t.Fatalf("an uncertain result left the quota: %v", err)
+	}
+}
+
 func TestSubjectCountsDoNotLeak(t *testing.T) {
 	t.Parallel()
 	clock := time.Now()

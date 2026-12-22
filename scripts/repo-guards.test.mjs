@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { X509Certificate, createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -13,8 +13,17 @@ const read = file => readFileSync(path.join(root, file), 'utf8').replaceAll('\r\
 const workflows = ['check.yml', 'integration.yml', 'deploy-environment.yml']
 const deploy = read('.github/workflows/deploy-environment.yml')
 
-// Os blocos bash rodam de verdade aqui. No runner Windows o `bash` do PATH pode ser o do WSL.
-const skip = process.platform === 'win32' && process.env.CI ? 'bash só no Linux do CI' : false
+// Os blocos bash rodam de verdade aqui. No Windows, o `bash` do PATH pode ser o do WSL, que não recebe
+// as variáveis de ambiente nem os caminhos daqui: usa o do Git for Windows, na raiz da instalação do git.
+function findBash() {
+  if (process.platform !== 'win32') return 'bash'
+  // <raiz>/<mingw64|ucrt64|clangarm64>/libexec/git-core
+  const { stdout } = spawnSync('git', ['--exec-path'], { encoding: 'utf8' })
+  const file = stdout ? path.resolve(stdout.trim(), '../../../bin/bash.exe') : ''
+  return file && existsSync(file) ? file : null
+}
+const bashPath = findBash()
+const skip = bashPath ? false : 'Git Bash não encontrado na instalação do git'
 
 // Corpo do `run: |` do passo com o nome dado, sem a indentação do YAML.
 function runBlock(name) {
@@ -31,7 +40,7 @@ function runBlock(name) {
 }
 
 function bash(script, { cwd = root, env = {} } = {}) {
-  return spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], { cwd, encoding: 'utf8', env: { ...process.env, ...env } })
+  return spawnSync(bashPath, ['-e', '-o', 'pipefail', '-c', script], { cwd, encoding: 'utf8', env: { ...process.env, ...env } })
 }
 
 function job(name) {
