@@ -98,6 +98,7 @@ cores fora do tema, tipografia, espaço e raio fora da escala, leitura de URL fo
   `go -C api vet -tags=integration ./...`.
 - Com Docker e a stack Supabase local: `make integration`, `make test-sql`, `make smoke`,
   `make test-web`, `make test-web-stage2`, `make test-web-signup` (`ci-integration`, `ci-e2e` no CI).
+- CSP no navegador: `make test-web-csp` (exige Chromium; sem Docker nem Supabase).
 - Contraste de tema: `npm --prefix web run test:contrast`.
 - Mensagens de commit: `npm run lint:commits -- --from <base> --to <head>` (o job `commits` do PR roda esse comando).
 - Lint Go e pré-PR local: `make lint-go`, `make lint-ps`, `make lint-commits`, `make pre-pr` (`check` + `lint-ps` + `lint-commits`).
