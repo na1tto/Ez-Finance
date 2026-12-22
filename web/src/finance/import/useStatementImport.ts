@@ -26,6 +26,10 @@ type Options = {
 const maximumBytes = 2_097_152
 const maximumSpan = 13
 const readFailure = 'Não foi possível conferir o que já foi importado. Tente escolher o arquivo de novo.'
+const refusals = {
+  'too-many': 'O arquivo passa de 2.000 transações.',
+  accounts: 'O arquivo tem mais de uma conta. Exporte um extrato de cada conta.',
+}
 const monthIndex = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7))
 // Meses civis do primeiro ao último, contando os intermediários sem lançamento.
 const monthSpan = (months: string[]) =>
@@ -87,6 +91,7 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
       const statement = parseOfx(decodeOfx(new Uint8Array(await file.arrayBuffer())))
       if (isAborted(signal)) return
       if (!statement) return reject('Este arquivo não parece um extrato OFX.')
+      if (statement.refusal) return reject(refusals[statement.refusal])
       if (statement.transactions.length === 0) return reject('Nenhuma transação encontrada no arquivo.')
       const built = await buildImportRows(statement, userId, today())
       if (isAborted(signal)) return
