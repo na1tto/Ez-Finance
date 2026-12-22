@@ -131,6 +131,12 @@ jobs:
         run: node web/node_modules/playwright/cli.js install --with-deps chromium
       - run: npm --prefix web run test:contrast
       - run: make test-web-signup
+      # A CSP vem da API Go, que serve o build da web nesta jornada.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - run: make test-web-csp
 
   repo:
     needs: changes

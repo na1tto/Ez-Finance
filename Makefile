@@ -173,7 +173,7 @@ build-web:
 	npm --prefix web run build
 
 # Provas locais
-.PHONY: ci-integration ci-e2e test-sql integration test-rls test-expenses test-monthly test-transactions test-signup test-web-signup test-web test-web-stage2 test-web-stage2-pilot smoke
+.PHONY: ci-integration ci-e2e test-sql integration test-rls test-expenses test-monthly test-transactions test-signup test-web-signup test-web-csp test-web test-web-stage2 test-web-stage2-pilot smoke
 
 ci-integration:
 	@$(PWSH) -NoLogo -NoProfile -File scripts/ci-stack.ps1 integration
@@ -213,6 +213,10 @@ test-signup:
 test-web-signup:
 	npm --prefix web run test:signup-mock
 	npm --prefix web run test:signup-zoom
+
+# Construir a web, servi-la pela API Go em porta livre e reprovar violações da CSP. Sem Docker nem Supabase.
+test-web-csp:
+	npm --prefix web run test:csp
 
 # Executar a jornada no navegador.
 test-web:

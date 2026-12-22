@@ -39,6 +39,8 @@ const rules = [
   [/^api\/tools\.(mod|sum)$/, ['go', 'security']],
   [/^api\/go\.(mod|sum)$/, ['go', 'security', 'container', 'deploy']],
   [/^api\/(internal\/integration\/|.*_test\.go$)/, ['go', 'windows']],
+  // Serve a web e define a CSP: o job web-browser confere os dois juntos.
+  [/^api\/internal\/server\/web[^/]*\.go$/, ['go', 'web', 'windows', 'security', 'container', 'deploy']],
   [/^api\/(cmd|internal)\/.*\.go$/, ['go', 'windows', 'security', 'container', 'deploy']],
   // Qualquer outro arquivo do código pode entrar no binário (go:embed).
   [/^api\/(cmd|internal)\//, ['go', 'container', 'deploy']],

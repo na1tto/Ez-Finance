@@ -47,6 +47,13 @@ test('código Go de produção vai para a imagem', () => {
   )
 })
 
+test('a CSP e o servidor da web também acionam as jornadas de navegador', () => {
+  for (const file of ['api/internal/server/web_security.go', 'api/internal/server/web.go']) {
+    assert.deepEqual(classify([file]), only('go', 'web', 'windows', 'security', 'container', 'deploy'), file)
+  }
+  assert.deepEqual(classify(['api/internal/server/web_security_test.go']), only('go', 'windows'))
+})
+
 test('testes Go não reconstroem nem publicam a imagem', () => {
   assert.deepEqual(classify(['api/internal/finance/money_test.go']), only('go', 'windows'))
   assert.deepEqual(classify(['api/internal/integration/rls.go']), only('go', 'windows'))
