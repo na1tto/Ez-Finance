@@ -85,3 +85,16 @@ test('pre-tool-guard permite outros arquivos', () => {
     assert.equal(guard(file).status, 0, file)
   }
 })
+
+test('pre-tool-guard não diferencia maiúsculas', () => {
+  for (const file of ['Supabase/Migrations/001_x.sql', 'SUPABASE/TESTS/a.sql', 'supabase/Migrations']) {
+    assert.equal(guard(file).status, 2, file)
+  }
+})
+
+test('o PreToolUse cobre Edit, Write e MultiEdit', () => {
+  const settings = JSON.parse(readFileSync(new URL('../settings.json', import.meta.url), 'utf8'))
+  const [entry] = settings.hooks.PreToolUse
+  assert.deepEqual(entry.matcher.split('|').sort(), ['Edit', 'MultiEdit', 'Write'])
+  assert.match(entry.hooks[0].command, /pre-tool-guard\.mjs/)
+})

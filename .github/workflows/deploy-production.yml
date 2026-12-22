@@ -33,12 +33,19 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read
-      checks: read
       contents: read
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
       migrations: ${{ steps.changes.outputs.migrations }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.18.0'
       - id: sha
         name: Exigir main, ci-ok verde e publicação em staging
         env:
@@ -54,12 +61,7 @@ jobs:
             echo 'Informe o SHA completo: 40 caracteres hexadecimais minúsculos.' >&2
             exit 1
           fi
-          ok=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=ci-ok" \
-            --jq '[.check_runs[].conclusion] | any(. == "success")')
-          if [ "$ok" != true ]; then
-            echo "O commit $SHA não tem ci-ok verde." >&2
-            exit 1
-          fi
+          SHA="$SHA" node scripts/require-ci-ok.mjs
           # Staging precisa ter concluído este commit: execução bem-sucedida com o título dele e
           # "Escolher o commit" verde (tudo pulado também termina em sucesso).
           staged=false
@@ -78,11 +80,6 @@ jobs:
             exit 1
           fi
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-          fetch-depth: 0
       - name: Exigir o commit no histórico da main
         env:
           SHA: ${{ steps.sha.outputs.sha }}
@@ -95,9 +92,6 @@ jobs:
           if [ "$SHA" != "$GITHUB_SHA" ]; then
             git checkout --detach "$SHA"
           fi
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22.18.0'
       - id: changes
         name: Comparar com o último deploy de produção
         env:

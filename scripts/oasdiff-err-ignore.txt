@@ -1,0 +1,7 @@
+# Exceções do `oasdiff breaking` (job repo do check.yml), uma mudança por linha.
+# 2026-12-21, auditoria de segurança: a descrição passa a ter limite de 500 caracteres
+# (ExpenseInput, IncomeInput e TransactionFields). Recusar descrições maiores é intencional.
+# Podem sair depois que o limite estiver na main.
+POST /v1/expenses the `description` request property's maxLength was set to `500`
+POST /v1/incomes the `description` request property's maxLength was set to `500`
+PUT /v1/transactions/{id} the `description` request property's maxLength was set to `500`

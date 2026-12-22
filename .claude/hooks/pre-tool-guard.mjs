@@ -1,9 +1,10 @@
-// PreToolUse (Edit/Write): bloqueia alterações em supabase/migrations/ e supabase/tests/ (regra 4 do AGENTS.md).
+// PreToolUse (Edit/Write/MultiEdit): bloqueia alterações em supabase/migrations/ e supabase/tests/ (regra 4 do AGENTS.md).
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { hookInput, projectRoot } from './shared.mjs'
 
-const PROTECTED = /^supabase\/(?:migrations|tests)(?:\/|$)/
+// Sem diferenciar maiúsculas: no Windows e no macOS, `Supabase/Tests` é o mesmo diretório.
+const PROTECTED = /^supabase\/(?:migrations|tests)(?:\/|$)/i
 
 // Devolve a mensagem de bloqueio, ou undefined se o caminho é livre.
 export function checkPath(file, root) {

@@ -31,8 +31,8 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             web/package-lock.json
-      - run: npm ci
-      - run: npm ci --prefix web
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix web
       - run: make ci-integration
 
   e2e:
@@ -53,8 +53,8 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             web/package-lock.json
-      - run: npm ci
-      - run: npm ci --prefix web
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix web
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
