@@ -15,6 +15,10 @@ export function authLink(signup: boolean) {
   return url.pathname + url.search
 }
 
+export function pushAccess(signup: boolean) {
+  window.history.pushState(null, '', authLink(signup))
+}
+
 export function authCallbackParams() {
   const params = searchParams()
   return { tokenHash: params.get('token_hash') ?? '', type: params.get('type') ?? '' }

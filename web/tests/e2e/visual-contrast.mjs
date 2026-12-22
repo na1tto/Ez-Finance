@@ -22,7 +22,7 @@ try {
     ['balance-ink balance-negative-label', 'balance-negative-start balance-negative-end', 4.5],
     ['balance-ink balance-zero-label', 'balance-zero-start balance-zero-end', 4.5],
     ['text-logo', 'surface-brand', 4.5],
-    ['text-brand', 'surface-raised surface-selected', 4.5],
+    ['text-brand', 'surface-raised surface-selected surface-tint', 4.5],
     ['text-accent', 'surface-control', 4.5],
     ['text-link', 'surface-info', 4.5],
     ['text-accent text-body text-strong', 'surface-success', 4.5],

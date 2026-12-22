@@ -47,14 +47,16 @@ export function CallbackScreen({
         {confirmed ? 'E-mail confirmado' : 'Confirme seu e-mail'}
       </h1>
       {(result?.kind === 'error' || message) && (
-        <p className="mt-6 rounded-lg bg-(--surface-danger) p-3 type-ui text-(--text-danger)" role="alert">
+        <p className="mt-4 rounded-lg bg-(--surface-danger) p-3 type-ui text-(--text-danger)" role="alert">
           {result?.kind === 'error' ? result.message : message}
         </p>
       )}
       {confirmed ? (
-        <p className="mt-6 type-ui text-(--text-body)">Seu endereço foi confirmado. Entre para continuar.</p>
+        <p className="mt-4 text-center type-ui text-(--text-body)">
+          Seu endereço foi confirmado. Entre para continuar.
+        </p>
       ) : (
-        <p className="mt-6 type-ui text-(--text-body)">
+        <p className="mt-4 text-center type-ui text-(--text-body)">
           O link só será verificado quando você escolher confirmar. Se estiver inválido ou já tiver sido usado, solicite
           um novo e-mail.
         </p>
@@ -62,7 +64,7 @@ export function CallbackScreen({
       {!confirmed && (
         <button
           type="button"
-          className={`${primary} mt-6 min-h-12 w-full`}
+          className={`${primary} mt-4 w-full`}
           disabled={busy || !eligible}
           onClick={() => void submit()}
         >
@@ -70,12 +72,15 @@ export function CallbackScreen({
         </button>
       )}
       {confirmed && (
-        <a className="mt-6 inline-flex min-h-11 items-center font-bold text-(--text-link)" href={authLink(false)}>
+        <a
+          className="mt-4 flex min-h-11 items-center justify-center font-bold text-(--text-link)"
+          href={authLink(false)}
+        >
           Ir para entrada
         </a>
       )}
       {!tokenHash || type !== 'email' ? (
-        <p className="mt-3 type-ui text-(--text-danger)" role="status">
+        <p className="mt-3 text-center type-ui text-(--text-danger)" role="status">
           Link inválido. Solicite um novo e-mail de confirmação.
         </p>
       ) : null}

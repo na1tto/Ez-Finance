@@ -1,5 +1,6 @@
 import { FinanceScreen } from './finance/FinanceScreen'
 import { configurationError } from './auth/client'
+import { useAccessMode } from './auth/useAccessMode'
 import { useSession } from './auth/useSession'
 import { AccessScreen } from './auth/AccessScreen'
 import { AuthFrame } from './auth/AuthFrame'
@@ -14,6 +15,7 @@ const entrance = `mx-auto mt-8 w-full max-w-md p-4 sm:p-8 ${panel}`
 const intro = 'mb-6 mt-3 text-(--text-muted)'
 export function App() {
   const auth = useSession()
+  const access = useAccessMode()
   const { identity } = auth
   const callback = isAuthCallbackPath()
   const checking = !callback && !identity && Boolean(configurationError || auth.pending || auth.verifyingError)
@@ -74,7 +76,14 @@ export function App() {
         </section>
       ) : (
         <AuthFrame>
-          <AccessScreen signIn={auth.signIn} signUp={auth.signUp} message={auth.failure} />
+          <AccessScreen
+            key={String(access.signup)}
+            signup={access.signup}
+            onSwitch={access.switchTo}
+            signIn={auth.signIn}
+            signUp={auth.signUp}
+            message={auth.failure}
+          />
         </AuthFrame>
       )}
       {checking && (

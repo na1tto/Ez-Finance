@@ -1,22 +1,26 @@
 import { useRef, useState, type SubmitEvent } from 'react'
-import { authLink, isSignupRequested } from '../routes'
+import { authLink } from '../routes'
 import type { AuthResult } from './useSession'
 import { authTitle, field, label, primary } from '../ui/classes'
 import { ConfirmationSent } from './ConfirmationSent'
+import { PasswordChecklist } from './PasswordChecklist'
 import { passwordRequirements } from './passwordPolicy'
 
-const controlLayout = 'mt-6 grid min-w-0 gap-4 sm:mt-6 sm:gap-6'
+const controlLayout = 'mt-4 grid min-w-0 gap-4'
 
 export function AccessScreen({
+  signup,
+  onSwitch,
   signIn,
   signUp,
   message,
 }: {
+  signup: boolean
+  onSwitch: (signup: boolean) => void
   signIn: (email: string, password: string) => Promise<string>
   signUp: (email: string, password: string) => Promise<AuthResult>
   message: string
 }) {
-  const signup = isSignupRequested()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [confirmation, setConfirmation] = useState(false)
@@ -80,26 +84,28 @@ export function AccessScreen({
 
   if (confirmation) return <ConfirmationSent notice={signupNotice} email={confirmationEmail} />
 
-  const passwordError =
-    signup && password.length > 0 && !passwordRequirements(password)
-      ? 'Use 8 ou mais caracteres, com maiúscula, minúscula, número e símbolo.'
-      : ''
+  const passwordInvalid = signup && password.length > 0 && !passwordRequirements(password)
   const matchError =
     signup && confirmationPassword.length > 0 && password !== confirmationPassword ? 'As senhas não coincidem.' : ''
   const submitDisabled = busy || (signup && (!passwordRequirements(password) || password !== confirmationPassword))
 
   return (
     <section aria-labelledby="access-title">
-      <h1 id="access-title" className={authTitle}>
+      <h1 id="access-title" tabIndex={-1} className={authTitle}>
         {signup ? 'Crie sua conta' : 'Entre na sua conta'}
       </h1>
+      {signup && (
+        <p className="mt-2 text-center text-balance type-ui text-(--text-body)">
+          Veja todo o seu dinheiro em um só lugar.
+        </p>
+      )}
       {(error || (!signup && message)) && (
-        <p className="mt-6 rounded-lg bg-(--surface-danger) p-3 type-ui text-(--text-danger)" role="alert">
+        <p className="mt-4 rounded-lg bg-(--surface-danger) p-3 type-ui text-(--text-danger)" role="alert">
           {error || message}
         </p>
       )}
       <form className={controlLayout} onSubmit={event => void submit(event)} aria-busy={busy}>
-        <fieldset className="grid min-w-0 gap-4 sm:gap-6" disabled={busy} aria-label="Credenciais da conta">
+        <fieldset className="grid min-w-0 gap-4" disabled={busy} aria-label="Credenciais da conta">
           <label className={`${label} text-(--text-body)`}>
             Email
             <input
@@ -122,15 +128,13 @@ export function AccessScreen({
               value={signup ? password : undefined}
               onChange={signup ? event => setPassword(event.target.value) : undefined}
               required
-              aria-invalid={Boolean(passwordError) || undefined}
-              aria-describedby={passwordError ? 'password-guidance' : undefined}
+              aria-invalid={passwordInvalid || undefined}
+              aria-describedby={signup ? 'password-guidance' : undefined}
             />
           </label>
           {signup && (
             <>
-              <p id="password-guidance" className="type-micro text-(--text-muted)" aria-live="polite">
-                {passwordError || 'Use ao menos 8 caracteres, com maiúscula, minúscula, número e símbolo.'}
-              </p>
+              <PasswordChecklist id="password-guidance" password={password} />
               <label className={`${label} text-(--text-body)`}>
                 Confirme a senha
                 <input
@@ -153,11 +157,11 @@ export function AccessScreen({
             </>
           )}
         </fieldset>
-        <button className={`${primary} min-h-12`} type="submit" disabled={submitDisabled}>
+        <button className={primary} type="submit" disabled={submitDisabled}>
           {busy ? (signup ? 'Criando conta…' : 'Entrando…') : signup ? 'Criar conta' : 'Entrar'}
         </button>
       </form>
-      <div className="mt-4 flex items-center gap-3 type-micro text-(--text-muted) sm:mt-6" aria-hidden="true">
+      <div className="mt-4 flex items-center gap-3 type-micro text-(--text-muted)" aria-hidden="true">
         <span className="h-px flex-1 bg-(--border-subtle)" />
         ou
         <span className="h-px flex-1 bg-(--border-subtle)" />
@@ -166,7 +170,7 @@ export function AccessScreen({
         type="button"
         disabled
         aria-describedby="google-availability"
-        className="mt-1 min-h-12 w-full cursor-not-allowed rounded-xs bg-(--surface-disabled) px-2 py-2 type-ui font-bold text-(--text-muted)"
+        className="mt-4 min-h-11 w-full cursor-not-allowed rounded-xs bg-(--surface-disabled) px-2 py-2 type-ui font-bold text-(--text-muted)"
       >
         <span className="me-2" aria-hidden="true">
           G
@@ -176,14 +180,17 @@ export function AccessScreen({
       <p id="google-availability" className="mt-2 text-center type-micro text-(--text-muted)">
         Em breve
       </p>
-      <p className="mt-4 text-center type-ui text-(--text-brand) sm:mt-6">
+      <p className="mt-2 text-center type-ui text-(--text-body)">
         {signup ? 'Já tem conta? ' : 'Ainda não tem conta? '}
         <a
           href={authLink(!signup)}
           className="inline-flex min-h-11 items-center font-bold text-(--text-link)"
           aria-disabled={busy || undefined}
           onClick={event => {
-            if (flight.current) event.preventDefault()
+            // Abrir em outra aba continua sendo do navegador.
+            if (event.ctrlKey || event.metaKey || event.shiftKey) return
+            event.preventDefault()
+            if (!flight.current) onSwitch(!signup)
           }}
         >
           {signup ? 'Entrar' : 'Criar conta'}
