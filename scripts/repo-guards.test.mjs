@@ -146,6 +146,24 @@ test('o job de migrations recusa SQL fora do SHA256SUMS', { skip }, () => {
   }
 })
 
+test('no Check, a agenda e o disparo manual não cancelam o push na main', () => {
+  const block = read('.github/workflows/check.yml').split(/^concurrency:\n/m)[1].split(/^\S/m)[0]
+  assert.match(block, /^ {2}cancel-in-progress: true$/m)
+  const template = /^ {2}group: (.+)$/m.exec(block)[1]
+  const group = (event, ref) => {
+    const values = { 'github.workflow': 'Check', 'github.event_name': event, 'github.ref': ref }
+    return template.replace(/\$\{\{ (\S+) \}\}/g, (_, name) => {
+      assert(name in values, `Expressão desconhecida no grupo: ${name}`)
+      return values[name]
+    })
+  }
+  const main = 'refs/heads/main'
+  const groups = ['push', 'schedule', 'workflow_dispatch'].map(event => group(event, main))
+  assert.equal(new Set(groups).size, groups.length, groups.join(', '))
+  // Em PR, um grupo por PR: o commit novo cancela a execução do anterior, e só dele.
+  assert.notEqual(group('pull_request', 'refs/pull/1/merge'), group('pull_request', 'refs/pull/2/merge'))
+})
+
 test('npm ci nos workflows nunca roda scripts de instalação', () => {
   for (const name of workflows) {
     for (const [command] of read(`.github/workflows/${name}`).matchAll(/npm ci\b.*$/gm)) {
