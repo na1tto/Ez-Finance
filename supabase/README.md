@@ -15,6 +15,13 @@ Foram lidos integralmente e copiados **2 migrations + 2 testes SQL**, com **15.7
 | `tests/001_financial_foundation.test.sql` | 9.171 |
 | `tests/004_transaction_intent.test.sql` | 2.234 |
 
+Criados neste repositório depois da adoção:
+
+| Arquivo relativo a `supabase/` | Bytes | Conteúdo |
+| --- | ---: | --- |
+| `migrations/20261222024504_security_hardening.sql` | 2.921 | Descrição de até 500 caracteres nas novas gravações, bloqueio da Data API em `transactions` e `categories`, e privilégios padrão fechados para objetos futuros de `postgres` em `public`. |
+| `tests/005_security_hardening.test.sql` | 8.250 | Prova pgTAP dessas três regras, com fixtures em transação revertida. |
+
 [`SHA256SUMS`](SHA256SUMS) registra o SHA-256 de cada arquivo. Na adoção, os quatro pares origem/destino tiveram bytes e hashes iguais, com os mesmos nomes e conjuntos de arquivos. `.gitattributes` desabilita a conversão de finais de linha desses SQL, inclusive em clones Windows com `core.autocrlf=true`.
 
 Verificação offline, a partir da raiz, no Git Bash:
