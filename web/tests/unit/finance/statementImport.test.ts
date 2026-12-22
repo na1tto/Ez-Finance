@@ -120,7 +120,12 @@ describe('defaultCategory', () => {
 
 describe('blockedLabel', () => {
   it('traz os textos em português', () => {
-    expect(blockedLabel).toEqual({ future: 'Data futura', amount: 'Valor inválido', date: 'Data inválida' })
+    expect(blockedLabel).toEqual({
+      future: 'Data futura',
+      amount: 'Valor inválido',
+      date: 'Data inválida',
+      description: 'Descrição longa demais (até 500 caracteres)',
+    })
   })
 })
 
@@ -136,5 +141,16 @@ describe('monthsCovered', () => {
     })
     const rows = [row('2026-12-01'), row('2026-10-20'), row('2026-12-10'), row('2027-01-01', 'future'), row('', 'date')]
     expect(monthsCovered(rows)).toEqual(['2026-10', '2026-12'])
+  })
+})
+
+describe('descrição longa', () => {
+  it('conta pontos de código, não unidades UTF-16', async () => {
+    const statement = parseOfx(
+      ofxFile({ format: 'sgml', transactions: [{ memo: '😀'.repeat(500) }, { memo: '😀'.repeat(501) }] }),
+    )
+    if (!statement) throw new Error('OFX esperado')
+    const rows = await buildImportRows(statement, 'user-1', maximumDate)
+    expect(rows.map(row => row.blocked)).toEqual([undefined, 'description'])
   })
 })
