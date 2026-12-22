@@ -19,8 +19,10 @@ export function pushAccess(signup: boolean) {
   window.history.pushState(null, '', authLink(signup))
 }
 
+// O token vem no fragmento, que não vai ao servidor. A query é aceita enquanto o template hospedado for o antigo.
 export function authCallbackParams() {
-  const params = searchParams()
+  const fragment = new URLSearchParams(window.location.hash.slice(1))
+  const params = fragment.get('token_hash') ? fragment : searchParams()
   return { tokenHash: params.get('token_hash') ?? '', type: params.get('type') ?? '' }
 }
 

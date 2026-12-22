@@ -267,7 +267,7 @@ try {
   callbackContext = await browser.newContext({ viewport: { width: 320, height: 740 } })
   await callbackContext.route('**/*', route => routeAuth(route, 'callback'))
   const callback = await callbackContext.newPage()
-  await callback.goto(`${origin}/auth/callback?token_hash=${accountATokenHash}&type=email`)
+  await callback.goto(`${origin}/auth/callback#token_hash=${accountATokenHash}&type=email`)
   await callback.getByRole('heading', { name: 'Confirme seu e-mail' }).waitFor()
   await layout(callback)
   assert.equal(
@@ -281,7 +281,7 @@ try {
   )
   await callback.getByRole('button', { name: 'Confirmar e-mail' }).press('Enter')
   await callback.getByRole('heading', { name: 'E-mail confirmado' }).waitFor()
-  assert.equal(new URL(callback.url()).search, '')
+  assert.equal(new URL(callback.url()).search + new URL(callback.url()).hash, '')
   assert.equal(
     log.calls.filter(call => call.phase === 'callback' && call.endpoint === 'POST /auth/v1/verify').length,
     1,
@@ -338,6 +338,7 @@ try {
       const verifyCountBefore = log.calls.filter(
         call => call.phase === 'callback-failure' && call.endpoint === 'POST /auth/v1/verify',
       ).length
+      // Formato antigo, na query: aceito enquanto o template hospedado não for atualizado.
       await failedPage.goto(`${origin}/auth/callback?token_hash=${accountATokenHash}&type=email#private-fragment`)
       await failedPage.getByRole('heading', { name: 'Confirme seu e-mail' }).waitFor()
       await failedPage.waitForFunction(() => location.search === '' && location.hash === '', null, { timeout: 5000 })

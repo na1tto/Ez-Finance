@@ -65,11 +65,13 @@ async function waitForMail(email) {
         .find(value => {
           try {
             const url = new URL(value)
+            const params = new URLSearchParams(url.hash.slice(1))
             return (
               url.origin === `http://127.0.0.1:${webPort}` &&
               url.pathname === '/auth/callback' &&
-              url.searchParams.has('token_hash') &&
-              url.searchParams.get('type') === 'email'
+              url.search === '' &&
+              params.has('token_hash') &&
+              params.get('type') === 'email'
             )
           } catch {
             return false
