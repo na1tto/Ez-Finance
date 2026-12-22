@@ -18,9 +18,12 @@ import (
 
 const (
 	readHeaderTimeout = 5 * time.Second
-	writeTimeout      = 10 * time.Second
-	idleTimeout       = 60 * time.Second
-	shutdownTimeout   = 5 * time.Second
+	readTimeout       = 5 * time.Second // headers and body together
+	// writeTimeout covers a slow body, session verification and the database operation.
+	writeTimeout    = 15 * time.Second
+	idleTimeout     = 60 * time.Second
+	shutdownTimeout = 5 * time.Second
+	maxHeaderBytes  = 32 << 10
 )
 
 func run(logger *slog.Logger) error {
@@ -71,14 +74,21 @@ func run(logger *slog.Logger) error {
 	} else {
 		logger.Info("database probe", "ready", true)
 	}
-	httpServer := &http.Server{
-		Addr:              listen.addr,
-		Handler:           server.WithWeb(server.RoutesWithConfig(logger, sessions, store, limits), site),
+	handler := server.WithWeb(server.RoutesWithConfig(logger, sessions, store, limits), site)
+	return serveHTTP(ctx, newHTTPServer(listen.addr, handler), listen.setting)
+}
+
+// newHTTPServer bounds how long and how much one connection may hold, session or not.
+func newHTTPServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
 		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
+		MaxHeaderBytes:    maxHeaderBytes,
 	}
-	return serveHTTP(ctx, httpServer, listen.setting)
 }
 
 // serveHTTP serves until the listener fails or ctx ends, then shuts down gracefully.

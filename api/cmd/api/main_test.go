@@ -115,7 +115,7 @@ func TestRunNamesInvalidConfigWithoutValues(t *testing.T) {
 }
 
 func TestBootstrapTimeouts(t *testing.T) {
-	if sessionVerificationTimeout != 2*time.Second || readHeaderTimeout != 5*time.Second || writeTimeout != 10*time.Second || idleTimeout != 60*time.Second || shutdownTimeout != 5*time.Second {
+	if sessionVerificationTimeout != 2*time.Second || readHeaderTimeout != 5*time.Second || readTimeout != 5*time.Second || writeTimeout != 15*time.Second || idleTimeout != 60*time.Second || shutdownTimeout != 5*time.Second {
 		t.Fatal("bootstrap timeouts differ from the operating contract")
 	}
 }
