@@ -138,16 +138,8 @@ func TestLocalSignupConfirmation(t *testing.T) {
 	confirmedTokens := make(map[string]string, len(pending))
 	for _, email := range pending {
 		message := waitSignupMail(ctx, t, client, mailURL, email)
-		href := extractSignupConfirmationLink(t, message, callback)
-		link, err := url.Parse(href)
-		if err != nil {
-			t.Fatal("confirmation link was malformed")
-		}
-		q := link.Query()
-		hash, kind := q.Get("token_hash"), q.Get("type")
-		if hash == "" || kind != "email" {
-			t.Fatal("confirmation link lacked token_hash or type=email")
-		}
+		params := extractSignupConfirmationParams(t, message, callback)
+		hash, kind := params.Get("token_hash"), params.Get("type")
 		verifyBody := signupJSON(map[string]any{"token_hash": hash, "type": kind})
 		invalidBody := signupJSON(map[string]any{"token_hash": hash + "invalid", "type": kind})
 		invalid := signupHTTP(ctx, client, http.MethodPost, authAPI+"/verify", invalidBody, publicKey)
@@ -164,11 +156,17 @@ func TestLocalSignupConfirmation(t *testing.T) {
 		if json.Unmarshal(verified.Body, &session) != nil || session.AccessToken == "" {
 			t.Fatal("confirmation did not return a usable session")
 		}
-		confirmedTokens[email] = session.AccessToken
 		replay := signupHTTP(ctx, client, http.MethodPost, authAPI+"/verify", verifyBody, publicKey)
 		if replay.StatusCode < 400 {
 			t.Fatal("confirmation token replay was accepted")
 		}
+		// The web discards the session above, so the account must work through a normal login.
+		login := signupLogin(ctx, client, authAPI, publicKey, email, "Aa1!bcde")
+		session.AccessToken = ""
+		if login.StatusCode != http.StatusOK || json.Unmarshal(login.Body, &session) != nil || session.AccessToken == "" {
+			t.Fatalf("login after confirmation returned HTTP %d", login.StatusCode)
+		}
+		confirmedTokens[email] = session.AccessToken
 	}
 
 	controlEmail, controlPassword := "control-"+signupEmailSuffix()+"@signup-b.test", "ControlPass8!"
@@ -378,7 +376,10 @@ func waitSignupMail(ctx context.Context, t *testing.T, c *http.Client, base, rec
 		}
 	}
 }
-func extractSignupConfirmationLink(t *testing.T, raw []byte, callback string) string {
+
+// extractSignupConfirmationParams reads the token from the link's fragment, which the
+// browser never sends to a server, and refuses a link that also has it in the query.
+func extractSignupConfirmationParams(t *testing.T, raw []byte, callback string) url.Values {
 	t.Helper()
 	var msg struct {
 		HTML string `json:"HTML"`
@@ -398,19 +399,24 @@ func extractSignupConfirmationLink(t *testing.T, raw []byte, callback string) st
 	}
 	candidate = strings.TrimRight(candidate, `.,)`)
 	u, err := url.Parse(candidate)
-	if err == nil && u.Query().Get("token_hash") != "" && u.Query().Get("type") == "email" {
-		return candidate
+	if err != nil {
+		t.Fatal("confirmation link was malformed") // The error would quote the token.
+	}
+	if u.Query().Has("token_hash") {
+		t.Fatal("confirmation link exposes token_hash in the query, which reaches servers and logs")
+	}
+	params, err := url.ParseQuery(u.Fragment)
+	if err == nil && params.Get("token_hash") != "" && params.Get("type") == "email" {
+		return params
 	}
 	keys := []string{}
-	if err == nil {
-		for key := range u.Query() {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		t.Logf("sanitized callback diagnostic: path=%s query_keys=%v token_hash_present=%t type=%q", u.Path, keys, u.Query().Get("token_hash") != "", u.Query().Get("type"))
+	for key := range params {
+		keys = append(keys, key)
 	}
-	t.Fatal("could not locate configured callback with token_hash and type=email")
-	return ""
+	sort.Strings(keys)
+	t.Logf("sanitized callback diagnostic: path=%s fragment_keys=%v token_hash_present=%t type=%q", u.Path, keys, params.Get("token_hash") != "", params.Get("type"))
+	t.Fatal("could not locate configured callback with token_hash and type=email in the fragment")
+	return nil
 }
 
 // signupToday returns the current date in the API's business time zone. The API
