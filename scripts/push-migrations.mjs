@@ -29,6 +29,12 @@ export function splitCredential(value = '') {
     throw new Error('A senha de MIGRATIONS_DATABASE_URL não está codificada corretamente (percent-encoding).')
   }
   if (/[\0\r\n]/.test(password)) throw new Error('A senha de MIGRATIONS_DATABASE_URL tem quebra de linha ou NUL.')
+  // Conferido antes de conectar: com outro sslmode, ou repetido, o servidor poderia não ser verificado.
+  const values = name => [...url.searchParams].filter(([key]) => key.toLowerCase() === name).map(([, value]) => value)
+  const [sslmode, rootCert] = [values('sslmode'), values('sslrootcert')]
+  if (sslmode.length !== 1 || sslmode[0] !== 'verify-full' || rootCert.length !== 1 || !rootCert[0].trim()) {
+    throw new Error('MIGRATIONS_DATABASE_URL precisa de exatamente um sslmode=verify-full e um sslrootcert com o caminho da CA.')
+  }
   url.password = ''
   return { url: url.href, password, encoded }
 }
