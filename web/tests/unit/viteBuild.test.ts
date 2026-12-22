@@ -38,3 +38,10 @@ describe('chave do Supabase no build', () => {
     await expect(build('sb_secret_x', 'serve')).resolves.toBeDefined()
   })
 })
+
+describe('CSP do servidor', () => {
+  // `img-src`/`font-src 'self'` bloqueiam `data:`; nenhum asset pode ser embutido no bundle.
+  it('não embute assets como data:', async () => {
+    await expect(build('')).resolves.toMatchObject({ build: { assetsInlineLimit: 0 } })
+  })
+})

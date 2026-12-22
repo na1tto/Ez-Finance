@@ -9,6 +9,7 @@
     "test:contrast": "node tests/e2e/visual-contrast.mjs",
     "test:signup-mock": "node tests/e2e/signup-browser.mjs",
     "test:signup-zoom": "node tests/e2e/signup-zoom-browser.mjs",
+    "test:csp": "node tests/runners/run-csp-check.mjs",
     "build": "npm run typecheck && vite build",
     "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",

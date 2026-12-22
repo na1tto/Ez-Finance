@@ -15,6 +15,8 @@ const refusePrivilegedKey: Plugin = {
 
 export default defineConfig(({ mode }) => ({
   plugins: [tailwindcss(), refusePrivilegedKey],
+  // A CSP do servidor não permite data:, então todo asset sai como arquivo.
+  build: { assetsInlineLimit: 0 },
   server: {
     host: '127.0.0.1',
     port: 5173,
