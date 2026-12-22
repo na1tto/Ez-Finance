@@ -126,6 +126,16 @@ try {
       key === 'POST /auth/v1/token' &&
       url.searchParams.get('grant_type') === 'password'
     ) {
+      if (loginMode === 'account-a')
+        return route.fulfill({
+          json: {
+            access_token: accountAToken,
+            refresh_token: 'fixture-account-a-refresh',
+            token_type: 'bearer',
+            expires_in: 3600,
+            user: { id: accountAId, email: address },
+          },
+        })
       if (loginMode === 'account-b')
         return route.fulfill({
           json: {
@@ -276,9 +286,24 @@ try {
     log.calls.filter(call => call.phase === 'callback' && call.endpoint === 'POST /auth/v1/verify').length,
     1,
   )
+  // Confirmar não entra na conta (login CSRF): a sessão temporária é encerrada e nada é guardado.
+  const storedSession = () => localStorage.getItem('ez-finance-local-auth-v1')
+  assert.equal(await callback.evaluate(storedSession), null)
+  assert(log.calls.some(call => call.phase === 'callback' && call.endpoint === 'POST /auth/v1/logout'))
   await callback.getByRole('link', { name: 'Ir para entrada' }).press('Enter')
   assert.equal(new URL(callback.url()).pathname, '/')
+  await callback.getByRole('heading', { name: 'Entre na sua conta' }).waitFor()
+  assert.equal(await callback.evaluate(storedSession), null)
+  assert.equal(
+    log.calls.some(call => call.phase === 'callback' && call.endpoint === 'GET /v1/monthly'),
+    false,
+  )
+  loginMode = 'account-a'
+  await callback.getByLabel('Email', { exact: true }).fill(address)
+  await callback.getByLabel('Senha', { exact: true }).fill(validPassword)
+  await callback.getByRole('button', { name: 'Entrar', exact: true }).click()
   await callback.getByRole('heading', { name: 'Resumo mensal' }).waitFor()
+  loginMode = 'failure'
   await waitForCalls(
     () => log.calls.some(call => call.phase === 'callback' && call.endpoint === 'GET /v1/monthly'),
     'monthly read after identity verification',

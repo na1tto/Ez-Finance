@@ -1,5 +1,5 @@
-import { isAuthRetryableFetchError, type AuthError, type Session } from '@supabase/supabase-js'
-import { client, storageKey } from './client'
+import { isAuthRetryableFetchError, type AuthError } from '@supabase/supabase-js'
+import { client, signupClient, storageKey } from './client'
 import type { AuthResult } from './signup'
 
 type Failure = Extract<AuthResult, { kind: 'error' }>
@@ -39,14 +39,18 @@ export async function confirmationBlocker(tokenHash: string, type: string, signe
   )
 }
 
-/** Troca o token do link por uma sessão; `stale()` diz se outra confirmação começou no meio. */
-export async function exchangeConfirmation(tokenHash: string, stale: () => boolean): Promise<Session | Failure> {
-  if (!client) return fail('O link de confirmação é inválido ou expirou.')
-  const { data, error } = await client.auth.verifyOtp({ token_hash: tokenHash, type: 'email' })
-  if (error || !data.user || stale())
-    return fail('O link é inválido, expirou ou já foi utilizado. Solicite uma nova confirmação.')
-  const session = data.session ?? (await client.auth.getSession()).data.session
-  if (!session || session.user.id !== data.user.id)
-    return fail('O e-mail foi confirmado, mas a sessão não corresponde ao endereço confirmado. Entre manualmente.')
-  return session
+/**
+ * Confirma o e-mail sem entrar na conta: quem abre o link pode não ser o dono dela (login CSRF).
+ * A sessão devolvida fica só na memória do `signupClient` e é encerrada em seguida.
+ */
+export async function confirmEmail(tokenHash: string): Promise<Failure | null> {
+  if (!signupClient) return fail('O link de confirmação é inválido ou expirou.')
+  const { data, error } = await signupClient.auth.verifyOtp({ token_hash: tokenHash, type: 'email' })
+  if (error || !data.user) return fail('O link é inválido, expirou ou já foi utilizado. Solicite uma nova confirmação.')
+  try {
+    await signupClient.auth.signOut({ scope: 'local' })
+  } catch {
+    // O e-mail já está confirmado e nada foi persistido; a sessão temporária some com a página.
+  }
+  return null
 }

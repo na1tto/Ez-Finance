@@ -163,7 +163,13 @@ try {
       const monthlyResponse = callbackPage.waitForResponse(
         response => new URL(response.url()).pathname === '/v1/monthly' && response.status() === 200,
       )
+      const storedSession = await callbackPage.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1'))
+      assert.equal(storedSession, null, 'Confirming the email must not sign in.')
       await callbackPage.getByRole('link', { name: 'Ir para entrada' }).click()
+      await callbackPage.getByRole('heading', { name: 'Entre na sua conta' }).waitFor()
+      await callbackPage.getByLabel('Email', { exact: true }).fill(validEmail)
+      await callbackPage.getByLabel('Senha', { exact: true }).fill('Aa1!bcde')
+      await callbackPage.getByRole('button', { name: 'Entrar', exact: true }).click()
       await callbackPage.getByRole('heading', { name: 'Resumo mensal' }).waitFor()
       const monthlyResponseResult = await monthlyResponse
       assert.equal(monthlyResponseResult.status(), 200)
