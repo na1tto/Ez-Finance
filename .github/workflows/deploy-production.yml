@@ -1,0 +1,131 @@
+name: Deploy production
+
+# Publica em produção um commit da main que já passou por staging. Só roda à mão (a partir da
+# main) e pede aprovação no environment `production`. Roteiro e rollback em docs/contexto/CI.md.
+# Pula as migrations quando supabase/migrations/ não mudou desde o último deploy de produção
+# concluído (ver scripts/ci-changes.mjs); `force_migrations` força as migrations.
+# O SHA no título identifica o commit de cada execução para a próxima comparação.
+run-name: Deploy production ${{ inputs.sha || github.sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: SHA completo (40 caracteres) de um commit da main já publicado em staging; vazio usa o HEAD da main
+        type: string
+        required: false
+        default: ''
+      force_migrations:
+        description: Aplicar as migrations mesmo sem mudança em supabase/migrations/
+        type: boolean
+        required: false
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  source:
+    name: Validar o commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+      migrations: ${{ steps.changes.outputs.migrations }}
+    steps:
+      - id: sha
+        name: Exigir main, ci-ok verde e publicação em staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_SHA: ${{ inputs.sha }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo 'O deploy de produção só roda a partir da main.' >&2
+            exit 1
+          fi
+          SHA=${INPUT_SHA:-$GITHUB_SHA}
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'Informe o SHA completo: 40 caracteres hexadecimais minúsculos.' >&2
+            exit 1
+          fi
+          ok=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=ci-ok" \
+            --jq '[.check_runs[].conclusion] | any(. == "success")')
+          if [ "$ok" != true ]; then
+            echo "O commit $SHA não tem ci-ok verde." >&2
+            exit 1
+          fi
+          # Staging precisa ter concluído este commit: execução bem-sucedida com o título dele e
+          # "Escolher o commit" verde (tudo pulado também termina em sucesso).
+          staged=false
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-staging.yml/runs?branch=main&status=success&per_page=100" \
+            | jq -r --arg title "Deploy staging $SHA" '.workflow_runs[] | select(.display_title == $title) | .id')
+          for id in $runs; do
+            ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
+              --jq '[.jobs[] | select(.name == "Escolher o commit") | .conclusion] | any(. == "success")')
+            if [ "$ok" = true ]; then
+              staged=true
+              break
+            fi
+          done
+          if [ "$staged" != true ]; then
+            echo "O commit $SHA ainda não foi publicado com sucesso em staging." >&2
+            exit 1
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exigir o commit no histórico da main
+        env:
+          SHA: ${{ steps.sha.outputs.sha }}
+        run: |
+          if ! git cat-file -e "$SHA^{commit}" || ! git merge-base --is-ancestor "$SHA" "$GITHUB_SHA"; then
+            echo "O commit $SHA não está no histórico da main." >&2
+            exit 1
+          fi
+          # Classifica com o ci-changes.mjs do próprio commit publicado.
+          if [ "$SHA" != "$GITHUB_SHA" ]; then
+            git checkout --detach "$SHA"
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.18.0'
+      - id: changes
+        name: Comparar com o último deploy de produção
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.sha.outputs.sha }}
+          FORCE_MIGRATIONS: ${{ inputs.force_migrations }}
+        run: |
+          if [ "$FORCE_MIGRATIONS" = true ]; then
+            node scripts/ci-changes.mjs --all
+            exit 0
+          fi
+          # Execução bem-sucedida = produção roda o commit do título. Sem uma anterior, aplica as
+          # migrations (base vazia = tudo).
+          base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-production.yml/runs?branch=main&status=success&per_page=30" \
+            | jq -r --argjson current "$GITHUB_RUN_ID" \
+              '[.workflow_runs[] | select(.id != $current) | .display_title
+                | capture("^Deploy production (?<sha>[0-9a-f]{40})$") | .sha] | first // empty')
+          echo "Último deploy de produção: ${base:-nenhum}"
+          node scripts/ci-changes.mjs --base "$base" --head "$SHA"
+
+  production:
+    needs: source
+    uses: ./.github/workflows/deploy-environment.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      environment: production
+      sha: ${{ needs.source.outputs.sha }}
+      run_migrations: ${{ needs.source.outputs.migrations == 'true' }}
+    secrets: inherit

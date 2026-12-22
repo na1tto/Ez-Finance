@@ -1,7 +1,9 @@
 name: Deploy de um ambiente
 
-# Chamado pelo deploy.yml, uma vez por ambiente. Migrations e deploy são jobs separados:
-# só o primeiro lê a credencial do banco, e só o segundo recebe o token OIDC do GCP.
+# Chamado pelo deploy-staging.yml e pelo deploy-production.yml. Migrations e deploy são jobs
+# separados: só o primeiro lê a credencial do banco, e só o segundo recebe o token OIDC do GCP.
+# Com `run_migrations: false` (nada mudou em supabase/migrations/), o job de migrations e a
+# aprovação dele são pulados e o deploy segue sozinho.
 on:
   workflow_call:
     inputs:
@@ -11,12 +13,17 @@ on:
       sha:
         type: string
         required: true
+      run_migrations:
+        type: boolean
+        required: false
+        default: true
 
 permissions: {}
 
 jobs:
   migrate:
     name: Migrations (${{ inputs.environment }})
+    if: inputs.run_migrations
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: ${{ inputs.environment }}
@@ -49,6 +56,8 @@ jobs:
   deploy:
     name: Deploy (${{ inputs.environment }})
     needs: migrate
+    # Roda se as migrations passaram ou foram puladas; nunca se falharam ou foram recusadas.
+    if: ${{ !cancelled() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment:
@@ -60,6 +69,7 @@ jobs:
     env:
       ENVIRONMENT: ${{ inputs.environment }}
       SHA: ${{ inputs.sha }}
+      MIGRATIONS: ${{ needs.migrate.result }}
       PROJECT: ${{ vars.GCP_PROJECT_ID }}
       REGION: ${{ vars.GCP_REGION }}
       SERVICE: ez-finance-${{ inputs.environment }}
@@ -141,12 +151,17 @@ jobs:
         env:
           URL: ${{ steps.promote.outputs.url }}
         run: |
+          migrations=aplicadas
+          if [ "$MIGRATIONS" = skipped ]; then
+            migrations='puladas (nada mudou em supabase/migrations/)'
+          fi
           {
             echo "### Deploy $ENVIRONMENT"
             echo
             echo "| Campo | Valor |"
             echo "| --- | --- |"
             echo "| Commit | \`$SHA\` |"
+            echo "| Migrations | $migrations |"
             echo "| Imagem | \`${DIGEST:-não publicada}\` |"
             echo "| Revisão | \`${REVISION:-não criada}\` |"
             echo "| Endereço | ${URL:-sem tráfego novo} |"

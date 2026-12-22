@@ -1,22 +1,29 @@
-name: Deploy
+name: Deploy staging
 
-# Publica a main depois do Check verde: staging primeiro, produção só com aprovação
-# (environment `production`). Roteiro e rollback em docs/contexto/CI.md.
-# Pula a publicação quando nada do que vai para a imagem ou para o banco mudou desde o
-# último deploy concluído (ver scripts/ci-changes.mjs). O disparo manual sempre publica.
+# Publica a main em staging depois de cada Check verde, sem aprovação manual. Produção é
+# outro workflow (deploy-production.yml), disparado à mão. Roteiro e rollback em docs/contexto/CI.md.
+# Pula a publicação quando nada do que vai para a imagem ou para o banco mudou desde o último
+# deploy concluído, e pula as migrations quando supabase/migrations/ não mudou (ver
+# scripts/ci-changes.mjs). O disparo manual sempre publica; `force_migrations` força as migrations.
 # O SHA no título identifica o commit de cada execução para a próxima comparação.
-run-name: Deploy ${{ github.event.workflow_run.head_sha || github.sha }}
+run-name: Deploy staging ${{ github.event.workflow_run.head_sha || github.sha }}
 on:
   workflow_run:
     workflows: [Check]
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      force_migrations:
+        description: Aplicar as migrations mesmo sem mudança em supabase/migrations/
+        type: boolean
+        required: false
+        default: false
 
 permissions: {}
 
 concurrency:
-  group: deploy
+  group: deploy-staging
   cancel-in-progress: false
 
 jobs:
@@ -36,6 +43,7 @@ jobs:
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
       deploy: ${{ steps.changes.outputs.deploy }}
+      migrations: ${{ steps.changes.outputs.migrations }}
     steps:
       - id: sha
         name: Exigir main e ci-ok verde no commit
@@ -67,22 +75,38 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ steps.sha.outputs.sha }}
+          FORCE_MIGRATIONS: ${{ inputs.force_migrations }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+          if [ "$FORCE_MIGRATIONS" = true ]; then
             node scripts/ci-changes.mjs --all
             exit 0
           fi
-          # Execução bem-sucedida = publicou ou concluiu que não havia o que publicar; nos dois
-          # casos o serviço reflete o commit do título. Sem uma anterior, publica (base vazia = tudo).
-          base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&status=success&per_page=30" \
-            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID) | .display_title
-                   | capture(\"^Deploy (?<sha>[0-9a-f]{40})$\") | .sha] | first // empty")
+          # Execução bem-sucedida cujo "Escolher o commit" também passou = publicou ou concluiu
+          # que não havia o que publicar; nos dois casos staging reflete o commit do título.
+          # Execuções em que tudo foi pulado (Check falho) também terminam em sucesso, por isso
+          # o job é conferido. Sem uma anterior, publica (base vazia = tudo).
+          base=''
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-staging.yml/runs?branch=main&status=success&per_page=30" \
+            | jq -r --argjson current "$GITHUB_RUN_ID" \
+              '.workflow_runs[] | select(.id != $current)
+               | (.display_title | capture("^Deploy staging (?<sha>[0-9a-f]{40})$").sha) as $sha
+               | "\(.id) \($sha)"')
+          while read -r id sha; do
+            [ -n "$id" ] || continue
+            ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" \
+              --jq '[.jobs[] | select(.name == "Escolher o commit") | .conclusion] | any(. == "success")')
+            if [ "$ok" = true ]; then
+              base=$sha
+              break
+            fi
+          done <<< "$runs"
           echo "Último deploy concluído: ${base:-nenhum}"
           node scripts/ci-changes.mjs --base "$base" --head "$SHA"
 
   staging:
     needs: source
-    if: needs.source.outputs.deploy == 'true'
+    # O disparo manual sempre publica; as migrations seguem a comparação (ou force_migrations).
+    if: github.event_name == 'workflow_dispatch' || needs.source.outputs.deploy == 'true'
     uses: ./.github/workflows/deploy-environment.yml
     permissions:
       contents: read
@@ -90,15 +114,5 @@ jobs:
     with:
       environment: staging
       sha: ${{ needs.source.outputs.sha }}
-    secrets: inherit
-
-  production:
-    needs: [source, staging]
-    uses: ./.github/workflows/deploy-environment.yml
-    permissions:
-      contents: read
-      id-token: write
-    with:
-      environment: production
-      sha: ${{ needs.source.outputs.sha }}
+      run_migrations: ${{ needs.source.outputs.migrations == 'true' }}
     secrets: inherit

@@ -1,4 +1,5 @@
-// Decide quais jobs do Check (e se o Deploy) precisam rodar para um diff.
+// Decide quais jobs do Check precisam rodar para um diff e, nos workflows de deploy, se há o
+// que publicar (`deploy`) e se há migrations a aplicar (`migrations`).
 // Regra de segurança: arquivo que nenhuma regra conhece liga tudo; só o que está
 // explicitamente listado como documentação não dispara nada.
 //
@@ -10,7 +11,7 @@ import { spawnSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-export const jobs = ['go', 'web', 'repo', 'windows', 'security', 'container', 'deploy']
+export const jobs = ['go', 'web', 'repo', 'windows', 'security', 'container', 'deploy', 'migrations']
 
 // Arquivos que só documentam: não disparam nenhum job (o gitleaks e o commitlint rodam sempre).
 const docs = [
@@ -29,7 +30,8 @@ const testFile = /(_test\.go|\.test\.tsx?)$/
 const rules = [
   // Mudam o próprio gate ou a forma de rodá-lo: tudo.
   [/^(Makefile|\.gitattributes|\.github\/workflows\/check\.yml|scripts\/ci-changes\.mjs)$/, jobs],
-  [/^\.github\/workflows\/deploy(-environment)?\.yml$/, ['repo', 'deploy']],
+  // O workflow de produção é disparado à mão: mudá-lo não precisa republicar staging.
+  [/^\.github\/workflows\/deploy-(staging|environment)\.yml$/, ['repo', 'deploy']],
   [/^\.github\//, ['repo']],
   [/^\.claude\/hooks\//, ['repo']],
 
@@ -49,7 +51,7 @@ const rules = [
   [/^scripts\/(check-go-coverage|summarize-go-tests)\.ps1$/, ['go', 'repo', 'windows']],
   [/^scripts\//, ['repo', 'windows']],
 
-  [/^supabase\/migrations\//, ['repo', 'deploy']],
+  [/^supabase\/migrations\//, ['repo', 'deploy', 'migrations']],
   [/^supabase\//, ['repo']],
   [/^contracts\//, ['go', 'web', 'repo']],
   // O CLI do Supabase fixado na raiz aplica as migrations no deploy.
