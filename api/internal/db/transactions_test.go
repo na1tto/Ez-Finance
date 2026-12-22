@@ -111,6 +111,13 @@ func TestMutationsRecordReceipts(t *testing.T) {
 		for _, method := range []string{"PUT", "DELETE"} {
 			t.Run(tc.name+" "+method, func(t *testing.T) {
 				backend := &fakeBackend{safe: true, respond: func(query string, args []driver.NamedValue) fakeResponse {
+					// PUT locks the row first; a failure there must behave like one in the change.
+					if strings.Contains(query, "FOR UPDATE") {
+						if tc.want == nil {
+							return monthRow("2026-12")
+						}
+						return tc.response
+					}
 					verb := map[string]string{"PUT": "UPDATE", "DELETE": "DELETE"}[method]
 					if !strings.HasPrefix(query, verb) || args[0].Value != fixtureID {
 						return fakeResponse{err: errors.New("unexpected mutation")}
@@ -138,8 +145,10 @@ func TestMutationsRecordReceipts(t *testing.T) {
 				if tc.want == nil && (lookupErr != nil || lookup != receipt) {
 					t.Fatalf("GetOperationReceipt() = %+v, %v", lookup, lookupErr)
 				}
-				if _, replayErr := store.DeleteTransaction(context.Background(), fixtureSubject, op); !errors.Is(replayErr, finance.ErrOperationConflict) {
-					t.Fatalf("operation replay error = %v, want conflict", replayErr)
+				_, replayErr := store.DeleteTransaction(context.Background(), fixtureSubject, op)
+				// A missing row is certain: nothing changed, so the operation ID is free again.
+				if released := !errors.Is(replayErr, finance.ErrOperationConflict); released != errors.Is(tc.want, finance.ErrTransactionNotFound) {
+					t.Fatalf("operation replay error = %v after %v", replayErr, tc.want)
 				}
 			})
 		}

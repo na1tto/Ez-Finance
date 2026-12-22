@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Transaction kinds identify which category catalog applies.
@@ -15,11 +16,15 @@ const (
 // maxAmountCents is the largest amount a single transaction may carry.
 const maxAmountCents = 99_999_999
 
+// maxDescriptionLength counts Unicode code points after trimming.
+const maxDescriptionLength = 500
+
 // Operation errors distinguish conflicts and missing records.
 var (
 	ErrCreateConflict      = errors.New("transaction UUID conflict")
 	ErrTransactionNotFound = errors.New("transaction or operation receipt not found")
 	ErrOperationConflict   = errors.New("operation ID already used")
+	ErrMonthFull           = errors.New("monthly transaction limit reached")
 )
 
 // TransactionFields are the fields an owner can replace.
@@ -77,6 +82,9 @@ func NormalizeTransactionFields(input TransactionFields, now time.Time) (Transac
 	}
 	input.Description = strings.Trim(input.Description, descriptionTrimSet)
 	if input.Description == "" || strings.ContainsRune(input.Description, 0) {
+		return TransactionFields{}, false
+	}
+	if utf8.RuneCountInString(input.Description) > maxDescriptionLength {
 		return TransactionFields{}, false
 	}
 	if !validTransactionDate(input.OccurredOn, now) {

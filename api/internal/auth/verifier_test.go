@@ -154,3 +154,28 @@ func TestVerifierConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifierOrigin(t *testing.T) {
+	for baseURL, want := range map[string]string{
+		"https://Project.Example.com/":    "https://project.example.com",
+		"https://project.example.com:443": "https://project.example.com",
+		"https://project.example.com:":    "https://project.example.com",
+		"http://127.0.0.1:55321":          "http://127.0.0.1:55321",
+		"http://localhost:80":             "http://localhost",
+		"http://[::1]:8000":               "http://[::1]:8000",
+	} {
+		v, err := New(baseURL, "public", time.Second)
+		if err != nil || v.Origin() != want {
+			t.Errorf("%s: origin %q, %v; want %q", baseURL, v.Origin(), err, want)
+		}
+	}
+	if (*Verifier)(nil).Origin() != "" {
+		t.Error("a disabled verifier must have no origin")
+	}
+	// The origin goes into a security header, so its host may not carry CSP syntax.
+	for _, host := range []string{"a;script-src", "a,b", "*", "a'b", "*.example.com"} {
+		if _, err := New("https://"+host, "public", time.Second); !errors.Is(err, ErrConfigURL) {
+			t.Errorf("host %q: %v, want an invalid URL", host, err)
+		}
+	}
+}

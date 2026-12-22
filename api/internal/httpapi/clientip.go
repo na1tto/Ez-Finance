@@ -23,16 +23,25 @@ func clientIP(r *http.Request, trustedProxyHops int) string {
 		}
 		if index := len(entries) - trustedProxyHops; index >= 0 {
 			if addr, ok := parseIP(entries[index]); ok {
-				return addr.String()
+				return addressKey(addr)
 			}
 		}
 	}
 	if addr, ok := parseIP(r.RemoteAddr); ok {
-		return addr.String()
+		return addressKey(addr)
 	}
 	// Only artificial peers (tests, in-process transports) reach here; the key
 	// stays deterministic so they still share one bucket.
 	return "peer:" + r.RemoteAddr
+}
+
+// addressKey groups IPv6 by /64, the block a single client usually controls, so
+// rotating addresses inside it does not open new buckets. IPv4 stays per address.
+func addressKey(addr netip.Addr) string {
+	if addr.Is4() {
+		return addr.String()
+	}
+	return netip.PrefixFrom(addr, 64).Masked().String()
 }
 
 // parseIP accepts an address with or without a port and normalizes IPv4-mapped

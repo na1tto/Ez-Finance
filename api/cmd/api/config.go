@@ -15,7 +15,11 @@ import (
 	"ez-finance/api/internal/server"
 )
 
-const sessionVerificationTimeout = 2 * time.Second
+const (
+	sessionVerificationTimeout = 2 * time.Second
+	// maxTrustedProxyHops rejects typos that would move the client IP to a spoofable entry.
+	maxTrustedProxyHops = 3
+)
 
 var (
 	errAuthDisabled = errors.New("session verification is disabled")
@@ -118,8 +122,8 @@ func loadWebSite() (fs.FS, error) {
 func loadRateLimitConfig() (server.RateLimitConfig, error) {
 	cfg := server.DefaultRateLimitConfig()
 	hops, err := strconv.Atoi(env.GetString("TRUSTED_PROXY_HOPS", strconv.Itoa(cfg.TrustedProxyHops)))
-	if err != nil || hops < 0 {
-		return server.RateLimitConfig{}, errors.New("TRUSTED_PROXY_HOPS: must be a non-negative integer")
+	if err != nil || hops < 0 || hops > maxTrustedProxyHops {
+		return server.RateLimitConfig{}, errors.New("TRUSTED_PROXY_HOPS: must be an integer between 0 and 3")
 	}
 	cfg.TrustedProxyHops = hops
 	for _, setting := range []struct {

@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -12,15 +14,19 @@ import (
 	"time"
 	_ "time/tzdata" // Windows need not have an IANA timezone database installed.
 
+	"ez-finance/api/internal/auth"
 	"ez-finance/api/internal/db"
 	"ez-finance/api/internal/server"
 )
 
 const (
 	readHeaderTimeout = 5 * time.Second
-	writeTimeout      = 10 * time.Second
-	idleTimeout       = 60 * time.Second
-	shutdownTimeout   = 5 * time.Second
+	readTimeout       = 5 * time.Second // headers and body together
+	// writeTimeout covers a slow body, session verification and the database operation.
+	writeTimeout    = 15 * time.Second
+	idleTimeout     = 60 * time.Second
+	shutdownTimeout = 5 * time.Second
+	maxHeaderBytes  = 32 << 10
 )
 
 func run(logger *slog.Logger) error {
@@ -50,6 +56,9 @@ func run(logger *slog.Logger) error {
 		cfg.maxIdle,
 		cfg.idleTime,
 	)
+	if errors.Is(err, db.ErrUnverifiedTLS) {
+		return fmt.Errorf("DATABASE_URL: %w", err)
+	}
 	if err != nil {
 		return errors.New("DATABASE_URL: could not open database pool")
 	}
@@ -71,14 +80,30 @@ func run(logger *slog.Logger) error {
 	} else {
 		logger.Info("database probe", "ready", true)
 	}
-	httpServer := &http.Server{
-		Addr:              listen.addr,
-		Handler:           server.WithWeb(server.RoutesWithConfig(logger, sessions, store, limits), site),
+	handler := newHandler(logger, sessions, store, limits, site)
+	return serveHTTP(ctx, newHTTPServer(listen.addr, handler), listen.setting)
+}
+
+// newHandler puts the API and, when configured, the SPA behind one origin.
+func newHandler(
+	logger *slog.Logger, sessions *auth.Verifier, store *db.Store, limits server.RateLimitConfig, site fs.FS,
+) http.Handler {
+	api := server.RoutesWithConfig(logger, sessions, store, limits)
+	web := server.WebConfig{Logger: logger, ConnectOrigin: sessions.Origin()}
+	return server.WithHSTS(server.WithWeb(api, site, web), limits.TrustedProxyHops)
+}
+
+// newHTTPServer bounds how long and how much one connection may hold, session or not.
+func newHTTPServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
 		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
+		MaxHeaderBytes:    maxHeaderBytes,
 	}
-	return serveHTTP(ctx, httpServer, listen.setting)
 }
 
 // serveHTTP serves until the listener fails or ctx ends, then shuts down gracefully.

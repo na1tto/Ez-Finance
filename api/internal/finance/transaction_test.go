@@ -7,6 +7,31 @@ import (
 	_ "time/tzdata"
 )
 
+func TestDescriptionLimitCountsCodePointsAfterTrim(t *testing.T) {
+	now := time.Date(2026, time.December, 1, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name, description string
+		valid             bool
+	}{
+		{name: "at the limit", description: strings.Repeat("a", 500), valid: true},
+		{name: "multibyte at the limit", description: strings.Repeat("😀", 500), valid: true},
+		{name: "padding does not count", description: " \uFEFF" + strings.Repeat("ç", 500) + "\u2028 ", valid: true},
+		{name: "one above", description: strings.Repeat("a", 501)},
+		{name: "multibyte above", description: strings.Repeat("😀", 501)},
+		{name: "combining marks count", description: strings.Repeat("e\u0301", 251)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, ok := NormalizeTransactionFields(TransactionFields{
+				Kind: ExpenseKind, Description: tc.description, AmountCents: 1,
+				OccurredOn: "2026-12-01", CategoryID: "expense-food",
+			}, now)
+			if ok != tc.valid {
+				t.Fatalf("valid = %t, want %t", ok, tc.valid)
+			}
+		})
+	}
+}
+
 func TestNormalizeID(t *testing.T) {
 	const id = "41992281-26da-4400-89cc-52117832c18e"
 	for _, raw := range []string{id, strings.ToUpper(id), strings.ReplaceAll(id, "-", ""), "{" + id + "}", " " + id, id[:35] + "g", ""} {

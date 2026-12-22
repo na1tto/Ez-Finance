@@ -59,6 +59,10 @@ func insertOrResumeTransaction(
 		input.CategoryID,
 	))
 	if err == nil {
+		// A replay never gets here, so it still succeeds when the month is full.
+		if err := enforceMonthLimit(ctx, tx, input.Month()); err != nil {
+			return finance.Transaction{}, false, err
+		}
 		return result, true, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
