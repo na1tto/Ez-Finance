@@ -30,6 +30,10 @@ function sameCalendarDay(date: string) {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date
 }
 
+/** Dia que existe no calendário, até `maximumDate`. Vale na leitura e na gravação. */
+export const isRecordedDate = (date: string, maximumDate: string) =>
+  /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(date) && date <= maximumDate && sameCalendarDay(date)
+
 export const emptyTransaction = (): TransactionDraft => ({
   description: '',
   amount: '',
@@ -60,7 +64,7 @@ export function normalizeTransaction(
   if (amountCents === null || amountCents < 1 || amountCents > 99999999)
     return { field: 'amount', message: 'Informe um valor de R$ 0,01 a R$ 999.999,99.' }
   const date = draft.date
-  if (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(date) || date > maximumDate || !sameCalendarDay(date)) {
+  if (!isRecordedDate(date, maximumDate)) {
     return { field: 'date', message: 'Informe uma data válida, até hoje.' }
   }
   if (!Object.hasOwn(categoriesFor(draft.kind), draft.category)) {

@@ -23,7 +23,14 @@ on:
 permissions: {}
 
 concurrency:
-  group: deploy-staging
+  # Fila única só para quem publica. Uma execução que o job `source` pula (Check agendado, falho ou de
+  # fork) fica num grupo próprio: no grupo comum, ela cancelaria um deploy à espera. Mesma condição do `if`.
+  group: >-
+    ${{ (github.event_name == 'workflow_dispatch' ||
+         (github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_repository.full_name == github.repository))
+        && 'deploy-staging' || format('deploy-staging-pulado-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:

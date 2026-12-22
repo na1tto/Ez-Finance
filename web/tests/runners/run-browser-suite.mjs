@@ -179,6 +179,18 @@ async function start(command, args, env, url, cwd = process.cwd()) {
   throw new Error(`Processo local não respondeu em ${url}.`)
 }
 
+// O /v1/ready guarda o resultado por 2 s: espera a validade passar, mas exige o status novo dentro do prazo.
+async function waitReady(api, expected, message) {
+  const deadline = Date.now() + 8000
+  let status
+  do {
+    status = (await fetch(`${api}/v1/ready`, { signal: AbortSignal.timeout(5000) })).status
+    if (status === expected) return
+    await delay(250)
+  } while (Date.now() < deadline)
+  assert.equal(status, expected, message)
+}
+
 async function cleanup() {
   let stopped
   try {
@@ -278,11 +290,13 @@ try {
         'Content-Type': 'application/json',
       }
       const api = origin(apiPort)
-      assert.equal((await fetch(`${api}/v1/ready`)).status, 200)
+      const monthly = async () => (await fetch(`${api}/v1/monthly?month=2026-01`, { headers })).status
+      await waitReady(api, 200, 'Prontidão deve aceitar o login dedicado.')
+      assert.equal(await monthly(), 200)
       sql(`ALTER ROLE ${role} INHERIT;`)
       try {
         assert.equal((await fetch(`${api}/v1/health`)).status, 200)
-        assert.equal((await fetch(`${api}/v1/monthly?month=2026-01`, { headers })).status, 200)
+        assert.equal(await monthly(), 503, 'A leitura também recusa o papel inseguro.')
         for (const [path, extra] of [
           ['expenses', { categoryId: 'expense-food' }],
           ['incomes', { kind: 'income', categoryId: 'income-salary' }],
@@ -296,17 +310,14 @@ try {
           })
           assert.equal((await fetch(`${api}/v1/${path}`, { method: 'POST', headers, body })).status, 503)
         }
-        assert.equal(
-          (await fetch(`${api}/v1/ready`)).status,
-          503,
-          'Prontidão deve detectar um login recusado pela escrita.',
-        )
+        await waitReady(api, 503, 'Prontidão deve detectar um login recusado pela API.')
       } finally {
         sql(`ALTER ROLE ${role} NOINHERIT;`)
       }
-      assert.equal((await fetch(`${api}/v1/ready`)).status, 200)
+      await waitReady(api, 200, 'Prontidão deve se recuperar com o login dedicado.')
+      assert.equal(await monthly(), 200)
       console.log(
-        'OK: papel incompatível retorna 503 nas duas criações e no ready; prontidão recuperada com login dedicado válido.',
+        'OK: papel incompatível retorna 503 na leitura, nas duas criações e no ready; leitura e prontidão recuperadas com login dedicado válido.',
       )
     }
     const vite = resolve('node_modules/vite/bin/vite.js')

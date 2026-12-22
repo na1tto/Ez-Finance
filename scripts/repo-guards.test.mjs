@@ -164,6 +164,53 @@ test('no Check, a agenda e o disparo manual não cancelam o push na main', () =>
   assert.notEqual(group('pull_request', 'refs/pull/1/merge'), group('pull_request', 'refs/pull/2/merge'))
 })
 
+test('no Deploy staging, só quem publica entra na fila do deploy', () => {
+  const staging = read('.github/workflows/deploy-staging.yml')
+  const concurrency = staging.split(/^concurrency:\n/m)[1].split(/^\S/m)[0]
+  assert.match(concurrency, /^ {2}cancel-in-progress: false$/m)
+  const group = /group: >-\n\s+\$\{\{([\s\S]+?)\}\}/.exec(concurrency)[1]
+  const condition = /^ {4}if: >-\n([\s\S]+?)^ {4}\S/m.exec(staging.split(/^ {2}source:\n/m)[1])[1]
+  // As duas expressões usam só operadores e literais que valem igual em JavaScript.
+  const format = (text, value) => text.replace('{0}', value)
+  const evaluate = (expression, github) => new Function('github', 'format', `return (${expression})`)(github, format)
+  const run = (id, event, changes = {}) => ({
+    event_name: 'workflow_run',
+    repository: 'dono/repo',
+    run_id: id,
+    event: { workflow_run: { event, conclusion: 'success', head_repository: { full_name: 'dono/repo' }, ...changes } },
+  })
+  const publishes = [
+    run(1, 'push'),
+    { event_name: 'workflow_dispatch', repository: 'dono/repo', run_id: 2, event: { workflow_run: {} } },
+  ]
+  const skipped = [
+    run(3, 'schedule'),
+    run(4, 'schedule'),
+    run(5, 'workflow_dispatch'),
+    run(6, 'push', { conclusion: 'failure' }),
+    run(7, 'push', { conclusion: 'cancelled' }),
+    run(8, 'push', { head_repository: { full_name: 'outro/repo' } }),
+  ]
+  for (const github of publishes) {
+    assert.equal(evaluate(condition, github), true)
+    assert.equal(evaluate(group, github), 'deploy-staging')
+  }
+  for (const github of skipped) {
+    assert.equal(evaluate(condition, github), false)
+    assert.equal(evaluate(group, github), `deploy-staging-pulado-${github.run_id}`)
+  }
+})
+
+test('a credencial de migrations só chega ao CLI pelo script que a separa', () => {
+  const migrate = job('migrate')
+  assert.doesNotMatch(deploy, /--db-url/)
+  assert.equal(migrate.match(/secrets\.MIGRATIONS_DATABASE_URL/g).length, 2)
+  assert.deepEqual(
+    [...migrate.matchAll(/run: node scripts\/push-migrations\.mjs (\S+)/g)].map(([, mode]) => mode),
+    ['--dry-run', '--yes'],
+  )
+})
+
 test('npm ci nos workflows nunca roda scripts de instalação', () => {
   for (const name of workflows) {
     for (const [command] of read(`.github/workflows/${name}`).matchAll(/npm ci\b.*$/gm)) {
