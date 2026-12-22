@@ -79,7 +79,7 @@ flowchart TD
 | `finance` | Tipos, normalização e validação puras, erros sentinela. | HTTP ou SQL. |
 | `db` | SQL em `READ COMMITTED`, identidade RLS, prontidão e classificação de falhas. | — |
 | `auth` | Valida `Bearer <jwt>` (até 8 KiB) e consulta o Supabase Auth, sem seguir redirects. Até 32 verificações simultâneas; sem vaga em 250 ms, responde 503. | — |
-| `receipts` | Reserva por sujeito e operação antes de PUT/DELETE; publica o comprovante só após commit. Alvo inexistente libera a reserva. Até 4.096 entradas, 512 por pessoa, 10 min, só em memória. | Persistência. |
+| `receipts` | Reserva por sujeito e operação antes de PUT/DELETE; publica o comprovante só após commit. Alvo inexistente ou mês cheio libera a reserva. Até 4.096 entradas, 512 por pessoa, 10 min, só em memória. | Persistência. |
 
 A injeção é por campos-função em `httpapi.Dependencies`, não por interfaces: cada teste de handler fornece só as funções que usa. A ordem é sempre sessão antes de qualquer interpretação da entrada.
 
