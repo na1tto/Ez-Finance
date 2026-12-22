@@ -1,16 +1,27 @@
-import { panelEdge } from '../../ui/classes'
+import { panel, panelEdge } from '../../ui/classes'
 import { Icon } from '../../ui/Icon'
 import { money } from '../model/money'
+import { ComparisonNote } from './ComparisonNote'
 
 const metric = `min-w-0 rounded-lg p-4 [overflow-wrap:anywhere] sm:p-6 ${panelEdge}`
 
-export function Metric({ name, cents, wallet }: { name: string; cents: number; wallet: boolean }) {
+export function Metric({
+  name,
+  cents,
+  wallet,
+  comparison,
+}: {
+  name: string
+  cents: number
+  wallet: boolean
+  comparison: string | null | undefined
+}) {
   const amount = money(cents)
   const decimal = amount.lastIndexOf(',')
   const currencyEnd = amount.indexOf('\u00a0')
   if (wallet)
     return (
-      <div className="min-w-0 px-1 py-2 [overflow-wrap:anywhere]">
+      <div className={`min-w-0 p-3 [overflow-wrap:anywhere] sm:p-4 ${panel}`}>
         <dt className="flex items-center gap-1 type-ui font-semibold text-(--text-muted)">
           <Icon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" />
           {name}
@@ -22,6 +33,7 @@ export function Metric({ name, cents, wallet }: { name: string; cents: number; w
           {amount.slice(currencyEnd + 1, decimal - 1)}
           <span className="whitespace-nowrap">{amount.slice(decimal - 1)}</span>
         </dd>
+        <ComparisonNote text={comparison} className="text-(--text-muted)" />
       </div>
     )
   return (

@@ -1,0 +1,117 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { FinanceScreen } from '../../../src/finance/FinanceScreen'
+import { moveMonth, today } from '../../../src/finance/model/dates'
+import { expense, income, monthly } from '../support/fixtures'
+import { json, serveFetch } from '../support/http'
+
+const month = today().slice(0, 7)
+const previous = moveMonth(month, -1)
+
+// Mês atual com uma receita e uma despesa; o anterior, no dia 1º, com uma despesa maior.
+function setup(previousStatus = 200) {
+  const server = serveFetch(call => {
+    const query = new URLSearchParams(call.path.split('?')[1])
+    const asked = query.get('month') ?? ''
+    if (asked === previous && previousStatus !== 200) return json(previousStatus, {})
+    const items =
+      asked === month
+        ? [expense, income].map(item => ({ ...item, occurredOn: today() }))
+        : asked === previous
+          ? [{ ...expense, amountCents: 5000, occurredOn: `${previous}-01` }]
+          : []
+    const category = query.get('categoryId')
+    return json(200, monthly(category ? items.filter(item => item.categoryId === category) : items, asked))
+  })
+  const expire = vi.fn()
+  render(
+    <FinanceScreen
+      token="token-a"
+      userId="pessoa-1"
+      lifetime={new AbortController().signal}
+      expire={expire}
+      signOut={vi.fn()}
+    />,
+  )
+  return { ...server, expire }
+}
+const notes = () =>
+  [...document.querySelectorAll('[data-comparison="ready"]')].map(note => (note.textContent ?? '').replace(/\s/g, ' '))
+
+describe('Carteira', () => {
+  beforeEach(() => window.history.replaceState(null, '', '/'))
+
+  it('mostra os totais sem esperar a comparação e depois a completa', async () => {
+    const { calls } = setup()
+    await screen.findByRole('button', { name: 'Almoço' })
+    await waitFor(() => expect(notes()).toHaveLength(3))
+    expect(notes()[2]).toMatch(/^R\$ 14,10 a menos que /)
+    expect(calls.map(call => call.path)).toEqual([`/v1/monthly?month=${month}`, `/v1/monthly?month=${previous}`])
+  })
+
+  it('folhear os meses não lê a comparação dos que ficaram para trás', async () => {
+    const user = userEvent.setup()
+    const { calls } = setup()
+    const settled = () => waitFor(() => expect(document.querySelector('[data-comparison="pending"]')).toBeTruthy())
+    await settled()
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    await settled()
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    await waitFor(() => expect(notes()).toHaveLength(3))
+    const before = moveMonth(previous, -1)
+    const months = [month, previous, before, moveMonth(before, -1)]
+    expect(calls.map(call => call.path)).toEqual(months.map(asked => `/v1/monthly?month=${asked}`))
+  })
+
+  it('falha da comparação não vira erro da tela', async () => {
+    setup(503)
+    await screen.findByRole('button', { name: 'Almoço' })
+    await waitFor(() => expect(document.querySelector('[data-comparison]')).toBeNull())
+    expect(screen.queryByText('Não foi possível carregar o resumo.')).toBeNull()
+    expect(document.querySelector('.totals')?.textContent).toContain('35,90')
+  })
+
+  it('401 na comparação expira a sessão', async () => {
+    const { expire } = setup(401)
+    await waitFor(() => expect(expire).toHaveBeenCalledWith('token-a'))
+  })
+
+  it('mês futuro não tem comparação', async () => {
+    const { calls } = setup()
+    await waitFor(() => expect(notes()).toHaveLength(3))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Próximo mês' }))
+    await screen.findByText('Nenhum lançamento neste mês.')
+    expect(document.querySelector('[data-comparison]')).toBeNull()
+    expect(calls).toHaveLength(3)
+  })
+
+  it('a maior despesa filtra a tela, leva o foco ao filtro e desfaz no segundo clique', async () => {
+    const user = userEvent.setup()
+    setup()
+    const top = async () => within(await screen.findByRole('region', { name: 'Maiores despesas' })).getByRole('button')
+    await user.click(await top())
+    const filter = screen.getByLabelText<HTMLSelectElement>('Categoria do resumo')
+    expect(filter.value).toBe('expense-food')
+    expect(document.activeElement).toBe(filter)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Salário' })).toBeNull())
+    expect((await top()).getAttribute('aria-pressed')).toBe('true')
+    await user.click(await top())
+    expect(filter.value).toBe('')
+  })
+
+  it('oferece "Mês atual" só fora dele e mantém o filtro ao trocar de tela', async () => {
+    const user = userEvent.setup()
+    setup()
+    await screen.findByRole('button', { name: 'Almoço' })
+    expect(screen.queryByRole('button', { name: 'Mês atual' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    const nav = within(screen.getAllByRole('navigation', { name: 'Navegação financeira' })[0] as HTMLElement)
+    await user.click(nav.getByRole('button', { name: 'Lançamentos' }))
+    await user.click(screen.getByRole('button', { name: 'Mês atual' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Próximo mês' }))
+    await screen.findByRole('button', { name: 'Almoço' })
+    await user.click(nav.getByRole('button', { name: 'Configurações' }))
+    expect(screen.queryByLabelText('Categoria do resumo')).toBeNull()
+  })
+})

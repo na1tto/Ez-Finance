@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { selectors } from './selectors.mjs'
+import { comparisonSettled, selectors } from './selectors.mjs'
 
 export async function browseWalletPilotJourney(page, screenshots, item, origin) {
   const role = (type, name) => page.getByRole(type, { name, exact: true })
@@ -138,6 +138,7 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
   await balance('-R$ 35,90')
   // Change one monthly GET: split the income into a long list without changing its
   // weekly total, and use a different week for each expense. No synthetic rows go to the API.
+  await comparisonSettled(page)
   await page.route(
     '**/v1/monthly?*',
     async route => {
@@ -278,14 +279,12 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
         `Descrição longa recortada ou sem quebra em ${suffix}`,
       )
       await button('Próximo mês').focus()
+      // A jornada está num mês passado, então "Mês atual" aparece entre o seletor e a categoria.
       await page.keyboard.press('Tab')
-      const cards = button('Ver cartões')
-      assert(
-        await focus(cards.first()),
-        `Carteira ${suffix}: Tab do seletor de mês deve chegar a Ver cartões antes da lista`,
-      )
-      assert.equal(await cards.count(), 2, 'O atalho não deve substituir a ação no rodapé')
-      const outline = await cards.first().evaluate(node => {
+      assert(await focus(button('Mês atual')), `Carteira ${suffix}: Tab do seletor de mês deve chegar a Mês atual`)
+      await page.keyboard.press('Tab')
+      assert(await focus(category), `Carteira ${suffix}: Tab seguinte deve chegar à categoria, antes da lista`)
+      const outline = await category.evaluate(node => {
         const { outlineStyle, outlineWidth, outlineColor, outlineOffset } = getComputedStyle(node)
         const { top, bottom, left, right } = node.getBoundingClientRect()
         const inset = parseFloat(outlineWidth) + parseFloat(outlineOffset)
@@ -305,10 +304,9 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
         outline.visible && outline.style === 'solid' && outline.width >= 2 && outline.color !== 'rgba(0, 0, 0, 0)',
         `Carteira ${suffix}: contorno de foco ausente ou recortado`,
       )
-      keyboard.push({ viewport: suffix, rows, lines, tabsFromMonth: 1, outline })
-      await snap(`carteira-foco-cartoes-${suffix}`, false)
-      await page.keyboard.press('Enter')
-      assert(await focus(role('heading', 'Cartões')))
+      keyboard.push({ viewport: suffix, rows, lines, tabsFromMonth: 2, outline })
+      await snap(`carteira-foco-categoria-${suffix}`, false)
+      await nav('Cartões', 'Cartões')
       await role('heading', 'Meus cartões').waitFor()
       await role('heading', 'Situação').waitFor()
       await page.getByText('Prévia visual', { exact: true }).waitFor()
@@ -370,12 +368,13 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
   await largeAmounts()
   if (screenshots) await writeFile(join(screenshots, 'escala.json'), JSON.stringify(results, null, 2) + '\n')
   console.log('OK piloto: escala Carteira/Análises, teclado, filtro, 320/1280 e zoom 200%.', JSON.stringify(results))
-  console.log('OK piloto: atalho de cartões, foco e descrição longa.', JSON.stringify(keyboard))
+  console.log('OK piloto: foco da categoria e descrição longa.', JSON.stringify(keyboard))
 
   async function largeAmounts() {
     // Keep entries and totals coherent; this changes only one browser GET.
     const largeValue = 99_999_999
     const entryCount = 12
+    await comparisonSettled(page)
     await page.route(
       '**/v1/monthly?*',
       async route => {

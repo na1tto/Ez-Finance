@@ -4,8 +4,10 @@ import { useTransactionEditor } from './editor/useTransactionEditor'
 import { useStatementImport } from './import/useStatementImport'
 import { CardsWorkspace } from './cards/CardsWorkspace'
 import { FinanceShell, type FinanceView } from './shell/FinanceShell'
+import { ScopeFilters } from './summary/ScopeFilters'
 import { MonthlySummary } from './summary/MonthlySummary'
 import { SettingsPanel } from './settings/SettingsPanel'
+import { useComparison } from './useComparison'
 import { useMonthly } from './useMonthly'
 import type { Category } from './model/categories'
 import { useBalanceCount } from './useBalanceCount'
@@ -46,6 +48,8 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     },
     onFinished: () => controller.closeAfterImport(),
   })
+  const comparison = useComparison({ display: monthly.display, enabled: view === 'wallet', token, lifetime, expire })
+  const categoryFilter = useRef<HTMLSelectElement>(null)
   const showEditor = view === 'wallet' || view === 'transactions'
   const saveFocus = useSaveFocus({ monthly, view, showEditor })
   const controller = useTransactionEditor({
@@ -135,6 +139,16 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
       signOut={() => controller.choose({ action: 'exit' })}
       editor={showEditor}
       onRegister={register}
+      toolbar={
+        view === 'cards' || view === 'settings' ? undefined : (
+          <ScopeFilters
+            query={monthly.query}
+            selectMonth={monthly.selectMonth}
+            selectCategory={monthly.selectCategory}
+            categoryRef={categoryFilter}
+          />
+        )
+      }
     >
       {view === 'cards' ? (
         <CardsWorkspace openAnalytics={() => select('analytics')} />
@@ -162,7 +176,8 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
             open={id => controller.choose({ action: 'open', id })}
             locked={Boolean(controller.busy)}
             view={view}
-            openCards={() => select('cards')}
+            comparison={comparison}
+            categoryFilter={categoryFilter}
             openCategory={openCategory}
             register={register}
             report={report}

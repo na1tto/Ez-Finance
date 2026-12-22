@@ -1,87 +1,68 @@
-import type { Ref } from 'react'
+import { useRef, type Ref } from 'react'
 import { expenseCategories, incomeCategories, type Category } from '../model/categories'
-import { monthLabel, moveMonth, today } from '../model/dates'
-import { field, label, panel, secondary, summaryAction } from '../../ui/classes'
+import { monthLabel, moveMonth, shortMonthLabel, today } from '../model/dates'
+import { field, secondary, summaryAction } from '../../ui/classes'
 
 const monthButton = `${secondary} min-w-11 px-0! type-section!`
 
+// Mês e categoria ficam na linha do título, no mesmo lugar em toda tela que consulta um recorte.
 export function ScopeFilters({
   query,
-  wallet,
   selectMonth,
   selectCategory,
-  openCards,
   categoryRef,
 }: {
   query: { month: string; category: Category | '' }
-  wallet: boolean
   selectMonth: (month: string) => void
   selectCategory: (category: Category | '') => void
-  openCards: () => void
   categoryRef: Ref<HTMLSelectElement>
 }) {
+  const current = today().slice(0, 7)
+  const next = useRef<HTMLButtonElement>(null)
+  // O botão some ao voltar ao mês atual: o foco passa antes para o vizinho.
+  function backToCurrent() {
+    next.current?.focus()
+    selectMonth(current)
+  }
   return (
-    <div
-      className={`bg-(--surface-tint)! ${
-        wallet
-          ? `mb-4 grid items-end gap-x-6 gap-y-2 p-3 sm:grid-cols-[repeat(2,minmax(0,19rem))] sm:p-4 ${panel}`
-          : `mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] items-start gap-4 p-4 ${panel}`
-      }`}
-    >
-      <div role="group" aria-labelledby="summary-month-label">
-        <div className={wallet ? 'flex items-center justify-between gap-2' : 'contents'}>
-          <p id="summary-month-label" className={label}>
-            Mês da consulta
-          </p>
-          {wallet ? (
-            <button type="button" className={summaryAction} onClick={() => selectMonth(today().slice(0, 7))}>
-              Mês atual
-            </button>
-          ) : null}
-        </div>
-        <div className={`grid max-w-xs grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 ${wallet ? '' : 'mt-2'}`}>
-          <button
-            type="button"
-            className={monthButton}
-            aria-label="Mês anterior"
-            disabled={query.month === '0001-01'}
-            onClick={() => selectMonth(moveMonth(query.month, -1))}
-          >
-            ‹
-          </button>
-          <span className="text-center type-ui font-bold [overflow-wrap:anywhere]" aria-live="polite">
-            {monthLabel(query.month)}
-          </span>
-          <button
-            type="button"
-            className={monthButton}
-            aria-label="Próximo mês"
-            disabled={query.month === '9999-12'}
-            onClick={() => selectMonth(moveMonth(query.month, 1))}
-          >
-            ›
-          </button>
-        </div>
-        {!wallet ? (
-          <button type="button" className={summaryAction} onClick={() => selectMonth(today().slice(0, 7))}>
+    <div className="flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="Mês da consulta" className="flex items-center gap-1">
+        <button
+          type="button"
+          className={monthButton}
+          aria-label="Mês anterior"
+          disabled={query.month === '0001-01'}
+          onClick={() => selectMonth(moveMonth(query.month, -1))}
+        >
+          ‹
+        </button>
+        <span className="min-w-16 text-center type-ui font-bold sm:min-w-32" aria-live="polite">
+          <span className="sm:hidden">{shortMonthLabel(query.month)}</span>
+          <span className="max-sm:hidden">{monthLabel(query.month)}</span>
+        </span>
+        <button
+          ref={next}
+          type="button"
+          className={monthButton}
+          aria-label="Próximo mês"
+          disabled={query.month === '9999-12'}
+          onClick={() => selectMonth(moveMonth(query.month, 1))}
+        >
+          ›
+        </button>
+        {query.month !== current ? (
+          <button type="button" className={`${summaryAction} px-1!`} onClick={backToCurrent}>
             Mês atual
           </button>
         ) : null}
       </div>
-      <div>
-        <div className={wallet ? 'flex flex-wrap items-center justify-between gap-x-2' : 'contents'}>
-          <label className={label} htmlFor="summary-category">
-            Categoria do resumo
-          </label>
-          {wallet ? (
-            <button type="button" className={summaryAction} onClick={openCards}>
-              Ver cartões
-            </button>
-          ) : null}
-        </div>
+      <div className="min-w-0 flex-1 basis-36 sm:max-w-52">
+        <label className="sr-only" htmlFor="summary-category">
+          Categoria do resumo
+        </label>
         <select
           ref={categoryRef}
-          className={wallet ? `${field} mt-0!` : field}
+          className={`${field} mt-0! px-2!`}
           id="summary-category"
           value={query.category}
           onChange={event => selectCategory(event.target.value as Category | '')}
