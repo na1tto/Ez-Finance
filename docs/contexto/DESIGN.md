@@ -152,9 +152,9 @@ components:
 
 **Fontes.** O [design system no Figma](https://www.figma.com/design/ZECYkXctl5BbQy3Ae5W4Je/Ez-Finance-Design-System) define a identidade. Os tokens de produção estão em `web/src/styles/theme.css`; este documento descreve como usá-los.
 
-**Diferenças em relação ao Figma.** As pranchas de Carteira, Lançamentos e Análises seguem o código: cabeçalho em uma linha, totais comparados, extrato em colunas, “Maiores despesas” e gráfico por faixa de dias. A tabela do gráfico, a faixa de recorte filtrado, o menu móvel em diálogo e a entrada real não estão nas pranchas estáticas. Em Cartões, a prévia não interativa e o painel de situação seguem a separação do Figma, sem adicionar dados ou funcionalidades bancárias. Em Configurações, o suporte fictício não é parte da aplicação.
+**Diferenças em relação ao Figma.** As pranchas de Carteira, Lançamentos, Análises e acesso (entrada, cadastro e verificação) seguem o código: cabeçalho em uma linha, totais comparados, extrato em colunas, “Maiores despesas” e gráfico por faixa de dias. A tabela do gráfico, a faixa de recorte filtrado, o menu móvel em diálogo e o movimento contínuo do fundo da entrada não estão nas pranchas estáticas. Em Cartões, a prévia não interativa e o painel de situação seguem a separação do Figma, sem adicionar dados ou funcionalidades bancárias. Em Configurações, o suporte fictício não é parte da aplicação.
 
-**Navegação e reflow no produto.** O título precede as ações no cabeçalho móvel, na mesma ordem do DOM; Configurações permanece no grupo da conta. A partir de 1024 px, cada lançamento é uma linha em colunas (data, descrição, categoria, valor); abaixo disso, duas linhas. A partir de 1280 px, os filtros cabem na linha do título e o extrato divide a tela com a coluna de apoio. A entrada e o mês vazio reutilizam o recibo decorativo; o filtro sem resultados não recebe ilustração.
+**Navegação e reflow no produto.** O título precede as ações no cabeçalho móvel, na mesma ordem do DOM; Configurações permanece no grupo da conta. A partir de 1024 px, cada lançamento é uma linha em colunas (data, descrição, categoria, valor); abaixo disso, duas linhas. A partir de 1280 px, os filtros cabem na linha do título e o extrato divide a tela com a coluna de apoio. O mês vazio usa o recibo decorativo; o filtro sem resultados não recebe ilustração.
 
 Ao recarregar, a URL restaura a área selecionada (por exemplo, `?area=analises`). Sem uma área válida, abrir a Carteira. A URL guarda apenas a área: não registra filtros, rascunhos ou resultados, nem cria novas entradas no histórico do navegador.
 
@@ -203,6 +203,7 @@ Variedade vem de mais papéis sobre os mesmos valores, não de mais valores. Doi
 | Texto sobre fundo cheio; monograma | `--text-on-fill`; `--text-logo` | `neutral-0`; `lime-500` |
 | Ícone de ação; foco | `--icon-accent`; `--focus` | `green-600`; `blue-600` |
 | Saldo por sinal | `--balance-{positive,negative,zero}-{start,end,label}`, `--balance-ink`, `--balance-ring` | ver `theme.css` |
+| Arte da entrada: principal; profundo; destaque; suave | `--art-accent`; `--art-strong`; `--art-highlight`; `--art-soft` | `green-600`; `green-900`; `lime-500`; `mint-200` |
 | Gráfico | `--flow-income`; `--flow-expense`; `--flow-expense-stroke` | `green-600`; `mint-200`; `green-700` |
 
 As chaves de `colors` no frontmatter são apelidos só desta documentação; a aplicação e o Figma usam os papéis acima.
@@ -236,11 +237,11 @@ Abaixo de 1024 px, navegação em diálogo; abaixo de 768 px, saldo na largura t
 
 ## Elevation & Depth
 
-Usar filetes e preenchimento, sem sombras nos indicadores ou na tabela. O saldo é a única superfície larga saturada dentro do extrato; na entrada, a ilustração ocupa esse papel. A seta se inspira no bloco estatístico, mas não é um gráfico. Reservar sombra discreta ao diálogo flutuante; manter foco com contorno de 3 px.
+Usar filetes e preenchimento, sem sombras nos indicadores ou na tabela. O saldo é a única superfície larga saturada dentro do extrato; na entrada, a onda do canto ocupa esse papel. A seta se inspira no bloco estatístico, mas não é um gráfico. Reservar sombra discreta ao diálogo flutuante; manter foco com contorno de 3 px.
 
 ## Shapes
 
-2 px em botões e campos; 4 px no monograma; 8 px em painéis e diálogos. Círculo só no fundo dos ícones de navegação. Manter limite visível dos campos em vez de copiar literalmente inputs sem moldura. Não transformar o extrato em cartões flutuantes.
+2 px em botões e campos; 4 px no monograma; 8 px em painéis e diálogos. Círculo só no fundo dos ícones de navegação e na arte da entrada. Manter limite visível dos campos em vez de copiar literalmente inputs sem moldura. Não transformar o extrato em cartões flutuantes.
 
 ## Components
 
@@ -270,7 +271,8 @@ Na Carteira e em Análises, o saldo confirmado usa o rótulo **Positivo**, **Neg
 | Leitura do período (`expert-tip-panel`, `rate-card`) | Só em Análises. Cartões brancos mostram categoria e total dentro da faixa lima. “Ver lançamentos de [categoria]” abre o extrato no mesmo mês e na categoria correspondente; após a leitura, o foco vai ao título da lista. Sem atalho sobre dados anteriores. Empates e ausência de despesas recebem texto explícito. Não é aconselhamento. |
 | Expansão (`accordion-row`) | “Como o saldo é calculado?” aparece depois do resumo. Começa fechada; Enter/Espaço alternam sem mover o foco. Explica receitas menos despesas e o efeito do filtro. |
 | Hierarquia (`button-secondary`, `button-outline`) | Verde preenchido para registrar, salvar e entrar; cinza suave para cancelar e sair; branco com borda visível para utilidades e acesso ao extrato. Manter alvos de 44 px. |
-| Entrada (`hero-band`, `media-frame-mint`, `ex-auth-form-card`) | Um painel branco de formulário e uma ilustração original de recibo em fundo verde. No celular o formulário vem primeiro. O fundo cobre a tela inteira, sem margem nem moldura em volta. |
+| Entrada (`hero-band`, `media-frame-mint`, `ex-auth-form-card`) | Marca acima de um cartão branco de até 400 px, com título `type-section` centralizado. O fundo menta cobre a tela inteira, com brilhos vetoriais e a onda verde no canto inferior (`AuthBackdrop`), tudo decorativo. No celular ficam só dois brilhos no topo e uma onda menor, sem alcançar o link do rodapé. |
+| Requisitos da senha | No cadastro, lista `type-micro` sob o campo: cada item troca o círculo por um visto e passa a verde enquanto a pessoa digita. O estado também vai em texto para leitor de tela, com a contagem anunciada. A lista e a validação saem da mesma regra (`passwordPolicy.ts`). |
 | Cartões e suporte (`product-card`, `spec-cell`, `footer`, `link-inline`) | Cartões preserva a prévia da aplicação: monograma EZ$, ícone de cartão e anel decorativo, agora separados das informações de situação. Usa o verde profundo e o mesmo gradiente do saldo. No celular, prévia → situação → atalho para Análises. A prévia não é clicável e não mostra bandeira, número ou limite fictício. Configurações termina em uma área local de suporte com “Diagnóstico local” em azul. |
 
 ### Matriz de estados
@@ -288,10 +290,13 @@ Na Carteira e em Análises, o saldo confirmado usa o rótulo **Positivo**, **Neg
 |---|---|
 | Interagir com botão, navegação ou linha | Cor de fundo e filete interno em 140 ms, sem mover o alvo. O contorno de foco é imediato. Quando uma ação destrutiva inverte texto e fundo, as cores mudam juntas, sem interpolação. |
 | Abrir o menu móvel ou diálogo | Entrada única de 180 ms com `cubic-bezier(.2,.65,.3,1)`: menu avança 10 px; o editor desloca 4 px no desktop ou 8 px no celular, sem fade no formulário. O fundo escurecido entra em 180 ms com `ease-out`. Foco e Escape são imediatos. |
+| Trocar entre entrar e criar conta | Sem recarregar: o conteúdo anterior some em 100 ms, o novo sobe 12 px em 200 ms e o cartão ajusta a altura em 260 ms, com a curva do menu (View Transitions). O fundo não para. O foco vai ao título, e Voltar desfaz a troca. Navegador sem suporte troca direto. |
 | Expandir a explicação do saldo | O chevron gira 180° em 180 ms e o texto entra de 90% de opacidade e −3 px, só na abertura acionada pela pessoa. Usar a mesma curva do menu, sem animar altura ou repetir a entrada na remontagem do painel aberto. |
 | Confirmar a leitura de mês ou categoria | O relatório inteiro vai de 92% a 100% de opacidade em 150 ms (`ease-out`), uma vez por leitura confirmada, inclusive na recuperação, exceto quando o saldo está contando. Não anima no erro, em resposta superada ou no retorno à tela sem consulta. |
 | Apresentar ou atualizar o saldo | Na Carteira e em Análises, ao entrar, contar de zero até o saldo confirmado; no mesmo recorte, partir do saldo anterior, inclusive ao cruzar zero. Usar 300 ms para variações de até 10 centavos e 550 ms para as maiores. A contagem é visual, em centavos inteiros, com desaceleração cúbica. Ao alcançar o novo sinal, interpolar a cor em 140 ms; atravessar a paleta cinza na mudança direta entre negativo e positivo. O valor e o rótulo finais ficam acessíveis imediatamente. Não animar totais de receitas e despesas nem reapresentar a contagem ao trocar filtros. |
 | Criar ou editar um lançamento | Se a linha estiver no recorte exibido, realçá-la em menta por 800 ms (`ease-out`), uma vez e sem deslocar a lista. Usa `#E3FAF2`, distinto da confirmação em lima suave. Fora do recorte, mostrar apenas a mensagem. |
+
+**Exceção: fundo da entrada.** Os brilhos flutuam (4,5 s), pulsam (3 s) e giram (12 s) sem parar, por decisão de estilo: são pequenos, ficam fora do cartão e usam só `transform` e `opacity`. A onda do canto não se move. Não repetir esse movimento ambiente nas telas de dados.
 
 Com `prefers-reduced-motion: reduce`, todas essas transições são omitidas: valores, texto, chevron, foco e confirmação mudam de imediato. A aplicação não aguarda `animationend` para abrir, salvar, navegar ou restaurar foco.
 

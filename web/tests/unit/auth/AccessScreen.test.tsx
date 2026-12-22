@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccessScreen } from '../../../src/auth/AccessScreen'
 import { CallbackScreen } from '../../../src/auth/CallbackScreen'
+import { useAccessMode } from '../../../src/auth/useAccessMode'
 import type { AuthResult } from '../../../src/auth/useSession'
 
 const strong = 'Senha#123'
@@ -10,6 +11,8 @@ const strong = 'Senha#123'
 function renderAccess(signup: boolean, overrides: Partial<Parameters<typeof AccessScreen>[0]> = {}) {
   window.history.replaceState(null, '', signup ? '/?acesso=cadastro' : '/')
   const props = {
+    signup,
+    onSwitch: vi.fn(),
     signIn: vi.fn(() => Promise.resolve('')),
     signUp: vi.fn((): Promise<AuthResult> => Promise.resolve({ kind: 'verified' })),
     message: '',
@@ -17,6 +20,20 @@ function renderAccess(signup: boolean, overrides: Partial<Parameters<typeof Acce
   }
   render(<AccessScreen {...props} />)
   return props
+}
+
+function AccessSwitch() {
+  const { signup, switchTo } = useAccessMode()
+  return (
+    <AccessScreen
+      key={String(signup)}
+      signup={signup}
+      onSwitch={switchTo}
+      signIn={() => Promise.resolve('')}
+      signUp={() => Promise.resolve({ kind: 'verified' })}
+      message=""
+    />
+  )
 }
 
 describe('AccessScreen: entrada', () => {
@@ -58,6 +75,9 @@ describe('AccessScreen: entrada', () => {
   })
 })
 
+const checklist = () =>
+  Array.from(screen.getByRole('list', { name: 'Requisitos da senha' }).children, item => item.textContent)
+
 describe('AccessScreen: cadastro', () => {
   beforeEach(() => window.history.replaceState(null, '', '/?acesso=cadastro'))
 
@@ -65,13 +85,45 @@ describe('AccessScreen: cadastro', () => {
     const user = userEvent.setup()
     const props = renderAccess(true)
     await user.type(screen.getByLabelText('Senha'), 'fraca')
-    expect(screen.getByText('Use 8 ou mais caracteres, com maiúscula, minúscula, número e símbolo.')).toBeTruthy()
+    expect(checklist()).toEqual([
+      '8 ou mais caracteres: pendente',
+      'Letra maiúscula: pendente',
+      'Letra minúscula: atendido',
+      'Número: pendente',
+      'Símbolo, como ! @ #: pendente',
+    ])
+    expect(screen.getByText('1 de 5 requisitos da senha atendidos.')).toBeTruthy()
+    expect(screen.getByLabelText('Senha').getAttribute('aria-invalid')).toBe('true')
     expect(screen.getByRole('button', { name: 'Criar conta' })).toHaveProperty('disabled', true)
     await user.clear(screen.getByLabelText('Senha'))
     await user.type(screen.getByLabelText('Senha'), strong)
+    expect(checklist().every(item => item?.endsWith(': atendido'))).toBe(true)
     await user.type(screen.getByLabelText('Confirme a senha'), 'Outra#123')
     expect(screen.getByText('As senhas não coincidem.')).toBeTruthy()
     expect(props.signUp).not.toHaveBeenCalled()
+  })
+
+  it('cada requisito é marcado por conta própria e a lista descreve o campo', async () => {
+    const user = userEvent.setup()
+    renderAccess(true)
+    const input = screen.getByLabelText('Senha')
+    const list = screen.getByRole('list', { name: 'Requisitos da senha' })
+    expect(input.getAttribute('aria-describedby')).toBe(list.id)
+    for (const [value, met] of [
+      ['        ', '8 ou mais caracteres'],
+      ['A', 'Letra maiúscula'],
+      ['a', 'Letra minúscula'],
+      ['7', 'Número'],
+      ['~', 'Símbolo, como ! @ #'],
+    ] as const) {
+      await user.clear(input)
+      await user.type(input, value)
+      expect(checklist().filter(item => item?.endsWith(': atendido'))).toEqual([`${met}: atendido`])
+    }
+    // Símbolo fora da lista aceita pelo Supabase não conta.
+    await user.clear(input)
+    await user.type(input, '§')
+    expect(checklist().some(item => item?.endsWith(': atendido'))).toBe(false)
   })
 
   it('confirma o envio citando o e-mail informado', async () => {
@@ -109,6 +161,57 @@ describe('AccessScreen: cadastro', () => {
     await user.click(screen.getByRole('button', { name: 'Criar conta' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Falhou.')
     expect(screen.getByRole('heading', { name: 'Crie sua conta' })).toBeTruthy()
+  })
+})
+
+describe('troca entre entrar e criar conta', () => {
+  beforeEach(() => window.history.replaceState(null, '', '/'))
+
+  it('muda a tela e a URL sem recarregar, foca o título e volta pelo histórico', async () => {
+    const user = userEvent.setup()
+    render(<AccessSwitch />)
+    await user.type(screen.getByLabelText('Senha'), strong)
+    await user.click(screen.getByRole('link', { name: 'Criar conta' }))
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Crie sua conta' }))
+    expect(window.location.search).toBe('?acesso=cadastro')
+    // A senha digitada na entrada não passa para o cadastro.
+    expect(screen.getByLabelText('Senha')).toHaveProperty('value', '')
+    window.history.back()
+    expect(await screen.findByRole('heading', { name: 'Entre na sua conta' })).toBeTruthy()
+    expect(window.location.search).toBe('')
+  })
+
+  it('anima com View Transitions só quando o movimento é permitido', async () => {
+    const user = userEvent.setup()
+    const start = vi.fn((update: () => void) => {
+      update()
+      return { ready: Promise.resolve() }
+    })
+    const media = vi.fn(() => ({ matches: true }))
+    vi.stubGlobal('matchMedia', media)
+    Object.assign(document, { startViewTransition: start })
+    try {
+      render(<AccessSwitch />)
+      await user.click(screen.getByRole('link', { name: 'Criar conta' }))
+      expect(start).toHaveBeenCalledTimes(1)
+      media.mockReturnValue({ matches: false })
+      await user.click(screen.getByRole('link', { name: 'Entrar' }))
+      expect(start).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('heading', { name: 'Entre na sua conta' })).toBeTruthy()
+    } finally {
+      Reflect.deleteProperty(document, 'startViewTransition')
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('não troca de tela enquanto a entrada está em andamento', async () => {
+    const user = userEvent.setup()
+    const props = renderAccess(false, { signIn: vi.fn(() => new Promise<string>(() => undefined)) })
+    await user.type(screen.getByLabelText('Email'), 'pessoa@exemplo.test')
+    await user.type(screen.getByLabelText('Senha'), strong)
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+    await user.click(screen.getByRole('link', { name: 'Criar conta' }))
+    expect(props.onSwitch).not.toHaveBeenCalled()
   })
 })
 

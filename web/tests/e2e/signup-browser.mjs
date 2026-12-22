@@ -178,7 +178,7 @@ try {
       await pageToCheck.setViewportSize({ width, height })
       await pageToCheck.evaluate(() => document.fonts.ready.then(() => window.scrollTo(0, 0)))
       assert(await pageToCheck.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-      assert.equal(Math.round((await pageToCheck.locator('.auth-card').boundingBox()).width), width === 320 ? 288 : 456)
+      assert.equal(Math.round((await pageToCheck.locator('.auth-card').boundingBox()).width), width === 320 ? 288 : 400)
       // O fundo da entrada cobre a tela inteira: sem margem em volta nem faixa abaixo.
       assert(
         await pageToCheck.locator('.auth-frame').evaluate(node => {
@@ -200,8 +200,22 @@ try {
 
   await page.goto(origin)
   await heading('Entre na sua conta').waitFor()
+  // Os brilhos do fundo se movem; a onda do canto nunca, e nada se move com movimento reduzido.
+  const running = selector => page.locator(selector).evaluate(node => node.getAnimations({ subtree: true }).length)
+  assert((await running('.auth-backdrop')) > 0, 'Os brilhos do fundo devem se mover.')
+  assert.equal(await running('.auth-wave'), 0, 'A onda do canto deve ficar parada.')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(await running('.auth-backdrop'), 0, 'Movimento reduzido deve parar o fundo.')
+  await page.emulateMedia({ reducedMotion: null })
+  await page.evaluate(() => (window.samePage = true))
   await page.getByRole('link', { name: 'Criar conta', exact: true }).press('Enter')
   await heading('Crie sua conta').waitFor()
+  await page.goBack()
+  await heading('Entre na sua conta').waitFor()
+  await page.goForward()
+  await heading('Crie sua conta').waitFor()
+  assert(await page.evaluate(() => window.samePage), 'Trocar entre entrar e criar conta não recarrega a página.')
+  await page.waitForFunction(() => document.activeElement?.id === 'access-title')
   assert.equal(await password.getAttribute('autocomplete'), 'new-password')
   assert.equal(await repeat.getAttribute('autocomplete'), 'new-password')
   assert(await signup.isDisabled())

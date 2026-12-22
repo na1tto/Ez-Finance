@@ -101,34 +101,44 @@
   --flow-expense: var(--raw-mint-200);
   --flow-expense-stroke: var(--raw-green-700);
 
+  --art-accent: var(--raw-green-600);
+  --art-strong: var(--raw-green-900);
+  --art-highlight: var(--raw-lime-500);
+  --art-soft: var(--raw-mint-200);
+
   --page-gutter: clamp(1rem, 3.3vw, 2rem);
 }
 
-.stage .auth-frame {
-  background: linear-gradient(155deg, var(--surface-selected), var(--surface-raised) 72%);
+.stage .auth-brand {
+  view-transition-name: auth-brand;
 }
-.stage .auth-corner-top {
-  height: 13.5rem;
-  width: 13.5rem;
-  border-radius: 0 0 3.875rem 0;
+.stage .auth-card {
+  view-transition-name: auth-card;
 }
-.stage .auth-corner-top,
-.stage .auth-corner-bottom {
-  background: var(--surface-selected);
+.stage .auth-content {
+  view-transition-name: auth-content;
 }
-.stage .auth-corner-bottom {
-  height: 3.875rem;
-  width: 13.5rem;
-  border-radius: 3.875rem 0 0 0;
+/* Entrar ↔ criar conta: só cartão, marca e conteúdo animam; o fundo segue ao vivo, sem esmaecer. */
+::view-transition-old(root),
+::view-transition-old(auth-card) {
+  display: none;
 }
-.stage .auth-corner-accent {
-  height: 3.75rem;
-  width: 6.75rem;
-  border-radius: 2rem 0 0 0;
-  background: var(--surface-accent-hover);
+::view-transition-new(root),
+::view-transition-new(auth-card) {
+  animation: none;
 }
-.stage .auth-logo {
-  color: var(--text-brand);
+::view-transition-new(auth-card) {
+  height: 100%;
+}
+::view-transition-group(*) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.2, 0.65, 0.3, 1);
+}
+::view-transition-old(auth-content) {
+  animation: auth-content-out 100ms ease-out both;
+}
+::view-transition-new(auth-content) {
+  animation: auth-content-in 200ms cubic-bezier(0.2, 0.65, 0.3, 1) 100ms both;
 }
 
 .stage :focus-visible {
@@ -219,6 +229,15 @@
   .stage .saved-row {
     animation: editorial-saved 800ms ease-out;
   }
+  .stage .auth-float {
+    animation: auth-float 4.5s ease-in-out infinite;
+  }
+  .stage .auth-pulse {
+    animation: auth-pulse 3s ease-in-out infinite;
+  }
+  .stage .auth-spin {
+    animation: auth-spin 12s linear infinite;
+  }
   .stage .toast-countdown {
     animation-name: toast-countdown;
     animation-timing-function: linear;
@@ -280,6 +299,33 @@
 @keyframes editorial-saved {
   from {
     background-color: var(--surface-hover);
+  }
+}
+@keyframes auth-content-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes auth-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes auth-float {
+  50% {
+    transform: translateY(-10px) rotate(8deg);
+  }
+}
+@keyframes auth-pulse {
+  50% {
+    opacity: 0.85;
+    transform: scale(1.12);
+  }
+}
+@keyframes auth-spin {
+  to {
+    transform: rotate(1turn);
   }
 }
 @keyframes toast-countdown {

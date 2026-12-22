@@ -8,7 +8,7 @@ export function ConfirmationSent({ notice, email }: { notice: string; email: str
       <h1 id="confirmation-sent-title" className={authTitle}>
         Verifique seu e-mail
       </h1>
-      <p className="mt-6 type-ui text-(--text-body)" role="status">
+      <p className="mt-4 text-center type-ui text-(--text-body)" role="status">
         {notice || (
           <>
             Se o cadastro puder ser concluído, enviaremos instruções
@@ -22,7 +22,7 @@ export function ConfirmationSent({ notice, email }: { notice: string; email: str
           </>
         )}
       </p>
-      <a className="mt-6 inline-flex min-h-11 items-center font-bold text-(--text-link)" href={authLink(false)}>
+      <a className="mt-4 flex min-h-11 items-center justify-center font-bold text-(--text-link)" href={authLink(false)}>
         Voltar para entrar
       </a>
     </section>

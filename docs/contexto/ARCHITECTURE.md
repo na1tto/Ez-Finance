@@ -135,7 +135,7 @@ Tempos: verificação de sessão 2 s; operação financeira 5 s; prontidão 2 s;
 | `ui/` | Peças genéricas: `Icon`, `Brand`, `ReceiptArt`, `Toast`, classes e movimento compartilhados. |
 | `styles/` | `index.css` (entrada do Tailwind, globs `@source` e escala `type-*`), `theme.css` (tokens) e `fonts.css`. |
 
-**URLs.** `/diagnostico` abre a página de diagnóstico sem carregar o app. `/auth/callback` confirma o e-mail via `verifyOtp`. `/?acesso=cadastro` abre o cadastro. `/?area=cartoes|analises|lancamentos|configuracoes` escolhe a área; sem `area`, abre a Carteira. A URL guarda só a área, com `history.replaceState`.
+**URLs.** `/diagnostico` abre a página de diagnóstico sem carregar o app. `/auth/callback` confirma o e-mail via `verifyOtp`. `/?acesso=cadastro` abre o cadastro; alternar com a entrada usa `history.pushState`, sem recarregar (`useAccessMode`). `/?area=cartoes|analises|lancamentos|configuracoes` escolhe a área; sem `area`, abre a Carteira. A URL guarda só a área, com `history.replaceState`.
 
 **Estado e consistência.**
 

@@ -13,3 +13,13 @@ export function playOnce(node: HTMLElement, className: string, animationName: st
   node.classList.add(className)
   return stop
 }
+
+// Troca de conteúdo com View Transitions. Sem suporte ou com movimento reduzido, a troca é direta.
+export function transitionView(update: () => void) {
+  if (!('startViewTransition' in document) || !matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    update()
+    return
+  }
+  // Uma segunda troca interrompe a primeira e rejeita `ready`; o conteúdo já foi atualizado.
+  document.startViewTransition(update).ready.catch(() => undefined)
+}
