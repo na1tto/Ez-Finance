@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -53,6 +54,9 @@ func run(logger *slog.Logger) error {
 		cfg.maxIdle,
 		cfg.idleTime,
 	)
+	if errors.Is(err, db.ErrUnverifiedTLS) {
+		return fmt.Errorf("DATABASE_URL: %w", err)
+	}
 	if err != nil {
 		return errors.New("DATABASE_URL: could not open database pool")
 	}
