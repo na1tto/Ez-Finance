@@ -27,8 +27,9 @@ var (
 	// ErrConfigKey identifies an invalid Supabase public key.
 	ErrConfigKey = fmt.Errorf("%w: invalid public key", ErrConfig)
 
-	bearer = regexp.MustCompile(`^(?i:Bearer) +([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$`)
-	uuid   = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+	bearer   = regexp.MustCompile(`^(?i:Bearer) +([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$`)
+	hostname = regexp.MustCompile(`^[0-9A-Za-z._-]+$`)
+	uuid     = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
 
 const (
@@ -43,6 +44,7 @@ const (
 // Verifier obtains identity from Supabase Auth, not from unverified JWT claims.
 type Verifier struct {
 	endpoint  string
+	origin    string
 	publicKey string
 	timeout   time.Duration
 	client    *http.Client
@@ -51,7 +53,7 @@ type Verifier struct {
 
 // New expects the project's base URL and its publishable or legacy anon key.
 func New(baseURL, publicKey string, timeout time.Duration) (*Verifier, error) {
-	endpoint, err := authEndpoint(baseURL)
+	base, err := parseBaseURL(baseURL)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +68,7 @@ func New(baseURL, publicKey string, timeout time.Duration) (*Verifier, error) {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	return &Verifier{
-		endpoint: endpoint, publicKey: publicKey, timeout: timeout,
+		endpoint: base.String() + "/auth/v1/user", origin: originOf(base), publicKey: publicKey, timeout: timeout,
 		client: client, slots: make(chan struct{}, maxVerifications),
 	}, nil
 }
@@ -82,23 +84,46 @@ func newTransport() *http.Transport {
 	return transport
 }
 
-func authEndpoint(baseURL string) (string, error) {
+// Origin returns the browser origin of the configured project, or "" when session
+// verification is disabled.
+func (v *Verifier) Origin() string {
+	if v == nil {
+		return ""
+	}
+	return v.origin
+}
+
+// originOf spells the origin as browsers do: lowercase and without the default port.
+func originOf(base *url.URL) string {
+	port := ":443"
+	if base.Scheme == "http" {
+		port = ":80"
+	}
+	host := strings.TrimSuffix(strings.ToLower(base.Host), ":")
+	return base.Scheme + "://" + strings.TrimSuffix(host, port)
+}
+
+func parseBaseURL(baseURL string) (*url.URL, error) {
 	u, err := url.Parse(baseURL)
 	if err != nil {
-		return "", ErrConfigURL
+		return nil, ErrConfigURL
 	}
 	hasPath := (u.Path != "" && u.Path != "/") || u.RawPath != ""
 	hasQueryOrFragment := u.ForceQuery || u.RawQuery != "" || strings.Contains(baseURL, "#")
-	if u.Hostname() == "" || u.User != nil || hasPath || hasQueryOrFragment {
-		return "", ErrConfigURL
+	if u.User != nil || hasPath || hasQueryOrFragment {
+		return nil, ErrConfigURL
 	}
-	ip, _ := netip.ParseAddr(u.Hostname())
+	// url.Parse accepts characters such as ";" that would alter a security header.
+	ip, err := netip.ParseAddr(u.Hostname())
+	if (err != nil || ip.Zone() != "") && !hostname.MatchString(u.Hostname()) {
+		return nil, ErrConfigURL
+	}
 	loopback := strings.EqualFold(u.Hostname(), "localhost") || ip.IsLoopback()
 	if u.Scheme != "https" && (u.Scheme != "http" || !loopback) {
-		return "", ErrConfigURL
+		return nil, ErrConfigURL
 	}
-	u.Path = "/auth/v1/user"
-	return u.String(), nil
+	u.Path = ""
+	return u, nil
 }
 
 // Verify returns the UUID from a successful Auth response. Callers can map

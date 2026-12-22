@@ -41,7 +41,7 @@ func New(deps Dependencies) *Handler {
 // Routes mounts the public probes and authenticated financial operations.
 func (h *Handler) Routes() http.Handler {
 	r := chi.NewRouter()
-	r.Use(h.requestLoggerMiddleware, noStoreMiddleware)
+	r.Use(h.requestLoggerMiddleware, headersMiddleware)
 
 	r.Route("/v1", func(r chi.Router) {
 		r.Get("/health", h.healthCheckHandler)

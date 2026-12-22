@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"time"
 	_ "time/tzdata" // Windows need not have an IANA timezone database installed.
 
+	"ez-finance/api/internal/auth"
 	"ez-finance/api/internal/db"
 	"ez-finance/api/internal/server"
 )
@@ -78,8 +80,17 @@ func run(logger *slog.Logger) error {
 	} else {
 		logger.Info("database probe", "ready", true)
 	}
-	handler := server.WithWeb(server.RoutesWithConfig(logger, sessions, store, limits), site)
+	handler := newHandler(logger, sessions, store, limits, site)
 	return serveHTTP(ctx, newHTTPServer(listen.addr, handler), listen.setting)
+}
+
+// newHandler puts the API and, when configured, the SPA behind one origin.
+func newHandler(
+	logger *slog.Logger, sessions *auth.Verifier, store *db.Store, limits server.RateLimitConfig, site fs.FS,
+) http.Handler {
+	api := server.RoutesWithConfig(logger, sessions, store, limits)
+	web := server.WebConfig{Logger: logger, ConnectOrigin: sessions.Origin()}
+	return server.WithHSTS(server.WithWeb(api, site, web), limits.TrustedProxyHops)
 }
 
 // newHTTPServer bounds how long and how much one connection may hold, session or not.

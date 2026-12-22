@@ -19,16 +19,17 @@ const (
 // always reach the API, unknown routes included; the index.html fallback applies only to
 // navigation (paths without an extension), never to a missing asset. A nil site keeps
 // the API alone, as in local development, where Vite serves the web.
-func WithWeb(api http.Handler, site fs.FS) http.Handler {
+func WithWeb(api http.Handler, site fs.FS, cfg WebConfig) http.Handler {
 	if site == nil {
 		return api
 	}
+	web := secureWeb(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { serveWeb(w, r, site) }), cfg)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if isAPIPath(r.URL.Path) || isAPIPath(path.Clean("/"+r.URL.Path)) {
 			api.ServeHTTP(w, r)
 			return
 		}
-		serveWeb(w, r, site)
+		web.ServeHTTP(w, r)
 	})
 }
 
@@ -37,8 +38,6 @@ func isAPIPath(p string) bool {
 }
 
 func serveWeb(w http.ResponseWriter, r *http.Request, site fs.FS) {
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("X-Frame-Options", "DENY")
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		webError(w, http.StatusMethodNotAllowed)

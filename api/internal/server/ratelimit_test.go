@@ -65,7 +65,7 @@ func limitedRoutes(t *testing.T, cfg RateLimitConfig) (http.Handler, *atomic.Int
 		t.Fatal(err)
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return WithWeb(RoutesWithConfig(logger, sessions, db.NewStore(pool), cfg), testSite()), &calls
+	return WithWeb(RoutesWithConfig(logger, sessions, db.NewStore(pool), cfg), testSite(), testWebConfig()), &calls
 }
 
 func limitedRequest(t *testing.T, h http.Handler, method, target, subject, remote string) *httptest.ResponseRecorder {

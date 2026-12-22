@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"ez-finance/api/internal/auth"
@@ -17,8 +18,9 @@ import (
 	"ez-finance/api/internal/server"
 )
 
-// slowBodyRoutes composes the real routes with a fixture Auth and a closed pool.
-func slowBodyRoutes(t *testing.T) http.Handler {
+// fixtureHandler composes the real handler with a fixture Auth and a closed pool. It
+// also returns the Auth origin.
+func fixtureHandler(t *testing.T, hops int) (http.Handler, string) {
 	t.Helper()
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if _, err := io.WriteString(w, `{"id":"41992281-26da-4400-89cc-52117832c18e"}`); err != nil {
@@ -37,7 +39,27 @@ func slowBodyRoutes(t *testing.T) http.Handler {
 	if err := pool.Close(); err != nil {
 		t.Fatal(err)
 	}
-	return server.Routes(slog.New(slog.DiscardHandler), sessions, db.NewStore(pool))
+	limits := server.DefaultRateLimitConfig()
+	limits.TrustedProxyHops = hops
+	site := fstest.MapFS{"index.html": {Data: []byte("<!doctype html>")}}
+	return newHandler(slog.New(slog.DiscardHandler), sessions, db.NewStore(pool), limits, site), upstream.URL
+}
+
+func TestHandlerWiresSecurityHeaders(t *testing.T) {
+	handler, origin := fixtureHandler(t, 1)
+	for target, policy := range map[string]string{
+		"/":          "connect-src 'self' " + origin + ";",
+		"/v1/health": "default-src 'none'",
+	} {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, nil)
+		req.Header.Set("X-Forwarded-Proto", "https")
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		if res.Code != http.StatusOK || !strings.Contains(res.Header().Get("Content-Security-Policy"), policy) ||
+			res.Header().Get("Strict-Transport-Security") != "max-age=31536000" {
+			t.Errorf("%s: HTTP %d %v", target, res.Code, res.Header())
+		}
+	}
 }
 
 // TestSlowBodyReleasesTheConnection sends complete headers over real TCP and never
@@ -48,7 +70,8 @@ func TestSlowBodyReleasesTheConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	httpServer := newHTTPServer("", slowBodyRoutes(t))
+	handler, _ := fixtureHandler(t, 0)
+	httpServer := newHTTPServer("", handler)
 	go func() { _ = httpServer.Serve(listener) }()
 	t.Cleanup(func() { _ = httpServer.Close() })
 
