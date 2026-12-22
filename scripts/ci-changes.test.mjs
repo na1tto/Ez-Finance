@@ -80,14 +80,42 @@ test('hooks do Claude passam pela verificação do repositório', () => {
 })
 
 test('banco, contrato, imagem e workflows', () => {
-  assert.deepEqual(classify(['supabase/migrations/2026_x.sql']), only('repo', 'deploy'))
+  assert.deepEqual(classify(['supabase/migrations/2026_x.sql']), only('repo', 'deploy', 'migrations'))
   assert.deepEqual(classify(['supabase/tests/x.sql']), only('repo'))
   assert.deepEqual(classify(['contracts/openapi.yaml']), only('go', 'web', 'repo'))
   assert.deepEqual(classify(['package-lock.json']), only('repo', 'deploy'))
   assert.deepEqual(classify(['Dockerfile']), only('container', 'deploy'))
   assert.deepEqual(classify(['.github/workflows/deploy-environment.yml']), only('repo', 'deploy'))
+  assert.deepEqual(classify(['.github/workflows/deploy-staging.yml']), only('repo', 'deploy'))
+  assert.deepEqual(classify(['.github/workflows/deploy-production.yml']), only('repo'))
   assert.deepEqual(classify(['.github/workflows/codeql.yml']), only('repo'))
   assert.deepEqual(classify(['.github/dependabot.yml']), only('repo'))
+})
+
+test('só migrations ligam migrations', () => {
+  assert.deepEqual(classify(['supabase/migrations/2026_x.sql', 'api/internal/finance/money.go']).migrations, true)
+  for (const file of [
+    'api/internal/finance/money.go',
+    'web/src/App.tsx',
+    'Dockerfile',
+    'package.json',
+    'package-lock.json',
+    'supabase/SHA256SUMS',
+    'supabase/tests/x.sql',
+    'scripts/smoke-container.mjs',
+    '.github/workflows/deploy-staging.yml',
+    '.github/workflows/deploy-environment.yml',
+    '.github/workflows/deploy-production.yml',
+  ]) {
+    assert.equal(classify([file]).migrations, false, file)
+  }
+})
+
+test('o que liga tudo também liga migrations', () => {
+  assert.equal(everything().migrations, true)
+  for (const file of ['Makefile', '.github/workflows/check.yml', 'scripts/ci-changes.mjs', 'novo/arquivo.txt']) {
+    assert.equal(classify([file]).migrations, true, file)
+  }
 })
 
 test('o resultado é a união dos arquivos', () => {

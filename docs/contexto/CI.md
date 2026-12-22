@@ -103,14 +103,19 @@ A web usa caminhos relativos `/v1` e é servida na mesma origem da API. Em desen
 
 ## Deploy
 
-O workflow [Deploy](../../.github/workflows/deploy.yml) roda depois de cada Check verde de push na `main`, e também sob demanda (só a partir da `main`). Antes de tudo, exige `ci-ok` verde no commit. Depois compara o commit com o da última execução concluída com sucesso (o SHA fica no título, `Deploy <sha>`) e só publica se mudou algo que vai para a imagem ou para o banco: Go e web de produção, manifests de dependências, `Dockerfile`, `.dockerignore`, `supabase/migrations/`, o CLI fixado na raiz, `scripts/smoke-container.mjs` ou os workflows de deploy. Caso contrário, `staging` e `production` são pulados. Um deploy que falhou ou foi recusado não conta, então a mudança volta na próxima comparação. O disparo manual sempre publica. Cada ambiente passa pelo [workflow reutilizável](../../.github/workflows/deploy-environment.yml): primeiro `staging` e, se tudo passar, `production`.
+Staging e produção são workflows separados, e cada ambiente passa pelo [workflow reutilizável](../../.github/workflows/deploy-environment.yml).
+
+- **[Deploy staging](../../.github/workflows/deploy-staging.yml)** roda depois de cada Check verde de push na `main`, sem aprovação, e também sob demanda (só a partir da `main`). Antes de tudo, exige `ci-ok` verde no commit. Depois compara o commit com o da última execução concluída com sucesso cujo job `Escolher o commit` passou (o SHA fica no título, `Deploy staging <sha>`) e só publica se mudou algo que vai para a imagem ou para o banco: Go e web de produção, manifests de dependências, `Dockerfile`, `.dockerignore`, `supabase/migrations/`, o CLI fixado na raiz, `scripts/smoke-container.mjs` ou os workflows `deploy-staging.yml` e `deploy-environment.yml`. Caso contrário, `staging` é pulado. Um deploy que falhou ou foi recusado não conta, então a mudança volta na próxima comparação. O disparo manual sempre publica.
+- **[Deploy production](../../.github/workflows/deploy-production.yml)** só roda à mão, a partir da `main`, com o SHA completo de um commit da `main` (vazio usa o HEAD). Exige `ci-ok` verde, que o commit esteja no histórico da `main` e que `Deploy staging <sha>` tenha concluído com sucesso. Produção não fica mais esperando a cada push: publique quando staging estiver validado.
+
+Nos dois, as migrations só rodam se `supabase/migrations/` mudou desde o último deploy concluído daquele ambiente (ou se não há deploy anterior). A entrada `force_migrations` do disparo manual força a aplicação.
 
 | Job | Identidade | O que faz |
 | --- | --- | --- |
 | Migrations | Segredo `MIGRATIONS_DATABASE_URL` do environment; sem token do GCP | Confere `SHA256SUMS`, lista as migrations pendentes (`supabase db push --dry-run`) e aplica com o CLI fixado em 2.120.0. |
 | Deploy | OIDC/WIF com `ez-deployer` | Constrói a imagem com as variáveis públicas do environment, roda o smoke local, publica no Artifact Registry e cria uma revisão por digest **sem tráfego** (tag `candidate`). Roda o smoke na URL da candidata, move 100% do tráfego para ela, confere a revisão e o digest ativos e repete o smoke no endereço público. |
 
-Cada job de `production` pede aprovação no environment, então um deploy de produção pede duas: a das migrations e a do deploy. Candidata reprovada no smoke não recebe tráfego, e a revisão anterior continua servindo. A imagem de produção é construída do mesmo SHA, com as variáveis do environment `production`. O serviço roda com `--min-instances 0 --max-instances 1`, porque tanto os comprovantes de PUT/DELETE quanto os buckets do rate limiter ficam na memória do processo.
+Cada job de `production` pede aprovação no environment: sem migrations novas, o job de migrations é pulado e o deploy pede uma só; com migrations, pede duas (a das migrations e a do deploy). Se as migrations falharem ou forem recusadas, o deploy não roda. Candidata reprovada no smoke não recebe tráfego, e a revisão anterior continua servindo. A imagem de produção é construída do mesmo SHA, com as variáveis do environment `production`. O serviço roda com `--min-instances 0 --max-instances 1`, porque tanto os comprovantes de PUT/DELETE quanto os buckets do rate limiter ficam na memória do processo.
 
 | Configuração | Onde |
 | --- | --- |
@@ -121,7 +126,7 @@ Cada job de `production` pede aprovação no environment, então um deploy de pr
 | `DATABASE_URL` da API | Secret Manager `ez-database-url-<ambiente>`, legível só por `ez-api-<ambiente>` |
 | Serviços `ez-finance-staging` e `ez-finance-production` | Criados pelo dono do projeto, com acesso público (`allUsers` como `run.invoker`). O deploy só cria revisões e move tráfego. |
 
-**Rollback:** `gcloud run services update-traffic ez-finance-<ambiente> --region <região do ambiente> --to-revisions <revisão anterior>=100`. O resumo de cada execução registra commit, digest e revisão. Reverter a revisão não reverte migrations: elas precisam ser compatíveis com a versão anterior (expandir, mudar o app, contrair em outro release).
+**Rollback:** `gcloud run services update-traffic ez-finance-<ambiente> --region <região do ambiente> --to-revisions <revisão anterior>=100`. O resumo de cada execução registra commit, migrations (aplicadas ou puladas), digest e revisão. Reverter a revisão não reverte migrations: elas precisam ser compatíveis com a versão anterior (expandir, mudar o app, contrair em outro release).
 
 ## Limites atuais
 
