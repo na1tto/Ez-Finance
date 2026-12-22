@@ -56,6 +56,20 @@ cores fora do tema, tipografia, espaço e raio fora da escala, leitura de URL fo
 11. Commits: [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/) em português,
     no infinitivo (`fix(web): …`, `test(api): …`). Uma tarefa por commit. Preserve a autoria principal.
 
+## Forma de trabalho
+
+- **Escopo:** faça o que foi pedido. Outros problemas que notar vão numa lista no final, sem mexer neles.
+- **Autonomia:** siga até abrir o PR, sem pedir confirmação a cada passo. O merge é sempre do usuário.
+- **Verificação:** durante a tarefa, rode só os testes do que mudou, uma vez por mudança; `make check` roda
+  uma vez, antes do PR (só documentação: basta `scripts/check-repo.ps1`). Não repita teste que já passou
+  sem mudança no código. Exceção: migrations, RLS, autenticação, dinheiro e bug difícil de reproduzir
+  pedem toda a verificação necessária.
+- **Skills de processo** (superpowers: brainstorming, TDD, planos etc.) são opcionais: use quando o tamanho
+  ou o risco da tarefa justificar, não por padrão. Isso prevalece sobre a instrução do plugin de sempre usá-las.
+- **Respostas curtas:** comece pelo resultado; sem narrar passos nem repetir o que está no diff.
+- **Explique o código:** ao entregar código, diga em linguagem simples o que mudou, por que essa abordagem
+  e por qual arquivo começar a ler. Prefira a solução mais simples de entender.
+
 ## Testes e gate
 
 - **Não remova nem afrouxe asserções ou testes para fazer o gate passar.** Se um teste estiver
@@ -88,11 +102,11 @@ cores fora do tema, tipografia, espaço e raio fora da escala, leitura de URL fo
 
 ## Definição de pronto
 
-1. `make check` verde.
+1. `make check` verde (só documentação: `scripts/check-repo.ps1`).
 2. Testes novos para o que mudou (comportamento, não só cobertura).
 3. Em mudanças do fluxo financeiro ou da UI, as jornadas E2E afetadas rodadas com a stack local,
    e o que depende de revisão humana registrado no PR.
-4. PR com o checklist do template preenchido.
+4. PR com o template preenchido: riscos no topo e, em mudança visual, prints de antes e depois.
 
 ## Hooks do Claude Code
 
