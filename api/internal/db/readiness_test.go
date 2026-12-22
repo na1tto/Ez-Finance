@@ -88,6 +88,10 @@ func TestWithIdentityRollsBackFailedWork(t *testing.T) {
 	if !backend.ran("SET LOCAL ROLE authenticated") || !backend.ran("request.jwt.claims") {
 		t.Fatal("identity was not set before the work ran")
 	}
+	// Below the 5 s operation deadline, so PostgreSQL gives up before the client does.
+	if !backend.ran("SET LOCAL statement_timeout = '4s'") || !backend.ran("SET LOCAL lock_timeout = '2s'") {
+		t.Fatal("transaction-local timeouts were not set before the work ran")
+	}
 }
 
 func TestOpenPoolConfiguresWithoutDialing(t *testing.T) {

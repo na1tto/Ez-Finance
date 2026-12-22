@@ -4,6 +4,10 @@ import "time"
 
 const maxMonthTotal = 9_007_199_254_740_991
 
+// MaxMonthTransactions caps the rows one user may hold in a civil month, so the
+// full monthly read stays bounded.
+const MaxMonthTransactions = 5000
+
 // MonthFilter selects a civil month and optionally a category.
 type MonthFilter struct {
 	Month      string
@@ -22,6 +26,11 @@ type MonthTotals struct {
 	IncomeCents  int64
 	ExpenseCents int64
 	BalanceCents int64
+}
+
+// Month returns the civil month (YYYY-MM) of a normalized transaction date.
+func (f TransactionFields) Month() string {
+	return f.OccurredOn[:len("2006-01")]
 }
 
 // ValidMonth accepts canonical civil months in years 0001 through 9999.

@@ -12,8 +12,8 @@ import (
 
 func TestGetMonthSumsReturnedRows(t *testing.T) {
 	var gotArgs []driver.NamedValue
-	backend := &fakeBackend{respond: func(query string, args []driver.NamedValue) fakeResponse {
-		if !strings.Contains(query, "interval '1 month'") {
+	backend := &fakeBackend{safe: true, respond: func(query string, args []driver.NamedValue) fakeResponse {
+		if !strings.Contains(query, "interval '1 month'") || !strings.Contains(query, "user_id = auth.uid()") {
 			return fakeResponse{err: errors.New("unexpected query")}
 		}
 		gotArgs = args
@@ -26,20 +26,51 @@ func TestGetMonthSumsReturnedRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(gotArgs) != 2 || gotArgs[0].Value != "2026-12-01" || gotArgs[1].Value != "food" {
+	if len(gotArgs) != 3 || gotArgs[0].Value != "2026-12-01" || gotArgs[1].Value != "food" || gotArgs[2].Value != int64(5001) {
 		t.Fatalf("query args = %+v", gotArgs)
 	}
 	want := finance.MonthTotals{IncomeCents: 5000, ExpenseCents: 1200, BalanceCents: 3800}
 	if got.Month != "2026-12" || len(got.Items) != 2 || got.Totals != want {
 		t.Fatalf("GetMonth() = %+v", got)
 	}
-	if backend.ran("current_user = 'authenticated'") {
-		t.Fatal("monthly reads must not run the runtime role verification")
+	if !backend.ran("current_user = 'authenticated'") {
+		t.Fatal("monthly read skipped the runtime role verification")
+	}
+}
+
+func TestGetMonthRejectsUnsafeRole(t *testing.T) {
+	backend := &fakeBackend{respond: func(string, []driver.NamedValue) fakeResponse {
+		t.Error("monthly query ran before the role check")
+		return transactionRows()
+	}}
+	_, err := newFakeStore(t, backend).GetMonth(context.Background(), fixtureSubject, finance.MonthFilter{Month: "2026-12"})
+	if !errors.Is(err, errUnsafeTransactionRole) {
+		t.Fatalf("GetMonth() error = %v, want unsafe role", err)
+	}
+}
+
+func TestGetMonthRowLimit(t *testing.T) {
+	for _, tc := range []struct {
+		rows  int
+		valid bool
+	}{{5000, true}, {5001, false}} {
+		items := make([][]driver.Value, tc.rows)
+		for i := range items {
+			items[i] = transactionRow(fixtureID, "expense", 1)
+		}
+		backend := &fakeBackend{safe: true, respond: func(string, []driver.NamedValue) fakeResponse { return transactionRows(items...) }}
+		got, err := newFakeStore(t, backend).GetMonth(context.Background(), fixtureSubject, finance.MonthFilter{Month: "2026-12"})
+		if tc.valid && (err != nil || len(got.Items) != tc.rows) {
+			t.Errorf("%d rows: got %d items, %v", tc.rows, len(got.Items), err)
+		}
+		if !tc.valid && (err == nil || got.Items != nil) {
+			t.Errorf("%d rows: got %d items, %v; want an error without a partial month", tc.rows, len(got.Items), err)
+		}
 	}
 }
 
 func TestGetMonthEmptyReturnsNonNilItems(t *testing.T) {
-	backend := &fakeBackend{respond: func(string, []driver.NamedValue) fakeResponse { return transactionRows() }}
+	backend := &fakeBackend{safe: true, respond: func(string, []driver.NamedValue) fakeResponse { return transactionRows() }}
 	got, err := newFakeStore(t, backend).GetMonth(context.Background(), fixtureSubject, finance.MonthFilter{Month: "2026-12"})
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +99,7 @@ func TestGetMonthFailures(t *testing.T) {
 		), wantText: "monthly totals exceed contract range"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			backend := &fakeBackend{respond: func(string, []driver.NamedValue) fakeResponse { return tc.response }}
+			backend := &fakeBackend{safe: true, respond: func(string, []driver.NamedValue) fakeResponse { return tc.response }}
 			got, err := newFakeStore(t, backend).GetMonth(context.Background(), fixtureSubject, finance.MonthFilter{Month: "2026-12"})
 			if err == nil || (tc.want != nil && !errors.Is(err, tc.want)) || !strings.Contains(err.Error(), tc.wantText) {
 				t.Fatalf("GetMonth() error = %v, want %v %q", err, tc.want, tc.wantText)

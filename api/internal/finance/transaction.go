@@ -24,6 +24,7 @@ var (
 	ErrCreateConflict      = errors.New("transaction UUID conflict")
 	ErrTransactionNotFound = errors.New("transaction or operation receipt not found")
 	ErrOperationConflict   = errors.New("operation ID already used")
+	ErrMonthFull           = errors.New("monthly transaction limit reached")
 )
 
 // TransactionFields are the fields an owner can replace.

@@ -77,6 +77,8 @@ func TestTransactionHTTPContract(t *testing.T) {
 			body: strings.TrimSuffix(fields, "}") + `,"kind":"income"}`, status: 400, want: invalid},
 		{name: "replace invisible", method: "PUT", path: transactionPath, body: fields,
 			headers: []string{opID}, status: 404, want: notFound, operation: "replace", storeErr: finance.ErrTransactionNotFound},
+		{name: "replace into a full month", method: "PUT", path: transactionPath, body: fields,
+			headers: []string{opID}, status: 400, want: invalid, operation: "replace", storeErr: finance.ErrMonthFull},
 		{name: "delete", method: "DELETE", path: transactionPath, headers: []string{opID},
 			status: 200, want: deleteReceipt, operation: "delete"},
 		{name: "delete needs header", method: "DELETE", path: transactionPath, status: 400, want: invalid},

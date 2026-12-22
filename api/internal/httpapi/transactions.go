@@ -131,6 +131,8 @@ func writeOperationReceipt(w http.ResponseWriter, receipt finance.OperationRecei
 
 func writeTransactionError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, finance.ErrMonthFull):
+		writeError(w, http.StatusBadRequest, "invalid_input")
 	case errors.Is(err, finance.ErrTransactionNotFound):
 		writeError(w, http.StatusNotFound, "not_found")
 	case errors.Is(err, finance.ErrCreateConflict), errors.Is(err, finance.ErrOperationConflict):

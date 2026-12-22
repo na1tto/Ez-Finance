@@ -6,6 +6,7 @@ import (
 	"database/sql/driver"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -29,6 +30,9 @@ type fakeBackend struct {
 	claimsErr error
 	safe      bool
 	verifyErr error
+	// lockErr and monthRows answer the monthly limit: the advisory lock and the count.
+	lockErr   error
+	monthRows int64
 	respond   func(query string, args []driver.NamedValue) fakeResponse
 
 	statements []string
@@ -68,6 +72,13 @@ func (b *fakeBackend) ran(fragment string) bool {
 		}
 	}
 	return false
+}
+
+// position returns the index of the first statement containing fragment, or -1.
+func (b *fakeBackend) position(fragment string) int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.IndexFunc(b.statements, func(statement string) bool { return strings.Contains(statement, fragment) })
 }
 
 type fakeConnector struct{ backend *fakeBackend }
@@ -119,6 +130,8 @@ func (c *fakeConn) ExecContext(_ context.Context, query string, _ []driver.Named
 		return driver.RowsAffected(0), c.backend.roleErr
 	case strings.Contains(query, "set_config"):
 		return driver.RowsAffected(0), c.backend.claimsErr
+	case strings.Contains(query, "pg_advisory_xact_lock"):
+		return driver.RowsAffected(0), c.backend.lockErr
 	}
 	return nil, errors.New("unexpected exec: " + query)
 }
@@ -130,6 +143,9 @@ func (c *fakeConn) QueryContext(_ context.Context, query string, args []driver.N
 			return nil, c.backend.verifyErr
 		}
 		return &fakeRows{response: fakeResponse{columns: []string{"safe"}, rows: [][]driver.Value{{c.backend.safe}}}}, nil
+	}
+	if strings.HasPrefix(query, "SELECT count(*)") {
+		return &fakeRows{response: fakeResponse{columns: []string{"count"}, rows: [][]driver.Value{{c.backend.monthRows}}}}, nil
 	}
 	if c.backend.respond == nil {
 		return nil, errors.New("unexpected query: " + query)

@@ -111,6 +111,11 @@ func TestMutationsRecordReceipts(t *testing.T) {
 		for _, method := range []string{"PUT", "DELETE"} {
 			t.Run(tc.name+" "+method, func(t *testing.T) {
 				backend := &fakeBackend{safe: true, respond: func(query string, args []driver.NamedValue) fakeResponse {
+					if method == "PUT" && strings.Contains(query, "FOR UPDATE") && tc.want == nil {
+						return monthRow("2026-12")
+					} else if method == "PUT" && strings.Contains(query, "FOR UPDATE") {
+						return tc.response
+					}
 					verb := map[string]string{"PUT": "UPDATE", "DELETE": "DELETE"}[method]
 					if !strings.HasPrefix(query, verb) || args[0].Value != fixtureID {
 						return fakeResponse{err: errors.New("unexpected mutation")}
