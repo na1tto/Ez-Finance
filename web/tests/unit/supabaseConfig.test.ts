@@ -11,4 +11,12 @@ describe('configuração do Supabase', () => {
       'href="{{ .SiteURL }}/auth/callback#token_hash={{ .TokenHash }}&type=email"',
     )
   })
+
+  it('troca de senha exige reautenticação recente', () => {
+    expect(read('config.toml')).toMatch(/^secure_password_change = true\s*$/m)
+  })
+
+  it('não libera redirect para uma rota que a web não tem', () => {
+    expect(read('config.toml')).not.toContain('/auth/reset-password')
+  })
 })
