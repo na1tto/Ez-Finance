@@ -18,17 +18,19 @@ func (h *Handler) requestLoggerMiddleware(next http.Handler) http.Handler {
 		w.Header().Set("X-Request-ID", id)
 		writer := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		// Deferred so that aborted requests are logged too, after recoverPanic answers.
-		defer func() {
-			h.deps.Logger.Info("request",
-				"request_id", id,
-				"route", chi.RouteContext(r.Context()).RoutePattern(),
-				"status", writer.Status(),
-				"duration_ms", time.Since(start).Milliseconds(),
-			)
-		}()
+		defer h.logRequest(writer, r, id, start)
 		defer h.recoverPanic(writer, id)
 		next.ServeHTTP(writer, r)
 	})
+}
+
+func (h *Handler) logRequest(w middleware.WrapResponseWriter, r *http.Request, id string, start time.Time) {
+	h.deps.Logger.Info("request",
+		"request_id", id,
+		"route", chi.RouteContext(r.Context()).RoutePattern(),
+		"status", w.Status(),
+		"duration_ms", time.Since(start).Milliseconds(),
+	)
 }
 
 // recoverPanic must be deferred directly. The panic value may carry financial data,

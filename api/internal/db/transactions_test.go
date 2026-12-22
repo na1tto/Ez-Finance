@@ -111,9 +111,11 @@ func TestMutationsRecordReceipts(t *testing.T) {
 		for _, method := range []string{"PUT", "DELETE"} {
 			t.Run(tc.name+" "+method, func(t *testing.T) {
 				backend := &fakeBackend{safe: true, respond: func(query string, args []driver.NamedValue) fakeResponse {
-					if method == "PUT" && strings.Contains(query, "FOR UPDATE") && tc.want == nil {
-						return monthRow("2026-12")
-					} else if method == "PUT" && strings.Contains(query, "FOR UPDATE") {
+					// PUT locks the row first; a failure there must behave like one in the change.
+					if strings.Contains(query, "FOR UPDATE") {
+						if tc.want == nil {
+							return monthRow("2026-12")
+						}
 						return tc.response
 					}
 					verb := map[string]string{"PUT": "UPDATE", "DELETE": "DELETE"}[method]

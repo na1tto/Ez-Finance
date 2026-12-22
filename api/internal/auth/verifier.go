@@ -103,6 +103,15 @@ func originOf(base *url.URL) string {
 	return base.Scheme + "://" + strings.TrimSuffix(host, port)
 }
 
+// classifyHost refuses characters such as ";", which url.Parse accepts in a host and
+// would alter the security header that carries the origin.
+func classifyHost(host string) (valid, loopback bool) {
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return ip.Zone() == "", ip.IsLoopback()
+	}
+	return hostname.MatchString(host), strings.EqualFold(host, "localhost")
+}
+
 func parseBaseURL(baseURL string) (*url.URL, error) {
 	u, err := url.Parse(baseURL)
 	if err != nil {
@@ -113,13 +122,8 @@ func parseBaseURL(baseURL string) (*url.URL, error) {
 	if u.User != nil || hasPath || hasQueryOrFragment {
 		return nil, ErrConfigURL
 	}
-	// url.Parse accepts characters such as ";" that would alter a security header.
-	ip, err := netip.ParseAddr(u.Hostname())
-	if (err != nil || ip.Zone() != "") && !hostname.MatchString(u.Hostname()) {
-		return nil, ErrConfigURL
-	}
-	loopback := strings.EqualFold(u.Hostname(), "localhost") || ip.IsLoopback()
-	if u.Scheme != "https" && (u.Scheme != "http" || !loopback) {
+	valid, loopback := classifyHost(u.Hostname())
+	if !valid || (u.Scheme != "https" && (u.Scheme != "http" || !loopback)) {
 		return nil, ErrConfigURL
 	}
 	u.Path = ""
@@ -150,7 +154,6 @@ func (v *Verifier) Verify(ctx context.Context, headers []string) (string, error)
 		return "", ErrUnavailable
 	}
 	defer func() { <-v.slots }()
-	//nolint:gosec // G704: endpoint is validated at startup from trusted operator configuration.
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, v.endpoint, nil)
 	if err != nil {
 		return "", ErrUnavailable
@@ -158,7 +161,6 @@ func (v *Verifier) Verify(ctx context.Context, headers []string) (string, error)
 	request.Header.Set("Authorization", "Bearer "+match[1])
 	request.Header.Set("apikey", v.publicKey)
 	request.Header.Set("Accept", "application/json")
-	//nolint:gosec // G704: this client uses the configured Auth endpoint and never follows redirects.
 	response, err := v.client.Do(request)
 	if err != nil {
 		return "", ErrUnavailable

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -92,7 +91,7 @@ func TestAPISecurityHeaders(t *testing.T) {
 		Logger:     slog.New(slog.DiscardHandler),
 		RateLimits: &RateLimits{IP: NewRateLimiter(RateRule{PerMinute: 1, Burst: 1}, 1, nil)},
 		VerifySession: func(context.Context, []string) (string, error) {
-			return "", fmt.Errorf("fixture")
+			return "", errors.New("fixture")
 		},
 	}).Routes()
 	for _, tc := range []struct {
