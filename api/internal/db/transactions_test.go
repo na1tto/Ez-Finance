@@ -143,8 +143,10 @@ func TestMutationsRecordReceipts(t *testing.T) {
 				if tc.want == nil && (lookupErr != nil || lookup != receipt) {
 					t.Fatalf("GetOperationReceipt() = %+v, %v", lookup, lookupErr)
 				}
-				if _, replayErr := store.DeleteTransaction(context.Background(), fixtureSubject, op); !errors.Is(replayErr, finance.ErrOperationConflict) {
-					t.Fatalf("operation replay error = %v, want conflict", replayErr)
+				_, replayErr := store.DeleteTransaction(context.Background(), fixtureSubject, op)
+				// A missing row is certain: nothing changed, so the operation ID is free again.
+				if released := !errors.Is(replayErr, finance.ErrOperationConflict); released != errors.Is(tc.want, finance.ErrTransactionNotFound) {
+					t.Fatalf("operation replay error = %v after %v", replayErr, tc.want)
 				}
 			})
 		}
