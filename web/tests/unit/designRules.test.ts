@@ -1,5 +1,5 @@
 // @vitest-environment node
-// As regras "Nunca" de docs/contexto/DESIGN.md precisam falhar de verdade: aqui o ESLint do projeto
+// As regras negativas do sistema visual precisam falhar de verdade: aqui o ESLint do projeto
 // roda sobre classes proibidas e permitidas, e o tema é conferido por camada.
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -8,8 +8,14 @@ import { expect, it } from 'vitest'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
-async function rejected(classes: string[]) {
-  const code = classes.map((name, index) => `export const c${String(index)} = '${name}'`).join('\n')
+const rejected = (classes: string[]) =>
+  rejectedCode(
+    classes,
+    classes.map(name => `'${name}'`),
+  )
+
+async function rejectedCode(classes: string[], expressions = classes) {
+  const code = expressions.map((value, index) => `export const c${String(index)} = ${value}`).join('\n')
   const [result] = await new ESLint({ cwd: root }).lintText(code, { filePath: `${root}src/ui/classes.ts` })
   const lines = result?.messages.filter(({ ruleId }) => ruleId === 'no-restricted-syntax').map(({ line }) => line)
   return classes.filter((_, index) => lines?.includes(index + 1))
@@ -47,6 +53,47 @@ it('o lint recusa cada classe proibida e aceita as do sistema', async () => {
   expect(await rejected(forbidden)).toEqual(forbidden)
   expect(await rejected(allowed)).toEqual([])
 }, 30_000)
+
+it('o lint recusa classe interpolada e resposta de rede sem schema', async () => {
+  const refused = [
+    '(tone: string) => `bg-${tone}`',
+    '(size: string) => `flex sm:gap-${size}`',
+    'async (r: Response) => (await r.json()) as { id: string }',
+    '(text: string) => JSON.parse(text) as { id: string }',
+  ]
+  const accepted = [
+    '(id: string) => `entry-${id}`',
+    '(extra: string) => `flex gap-2 ${extra}`',
+    'async (r: Response) => (await r.json()) as unknown',
+  ]
+  expect(await rejectedCode(refused)).toEqual(refused)
+  expect(await rejectedCode(accepted)).toEqual([])
+}, 30_000)
+
+it('o Tailwind varre todo TS e TSX de web/src', async () => {
+  const css = await readFile(`${root}src/styles/index.css`, 'utf8')
+  for (const glob of ['../**/*.ts', '../**/*.tsx']) expect(css).toContain(`@source "${glob}";`)
+})
+
+// Papel novo entra em um par de tests/e2e/visual-contrast.mjs ou aqui, com o motivo de não precisar.
+const withoutContrastPair = [
+  '--surface-disabled', // controle indisponível é isento na WCAG 1.4.3
+  '--surface-backdrop', // véu atrás do diálogo, sem conteúdo
+  '--border-subtle', // filete decorativo
+  '--border-panel', // filete decorativo
+  '--border-accent', // mesmo valor cru de text-accent, já testado a 4,5:1
+  '--border-selected', // reforço de aria-pressed e do rótulo
+  '--border-danger', // o texto do erro carrega a informação
+  '--balance-ring', // decorativo
+]
+it('todo papel de cor tem par de contraste ou isenção explicada', async () => {
+  const css = await readFile(`${root}src/styles/theme.css`, 'utf8')
+  const pairs = await readFile(`${root}tests/e2e/visual-contrast.mjs`, 'utf8')
+  const roles = [...css.matchAll(/^\s*--((?!art-)[\w-]+): (?:var\(--raw-|color-mix)/gm)].map(([, name = '']) => name)
+  const tested = new Set(pairs.match(/[a-z]+(?:-[a-z]+)*/g))
+  expect(roles.length).toBeGreaterThan(0)
+  expect(roles.filter(name => !tested.has(name)).map(name => `--${name}`)).toEqual(withoutContrastPair)
+})
 
 it('theme.css separa valores crus de papéis', async () => {
   const css = (await readFile(`${root}src/styles/theme.css`, 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')

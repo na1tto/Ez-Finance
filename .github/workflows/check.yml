@@ -198,6 +198,21 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: npm run lint:commits -- --from "$(git merge-base "$BASE" "$HEAD")" --to "$HEAD"
 
+  # Sempre, como secrets e commits: link quebrado e pasta fora da estrutura também entram por PR só de documentação.
+  structure:
+    name: Estrutura do repositório
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.18.0'
+      - run: node scripts/check-structure.mjs
+
   windows:
     name: Windows / ${{ matrix.task }}
     needs: changes
@@ -279,7 +294,7 @@ jobs:
   # Único check exigido pela main. Job pulado conta como sucesso, porque quem decide
   # pular é o changes; se o próprio changes falhar, o gate falha.
   ci-ok:
-    needs: [changes, go, web, web-browser, repo, windows, security, secrets, container, commits]
+    needs: [changes, go, web, web-browser, repo, windows, security, secrets, container, commits, structure]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

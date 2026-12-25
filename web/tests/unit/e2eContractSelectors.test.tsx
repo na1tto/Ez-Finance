@@ -29,7 +29,7 @@ type Contract = {
 const contractPath = '../e2e/selectors.mjs'
 const { ids, selectors, entrySelector, categorySelector } = (await import(contractPath)) as Contract
 
-// Contrato offline com as jornadas Playwright (AGENTS.md, regra 6): se a UI perder um destes seletores,
+// Contrato offline com as jornadas Playwright: se a UI perder um destes seletores,
 // o `make check` falha sem precisar de Docker nem do Supabase local.
 const session = vi.hoisted(() => ({ signedIn: false }))
 

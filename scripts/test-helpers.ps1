@@ -185,5 +185,7 @@ Assert-True ((Get-LocalExecutableName 'api' $false) -ceq 'api') 'Linux binary na
     } finally { $env:EZ_WEB_TEST_STAGE2 = $priorStage }
 }
 Write-Host "OK: $script:passed PowerShell helper assertions (offline; no stack changes)."
-& node --test (Join-Path $PSScriptRoot 'smoke-http.test.mjs') (Join-Path $PSScriptRoot 'browser-local.test.mjs') (Join-Path $PSScriptRoot 'smoke-container.test.mjs') (Join-Path $PSScriptRoot 'ci-changes.test.mjs')
+# Todo *.test.mjs entra sozinho: uma lista à mão já deixou testes fora do gate.
+$nodeTests = @('scripts', '.claude/hooks' | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $script:RepoRoot $_) -File -Filter '*.test.mjs' } | ForEach-Object FullName)
+& node --test @nodeTests
 if ($LASTEXITCODE -ne 0) { throw 'Node helper tests failed.' }

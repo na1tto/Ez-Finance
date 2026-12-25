@@ -31,7 +31,7 @@ const colorRules = [
   { selector: `TemplateElement[value.raw=${colorLiteral}]`, message: colorMessage },
 ]
 
-// Regras negativas do sistema visual (docs/contexto/DESIGN.md, "Nunca"): cada uma é uma busca, não um julgamento.
+// Regras negativas do sistema visual: cada uma é uma busca, não um julgamento.
 const never = [
   [
     /--raw-|(?<![\w-])(bg|text|border|fill|stroke|outline|ring|decoration|divide|accent|from|via|to)-(white|black|[a-z]+-\d{2,3})(?![\w-])/,
@@ -55,6 +55,25 @@ const designRules = never.flatMap(([pattern, message]) => [
   { selector: `TemplateElement[value.raw=${pattern}]`, message },
 ])
 
+// O Tailwind só encontra classes escritas por inteiro: `bg-${cor}` some do CSS sem erro.
+const splitClass =
+  '/(?<![\\w-])(bg|text|border|fill|stroke|outline|ring|decoration|divide|from|via|to|rounded|type|font|p[xytbse]?|m[xytbse]?|gap|space-[xy]|w|h|size|min-w|max-w|min-h|max-h|grid-cols|col-span|opacity)-[[(]?$/'
+const splitClassRules = [
+  {
+    selector: `TemplateElement[tail=false][value.raw=${splitClass}]`,
+    message: 'Escreva a classe inteira: o Tailwind não gera classes montadas por interpolação.',
+  },
+]
+
+// Resposta de rede vira tipo só depois do schema (valibot); `as` pularia a validação.
+const parsedCall =
+  "CallExpression:matches([callee.property.name='json'], [callee.object.name='JSON'][callee.property.name='parse'])"
+const schemaMessage = 'Valide com um schema valibot (ver finance/apiSchemas.ts) em vez de afirmar o tipo.'
+const schemaRules = ['', 'AwaitExpression > '].map(prefix => ({
+  selector: `TSAsExpression[typeAnnotation.type!='TSUnknownKeyword'] > ${prefix}${parsedCall}`,
+  message: schemaMessage,
+}))
+
 // Toda leitura da URL atual passa por routes.ts.
 const urlMessage = 'Leia a URL só em routes.ts.'
 const urlParts = '/^(href|pathname|search|hash)$/'
@@ -62,6 +81,8 @@ const urlRules = [
   { selector: `MemberExpression[object.name='location'][property.name=${urlParts}]`, message: urlMessage },
   { selector: `MemberExpression[object.property.name='location'][property.name=${urlParts}]`, message: urlMessage },
 ]
+
+const sourceRules = [...colorRules, ...designRules, ...splitClassRules, ...schemaRules]
 
 export default tseslint.config(
   {
@@ -102,12 +123,12 @@ export default tseslint.config(
       'no-console': 'error',
       // Estilo: números e booleanos em template literal são intencionais nas mensagens e classes.
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true, allowBoolean: true }],
-      'no-restricted-syntax': ['error', ...colorRules, ...designRules, ...urlRules],
+      'no-restricted-syntax': ['error', ...sourceRules, ...urlRules],
     },
   },
   {
     files: ['src/routes.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...colorRules, ...designRules] },
+    rules: { 'no-restricted-syntax': ['error', ...sourceRules] },
   },
   {
     files: ['src/ui/**/*.{ts,tsx}'],

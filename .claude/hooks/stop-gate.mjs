@@ -1,7 +1,8 @@
 // Stop: roda o gate rápido só do que mudou na árvore de trabalho e devolve as falhas ao agente.
 // web/ → format:check, lint, tsc e vitest (sem cobertura nem build; o `make ci-web` completo é o gate final).
 // api/ .go → gofmt -l e go vet/test. contracts/scripts/supabase/.claude/hooks → scripts/check-repo.ps1.
-// Sem mudanças relevantes, sai na hora. Para não prender o agente em laço, se o gate já falhou
+// Qualquer arquivo → scripts/check-structure.mjs (pastas, nomes, links, manifesto SQL).
+// Sem mudanças, sai na hora. Para não prender o agente em laço, se o gate já falhou
 // para exatamente este mesmo estado da árvore, deixa parar (o agente não mudou nada desde então).
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -68,8 +69,9 @@ async function main() {
 
   const status = run('git', ['-c', 'core.quotepath=false', 'status', '--porcelain', '--untracked-files=all'], root)
   if (status.status !== 0) process.exit(0)
-  const { web, go, repo } = classifyChangedFiles(parseStatus(status.stdout).map(entry => entry.file))
-  if (!web && !repo && go.length === 0) process.exit(0)
+  const changed = parseStatus(status.stdout).map(entry => entry.file)
+  if (changed.length === 0) process.exit(0)
+  const { web, go, repo } = classifyChangedFiles(changed)
 
   const diff = run('git', ['diff', 'HEAD'], root).stdout
   const fingerprint = computeFingerprint(root, status.stdout, diff)
@@ -79,6 +81,8 @@ async function main() {
   if (input?.stop_hook_active && existsSync(marker) && readFileSync(marker, 'utf8') === fingerprint) process.exit(0)
 
   const failures = []
+  const structure = run(process.execPath, ['scripts/check-structure.mjs'], root)
+  if (structure.status !== 0) failures.push(formatFailure(structure.output))
   if (web) {
     for (const [command, args] of WEB_STEPS) {
       const result = run(command, args, root)

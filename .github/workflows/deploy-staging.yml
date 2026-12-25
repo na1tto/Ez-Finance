@@ -1,7 +1,7 @@
 name: Deploy staging
 
 # Publica a main em staging depois de cada Check verde, sem aprovação manual. Produção é
-# outro workflow (deploy-production.yml), disparado à mão. Roteiro e rollback em docs/contexto/CI.md.
+# outro workflow (deploy-production.yml), disparado à mão.
 # Pula a publicação quando nada do que vai para a imagem ou para o banco mudou desde o último
 # deploy concluído, e pula as migrations quando supabase/migrations/ não mudou (ver
 # scripts/ci-changes.mjs). O disparo manual sempre publica; `force_migrations` força as migrations.

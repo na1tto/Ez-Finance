@@ -46,7 +46,7 @@ make migrate-up
 
 A configuração e o histórico SQL ficam em `supabase/`. O projeto é **`ez-finance-go`**, independente do projeto antigo `ez-finance`: API/Auth `55321`, PostgreSQL `55322`, Studio `55323`. No Studio (`http://127.0.0.1:55323`), crie e confirme uma conta **fictícia** em **Authentication → Users**. Os launchers obtêm a chave pública local automaticamente; não é necessário copiar chaves ou criar `.env`. Não publique a saída completa do CLI: ela pode conter credenciais administrativas locais.
 
-> **Já tem uma base com dados?** Não use este fluxo como atualização automática. Leia [adoção de base existente](docs/adocao-base-existente.md) antes de iniciar ou aplicar migrations. Não há reset implícito.
+> **Já tem uma base com dados?** Não use este fluxo como atualização automática. Compare o schema e o histórico de migrations numa cópia isolada, com backup restaurável, antes de aplicar qualquer coisa. Não há reset implícito.
 
 **3. Iniciar a API**, em outro terminal na raiz:
 
@@ -62,7 +62,7 @@ O launcher usa o banco local `supabase_db_ez-finance-go`, cria um login dedicado
 make web
 ```
 
-Abra `http://127.0.0.1:5173`, entre com a conta fictícia e crie um lançamento no mês selecionado. O Vite encaminha `/v1` à API Go. Para executar Vite sem o launcher, use `web/.env.example` como modelo de `web/.env.local` e informe somente a chave pública local. Para provas automáticas com fixtures e Chromium, consulte [Desenvolvimento](docs/desenvolvimento.md).
+Abra `http://127.0.0.1:5173`, entre com a conta fictícia e crie um lançamento no mês selecionado. O Vite encaminha `/v1` à API Go. Para executar Vite sem o launcher, use `web/.env.example` como modelo de `web/.env.local` e informe somente a chave pública local. `make help` lista as provas automáticas.
 
 ## 02 · Tecnologias e arquitetura
 
@@ -80,7 +80,7 @@ Abra `http://127.0.0.1:5173`, entre com a conta fictícia e crie um lançamento 
 | `scripts/` | Launchers PowerShell da stack local e runners de integração. |
 | `contracts/` | Especificação OpenAPI. |
 
-Para entender como as camadas se encaixam, consulte o [visão geral da arquitetura](docs/contexto/ARCHITECTURE.md). Para acompanhar o fluxo atual de uma requisição, consulte o [índice de rotas, handlers, stores e testes da API](docs/arquitetura-api.md#composição-e-rotas).
+Para acompanhar uma requisição, comece por [`routes.go`](api/internal/httpapi/routes.go); na web, por [`FinanceScreen.tsx`](web/src/finance/FinanceScreen.tsx).
 
 ## 03 · Configuração
 
@@ -123,7 +123,7 @@ curl.exe -i http://127.0.0.1:5173/v1/ready
 
 ## 06 · Limitações
 
-- O login usa e-mail e senha. O cadastro é um piloto local com confirmação por e-mail no Mailpit. OAuth, recuperação de senha e tela de conta seguem fora do escopo. Veja o [guia do cadastro local](docs/desenvolvimento.md#cadastro-local-com-confirmação-real).
+- O login usa e-mail e senha. O cadastro é um piloto local com confirmação por e-mail no Mailpit. OAuth, recuperação de senha e tela de conta seguem fora do escopo. `make test-signup` prova a jornada numa stack descartável.
 - O resumo mensal inclui um gráfico de fluxo de caixa.
 - A consulta mensal não pagina. Lista e totais vêm do mesmo recorte autorizado.
 - Rascunhos não sobrevivem a recarregamento. Comprovantes de PUT e DELETE ficam no processo por dez minutos, com limite de 4.096 operações; reinício ou expiração podem deixar a confirmação inconclusiva.
@@ -152,17 +152,9 @@ No GitHub, cada pull request para a `main` passa por:
 
 - **[Check](.github/workflows/check.yml)**: jobs `go`, `web`, `repo` (com actionlint, PSScriptAnalyzer e `oasdiff` contra a `main`), `commits` (commitlint nas mensagens do PR), `windows`, `security`, `secrets` (gitleaks) e `container` (smoke da imagem de deploy). O job `ci-ok` agrega todos e é o único check exigido pela proteção da `main`.
 - **[CodeQL](.github/workflows/codeql.yml)**: Go, TypeScript e workflows, com a suíte `security-and-quality`. Alertas altos bloqueiam o merge.
-- **[Deploy staging](.github/workflows/deploy-staging.yml)** e **[Deploy production](.github/workflows/deploy-production.yml)**: depois de cada Check verde na `main`, publica no Cloud Run em staging; produção é disparada à mão, com aprovação, para um commit já publicado em staging. As migrations só rodam quando `supabase/migrations/` mudou. Ver [CI](docs/contexto/CI.md#deploy).
+- **[Deploy staging](.github/workflows/deploy-staging.yml)** e **[Deploy production](.github/workflows/deploy-production.yml)**: depois de cada Check verde na `main`, publica no Cloud Run em staging; produção é disparada à mão, com aprovação, para um commit já publicado em staging. As migrations só rodam quando `supabase/migrations/` mudou.
 - **[Integração local](.github/workflows/integration.yml)**: sobe o Supabase no runner e roda pgTAP, integração Go, smoke e as jornadas Playwright. Roda toda noite e sob demanda; ainda não bloqueia o merge.
 
 A `main` não aceita push direto nem force push: toda mudança entra por PR com `ci-ok` verde e mensagens no padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/). O [Dependabot](.github/dependabot.yml) abre atualizações semanais; patch e minor vêm agrupados e cada major chega em PR próprio. O CLI do Supabase é atualizado à mão.
 
 Com a stack local já iniciada, as provas explícitas são `make test-sql`, `make integration`, `make smoke` e `make test-web` (Chromium precisa ser instalado uma vez). Os runners usam contas fictícias e removem suas próprias fixtures. Não execute contra uma base com dados sem revisão. Agentes de IA seguem as regras de [AGENTS.md](AGENTS.md).
-
-- [Guia de desenvolvimento e comandos](docs/desenvolvimento.md)
-- [CI, integração e deploy](docs/contexto/CI.md)
-- [Visão geral da arquitetura](docs/contexto/ARCHITECTURE.md)
-- [Arquitetura e fronteiras da API](docs/arquitetura-api.md)
-- [Proposta e comparação com Go-Social](docs/historico/fundacao-engenharia.md)
-- [Adoção segura de bases existentes](docs/adocao-base-existente.md)
-- [Relatório histórico de prova da fundação](docs/historico/prova-fundacao-engenharia.md)
