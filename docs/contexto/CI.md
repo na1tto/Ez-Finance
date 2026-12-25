@@ -193,7 +193,7 @@ A conta de deploy continua única, com as mesmas variáveis de repositório.
    gcloud iam service-accounts get-iam-policy <valor de DEPLOY_SERVICE_ACCOUNT>
    ```
 
-   *Verifique:* só o repositório `na1tto/Ez-Finance` entra, e só nos environments `staging` e `production` (assunto `repo:na1tto/Ez-Finance:environment:<ambiente>`). Não pode haver `principalSet` que libere o pool inteiro ou qualquer branch. **A confirmar:** o formato atual do assunto emitido pelo GitHub para este repositório.
+   *Verifique:* só o repositório `na1tto/Ez-Finance` entra, e só nos environments `staging` e `production`, usando o assunto imutável emitido pelo GitHub (`repo:na1tto@133920450/Ez-Finance@1480178156:environment:<ambiente>`, confirmado via API OIDC em 2026-12-25). Não pode haver `principalSet` que libere o pool inteiro ou qualquer branch.
 
 ### Supabase (projetos de staging e produção)
 
@@ -201,12 +201,12 @@ A conta de deploy continua única, com as mesmas variáveis de repositório.
    - **Data API:** desligar (a API fala direto com o PostgreSQL). *Verifique:* login continua funcionando e `https://<ref>.supabase.co/rest/v1/` não devolve dados.
    - **Authentication → cadastro:** "Allow new users to sign up" desligado. *Verifique:* tentar cadastrar um e-mail novo é recusado.
    - **Authentication → e-mail:** ligar "Secure password change" (**a confirmar** o nome) e, se o painel oferecer, exigir a senha atual para trocar de senha (**a confirmar** se existe). *Verifique:* a opção continua ligada ao recarregar a página.
-   - **Senhas vazadas:** ligar a proteção contra senhas vazadas. **A confirmar:** disponibilidade no plano Free; se não houver, registre em Limites atuais.
+   - **Senhas vazadas:** ligar a proteção contra senhas vazadas, se o plano oferecer (indisponível no plano Free atual; registrado em Limites atuais).
    - **Database → SSL:** ligar "Enforce SSL on incoming connections". *Verifique:* `/v1/ready` segue 200.
 
 7. **Antes de dados reais**, repita o passo 6 sempre que criar um projeto novo.
 
-8. **Template de confirmação (só depois de publicar a web que lê o fragmento).** Em Authentication → Email Templates → Confirm signup, o link deve ser `{{ .SiteURL }}/auth/callback#token_hash={{ .TokenHash }}&type=email`. Antes dessa publicação, a web no ar só lê a forma com `?`. *Verifique:* o link recebido numa conta de teste tem `#` e confirma o cadastro.
+8. **Template de confirmação (após publicar a web que lê o fragmento e configurar SMTP próprio).** Em Authentication → Email Templates → Confirm signup, o link deve ser `{{ .SiteURL }}/auth/callback#token_hash={{ .TokenHash }}&type=email`. Sem SMTP personalizado, o Supabase mantém o template padrão (registrado em Limites atuais). *Verifique:* o link recebido numa conta de teste tem `#` e confirma o cadastro.
 
 ### GitHub
 
@@ -221,3 +221,5 @@ A conta de deploy continua única, com as mesmas variáveis de repositório.
 - O smoke de deploy cobre roteamento e prontidão, não fluxos financeiros com contas.
 - Conta de deploy única por decisão do dono (2026-12-21); a aprovação de production existe só no GitHub, não no GCP.
 - Não há backup automatizado do banco hospedado.
+- Proteção contra senhas vazadas do Supabase Auth indisponível no plano Free (conferido em 2026-12-25).
+- Template `Confirm signup` permanece no modo padrão do Supabase enquanto não há SMTP personalizado configurado; sem impacto com o cadastro aberto desligado, e a web aceita o token na query de forma transitória até configurar SMTP e aplicar o passo 8.
