@@ -46,7 +46,7 @@ make migrate-up
 
 A configuração e o histórico SQL ficam em `supabase/`. O projeto é **`ez-finance-go`**, independente do projeto antigo `ez-finance`: API/Auth `55321`, PostgreSQL `55322`, Studio `55323`. No Studio (`http://127.0.0.1:55323`), crie e confirme uma conta **fictícia** em **Authentication → Users**. Os launchers obtêm a chave pública local automaticamente; não é necessário copiar chaves ou criar `.env`. Não publique a saída completa do CLI: ela pode conter credenciais administrativas locais.
 
-> **Já tem uma base com dados?** Não use este fluxo como atualização automática. Compare o schema e o histórico de migrations numa cópia isolada, com backup restaurável, antes de aplicar qualquer coisa. Não há reset implícito.
+> **Já tem uma base com dados?** Não use este fluxo como atualização automática. Siga o [roteiro de adoção](docs/contexto/CI.md#adotar-uma-base-que-já-tem-dados) antes de iniciar ou aplicar migrations. Não há reset implícito.
 
 **3. Iniciar a API**, em outro terminal na raiz:
 
@@ -158,3 +158,6 @@ No GitHub, cada pull request para a `main` passa por:
 A `main` não aceita push direto nem force push: toda mudança entra por PR com `ci-ok` verde e mensagens no padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/). O [Dependabot](.github/dependabot.yml) abre atualizações semanais; patch e minor vêm agrupados e cada major chega em PR próprio. O CLI do Supabase é atualizado à mão.
 
 Com a stack local já iniciada, as provas explícitas são `make test-sql`, `make integration`, `make smoke` e `make test-web` (Chromium precisa ser instalado uma vez). Os runners usam contas fictícias e removem suas próprias fixtures. Não execute contra uma base com dados sem revisão. Agentes de IA seguem as regras de [AGENTS.md](AGENTS.md).
+
+- [Deploy, rollback e adoção de base existente](docs/contexto/CI.md)
+- [Telas desenhadas e ainda não implementadas](docs/propostas/telas.md)

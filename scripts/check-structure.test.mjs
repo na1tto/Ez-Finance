@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  checkBudget,
   checkFolders,
   checkLegacyValues,
   checkLinks,
   checkNames,
   checkSqlManifest,
+  instructionBudget,
 } from './check-structure.mjs'
 
 test('pastas: recusa camada nova e aceita as existentes', () => {
@@ -43,4 +45,9 @@ test('links: arquivo ausente falha; URL, âncora e bloco de código não contam'
   assert.deepEqual(checkLinks('README.md', '[a](docs/a.md#x) [b](https://x.test/y) [c](#z)\n```\n[d](nada.md)\n```', exists), [])
   assert.equal(checkLinks('docs/a.md', '[b](../README.md)', exists).length, 1)
   assert.equal(checkLinks('web/src/x.ts', '// ver docs/contexto/B.md', exists).length, 1)
+})
+
+test('AGENTS.md: passa no limite e falha um byte acima', () => {
+  assert.deepEqual(checkBudget('a'.repeat(instructionBudget)), [])
+  assert.equal(checkBudget('a'.repeat(instructionBudget + 1)).length, 1)
 })

@@ -1,5 +1,5 @@
 // Regras do repositório que nenhum linter de linguagem enxerga: pastas, nomes, manifesto SQL, valores legados,
-// e links de documentação. Sem dependências; roda no Stop, no
+// links de documentação e o tamanho das instruções dos agentes. Sem dependências; roda no Stop, no
 // `make check` e em todo PR (job `structure`), inclusive nos que só mudam documentação.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -19,6 +19,9 @@ const legacyValues = {
   'api/internal/db/identity_integration_test.go': ['ez_rls_probe', 'EZ_RLS_PASSWORD'],
   'api/internal/integration/probe_helpers_integration_test.go': ['ez_expenses_probe'],
 }
+
+// O que entra aqui é pago em toda sessão. Antes de aumentar, veja se a regra cabe num lint ou teste.
+export const instructionBudget = 2048
 
 export function checkFolders(files) {
   const errors = []
@@ -71,6 +74,13 @@ export function checkLinks(file, text, exists) {
   return [...new Set(targets)].filter(target => !exists(target)).map(target => `${file}: referência quebrada para ${target}`)
 }
 
+export function checkBudget(text) {
+  const bytes = Buffer.byteLength(text.replaceAll('\r\n', '\n'))
+  return bytes > instructionBudget
+    ? [`AGENTS.md: ${bytes} bytes, limite ${instructionBudget}. Troque prosa por lint ou teste antes de aumentar o limite.`]
+    : []
+}
+
 function main() {
   const root = fileURLToPath(new URL('../', import.meta.url))
   const git = spawnSync('git', ['-c', 'core.quotepath=false', 'ls-files', '--cached', '--others', '--exclude-standard'], {
@@ -90,6 +100,7 @@ function main() {
     ...checkSqlManifest(files, read('supabase/SHA256SUMS') ?? ''),
     ...checkLegacyValues(read),
     ...linked.flatMap(file => checkLinks(file, read(file), exists)),
+    ...checkBudget(read('AGENTS.md') ?? ''),
   ]
   if (errors.length) {
     console.error(`Estrutura do repositório:\n${errors.map(error => `  ${error}`).join('\n')}`)
