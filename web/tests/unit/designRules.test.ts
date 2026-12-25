@@ -18,9 +18,9 @@ const rejected = (classes: string[]) =>
     classes.map(name => `'${name}'`),
   )
 
-async function rejectedCode(classes: string[], expressions = classes) {
+async function rejectedCode(classes: string[], expressions = classes, file = 'ui/Icon.tsx') {
   const code = expressions.map((value, index) => `export const c${String(index)} = ${value}`).join('\n')
-  const [result] = await eslint.lintText(code, { filePath: `${root}src/ui/classes.ts` })
+  const [result] = await eslint.lintText(code, { filePath: `${root}src/${file}` })
   const lines = result?.messages.filter(({ ruleId }) => ruleId === 'no-restricted-syntax').map(({ line }) => line)
   return classes.filter((_, index) => lines?.includes(index + 1))
 }
@@ -42,6 +42,16 @@ const forbidden = [
   'rounded-xl',
   'rounded-t-2xl',
   'rounded-[6px]',
+  'bg-linear-to-r',
+  'bg-gradient-to-r',
+  'truncate',
+  'line-clamp-2',
+  'uppercase',
+  'shadow-lg',
+  'sm:drop-shadow-md',
+  'bg-(--surface-accent)',
+  'bg-(--surface-danger-strong)',
+  'text-(--text-logo)',
 ]
 const allowed = [
   'bg-(--surface-raised) text-(--text-muted)',
@@ -51,6 +61,7 @@ const allowed = [
   'mx-auto mt-auto',
   'rounded-lg rounded-t-sm rounded-b-none',
   'Lançamentos do período',
+  'group-aria-[current=page]:bg-(--surface-accent)',
 ]
 
 it(
@@ -81,6 +92,48 @@ it(
   },
   lintTimeout,
 )
+
+it(
+  'classe com dono só passa no arquivo dela',
+  async () => {
+    const owners = [
+      ['shadow-lg', 'ui/Toast.tsx'],
+      ['bg-(--surface-accent)', 'ui/classes.ts'],
+      ['text-(--text-logo)', 'ui/Brand.tsx'],
+    ] as const
+    for (const [name, file] of owners) {
+      expect(await rejectedCode([name, 'text-sm'], [`'${name}'`, "'text-sm'"], file)).toEqual(['text-sm'])
+    }
+  },
+  lintTimeout,
+)
+
+it(
+  'o lint recusa botão e campo sem as classes do sistema',
+  async () => {
+    const refused = [
+      '() => <button type="button">Salvar</button>',
+      '() => <input type="text" />',
+      '() => <select className="mt-2" />',
+    ]
+    const accepted = [
+      '(primary: string) => <button type="button" className={primary}>Salvar</button>',
+      '(field: string) => <input type="text" className={`${field} mt-0`} />',
+      '(props: object) => <select {...props} />',
+      '() => <input type="radio" className="peer sr-only" />',
+    ]
+    expect(await rejectedCode(refused)).toEqual(refused)
+    expect(await rejectedCode(accepted)).toEqual([])
+  },
+  lintTimeout,
+)
+
+it('o tema tem um só gradiente, o do saldo', async () => {
+  const css = await readFile(`${root}src/styles/theme.css`, 'utf8')
+  expect(css.match(/gradient\([^;]*/g)).toEqual([
+    'gradient(112deg, var(--balance-fill-start), var(--balance-fill-end))',
+  ])
+})
 
 it('o Tailwind varre todo TS e TSX de web/src', async () => {
   const css = await readFile(`${root}src/styles/index.css`, 'utf8')

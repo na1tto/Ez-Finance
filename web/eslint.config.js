@@ -49,11 +49,58 @@ const never = [
     /(?<![\w-])rounded-(?!([trblse]{1,2}-)?(none|xs|sm|lg|full)(?![\w-]))[\w[(]/,
     'Nunca raio fora da escala: xs (controle), sm (marca), lg (painel) ou full.',
   ],
+  [
+    /(?<![\w-])bg-(gradient|linear|radial|conic)(?![\w])|(linear|radial|conic)-gradient\(/,
+    'O único gradiente é o do saldo (balance-surface, em styles/theme.css).',
+  ],
+  [
+    /(?<![\w-])(truncate|text-ellipsis|line-clamp-[\w[(]+)(?![\w-])/,
+    'Nunca corte valor ou descrição: deixe quebrar com [overflow-wrap:anywhere].',
+  ],
+  [/(?<![\w-])uppercase(?![\w-])/, 'Caixa alta só pelo degrau type-caps.'],
 ]
-const designRules = never.flatMap(([pattern, message]) => [
+const classRules = ([pattern, message]) => [
   { selector: `Literal[value=${pattern}]`, message },
   { selector: `TemplateElement[value.raw=${pattern}]`, message },
-])
+]
+const designRules = never.flatMap(classRules)
+
+// Classes com dono: só os arquivos listados podem escrevê-las.
+const owned = [
+  {
+    files: ['src/ui/Toast.tsx', 'src/finance/editor/ConfirmDialog.tsx', 'src/finance/editor/TransactionEditor.tsx'],
+    rules: classRules([
+      /(?<![\w-])(drop-|inset-)?shadow(-[\w[(]|(?![\w-]))/,
+      'Sombra só em diálogo e toast; separe painéis e listas por filete ou preenchimento.',
+    ]),
+  },
+  {
+    files: ['src/ui/classes.ts'],
+    rules: classRules([
+      /(?<![\w:-])bg-\(--surface-(accent|danger-strong)\)/,
+      'Ação cheia vem de ui/classes.ts: use primary ou destructive.',
+    ]),
+  },
+  {
+    files: ['src/ui/Brand.tsx'],
+    rules: classRules([/(?<![\w-])text-\(--text-logo\)/, 'Lima é só do monograma (ui/Brand.tsx), nunca texto comum.']),
+  },
+]
+
+// Controle sem as classes do sistema sai com a aparência do navegador.
+const controlRules = [
+  {
+    selector: "JSXOpeningElement[name.name='button']:not(:has(JSXAttribute[name.name='className']))",
+    message: 'Botão usa uma classe de ui/classes.ts (primary, secondary, destructive, textAction).',
+  },
+  {
+    selector:
+      'JSXOpeningElement[name.name=/^(input|select|textarea)$/]:not(:has(JSXSpreadAttribute))' +
+      ":not(:has(JSXAttribute[name.name='className'] Identifier[name='field']))" +
+      ":not(:has(JSXAttribute[name.name='type'] Literal[value=/^(radio|checkbox|hidden)$/]))",
+    message: 'Campo usa a classe field de ui/classes.ts.',
+  },
+]
 
 // O Tailwind só encontra classes escritas por inteiro: `bg-${cor}` some do CSS sem erro.
 const splitClass =
@@ -82,7 +129,8 @@ const urlRules = [
   { selector: `MemberExpression[object.property.name='location'][property.name=${urlParts}]`, message: urlMessage },
 ]
 
-const sourceRules = [...colorRules, ...designRules, ...splitClassRules, ...schemaRules]
+const commonRules = [...colorRules, ...designRules, ...controlRules, ...splitClassRules, ...schemaRules]
+const sourceRules = [...commonRules, ...owned.flatMap(({ rules }) => rules)]
 
 export default tseslint.config(
   {
@@ -130,6 +178,10 @@ export default tseslint.config(
     files: ['src/routes.ts'],
     rules: { 'no-restricted-syntax': ['error', ...sourceRules] },
   },
+  ...owned.map(({ files, rules }) => ({
+    files,
+    rules: { 'no-restricted-syntax': ['error', ...sourceRules.filter(rule => !rules.includes(rule)), ...urlRules] },
+  })),
   {
     files: ['src/ui/**/*.{ts,tsx}'],
     rules: { 'no-restricted-imports': ['error', areaImports] },
