@@ -161,5 +161,6 @@ A `main` não aceita push direto nem force push: toda mudança entra por PR com 
 Com a stack local já iniciada, as provas explícitas são `make test-sql`, `make integration`, `make smoke` e `make test-web` (Chromium precisa ser instalado uma vez). Os runners usam contas fictícias e removem suas próprias fixtures. Não execute contra uma base com dados sem revisão. Agentes de IA seguem as regras de [AGENTS.md](AGENTS.md).
 
 - [Deploy, rollback e adoção de base existente](docs/contexto/CI.md)
+- [Identidade visual](docs/contexto/DESIGN.md)
 - [Telas desenhadas e ainda não implementadas](docs/propostas/telas.md)
 - [Regras de segurança](docs/contexto/SEGURANCA.md)
