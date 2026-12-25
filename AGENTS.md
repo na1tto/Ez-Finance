@@ -8,6 +8,7 @@ Estrutura, nomes, estilo, contraste, contrato e migrations são cobrados por lin
 
 - Faça só o que foi pedido; outros problemas vão numa lista no final.
 - Não mude o contrato HTTP sem a tarefa pedir.
+- Toda mudança em rota, banco, web, segredo, dependência ou CI segue [SEGURANCA.md](docs/contexto/SEGURANCA.md): leia a seção da área. Exceção só com aprovação do dono, registrada lá.
 - Não afrouxe teste, lint ou guarda para passar. Teste errado se corrige, com o motivo no PR.
 - Siga até abrir o PR, sem pedir confirmação a cada passo. O merge é do usuário.
 - Commits em português, no infinitivo, um por tarefa.

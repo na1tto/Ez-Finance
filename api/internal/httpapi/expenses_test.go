@@ -45,6 +45,7 @@ func TestCreateExpenseContract(t *testing.T) {
 		{name: "invalid input before store", body: `{}`, status: 400, wantCode: "invalid_input"},
 		{name: "created", body: expenseJSON, created: true, status: 201},
 		{name: "replayed", body: expenseJSON, status: 200},
+		{name: "month full", body: expenseJSON, storeErr: fmt.Errorf("creating: %w", finance.ErrMonthFull), status: 400, wantCode: "invalid_input"},
 		{name: "conflict", body: expenseJSON, storeErr: finance.ErrCreateConflict, status: 409, wantCode: "conflict"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -70,7 +71,7 @@ func TestCreateExpenseContract(t *testing.T) {
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/expenses", strings.NewReader(tc.body))
 			res := httptest.NewRecorder()
 			app.Routes().ServeHTTP(res, req)
-			if !verified || stored != (tc.status != 400 && tc.status != 401) {
+			if !verified || stored != (tc.sessionErr == nil && tc.body != `{}`) {
 				t.Errorf("verifier called=%t, store called=%t", verified, stored)
 			}
 			want := strings.TrimSuffix(expenseJSON, "}") + `,"kind":"expense"}`

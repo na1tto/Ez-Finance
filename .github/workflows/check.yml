@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.workflow }}-${{ github.ref }}
+  # Um grupo por evento: a agenda não pode cancelar o push na main, senão o deploy recusa o commit.
+  group: check-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -104,7 +105,7 @@ jobs:
           node-version: '22.18.0'
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
+      - run: npm ci --ignore-scripts --prefix web
       - run: make ci-web
 
   web-browser:
@@ -121,7 +122,7 @@ jobs:
           node-version: '22.18.0'
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
+      - run: npm ci --ignore-scripts --prefix web
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
@@ -130,6 +131,12 @@ jobs:
         run: node web/node_modules/playwright/cli.js install --with-deps chromium
       - run: npm --prefix web run test:contrast
       - run: make test-web-signup
+      # A CSP vem da API Go, que serve o build da web nesta jornada.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - run: make test-web-csp
 
   repo:
     needs: changes
@@ -173,6 +180,7 @@ jobs:
           git show "$merge_base:contracts/openapi.yaml" > "$RUNNER_TEMP/openapi-base.yaml"
           git show "$HEAD:contracts/openapi.yaml" > "$RUNNER_TEMP/openapi-head.yaml"
           go run github.com/oasdiff/oasdiff@v1.43.0 breaking --fail-on WARN --allow-external-refs=false \
+            --err-ignore scripts/oasdiff-err-ignore.txt \
             "$RUNNER_TEMP/openapi-base.yaml" "$RUNNER_TEMP/openapi-head.yaml"
 
   # Separado do repo para rodar em todo PR, até nos que só mudam documentação.
@@ -295,7 +303,8 @@ jobs:
   # pular é o changes; se o próprio changes falhar, o gate falha.
   ci-ok:
     needs: [changes, go, web, web-browser, repo, windows, security, secrets, container, commits, structure]
-    if: always()
+    # Nunca no agendamento: ele só audita dependências, e um ci-ok dele não prova o commit.
+    if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

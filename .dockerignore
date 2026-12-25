@@ -4,6 +4,7 @@
 !api/go.sum
 !api/cmd/
 !api/internal/
+!api/certs/supabase-ca.crt
 !web/package.json
 !web/package-lock.json
 !web/index.html

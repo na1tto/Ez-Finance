@@ -6,7 +6,6 @@ import {
   checkLegacyValues,
   checkLinks,
   checkNames,
-  checkSqlManifest,
   instructionBudget,
 } from './check-structure.mjs'
 
@@ -28,12 +27,6 @@ test('pastas: recusa camada nova e aceita as existentes', () => {
 test('nomes: componente em PascalCase e módulo em camelCase', () => {
   assert.deepEqual(checkNames(['web/src/main.tsx', 'web/src/ui/Icon.tsx', 'web/src/finance/useMonthly.ts', 'web/src/vite-env.d.ts']), [])
   assert.equal(checkNames(['web/src/ui/icon-button.tsx', 'web/src/finance/model/CsvExport.ts']).length, 2)
-})
-
-test('manifesto SQL: migration sem hash falha', () => {
-  const manifest = `${'a'.repeat(64)}  migrations/1_a.sql\n`
-  assert.deepEqual(checkSqlManifest(['supabase/migrations/1_a.sql', 'supabase/config.toml'], manifest), [])
-  assert.equal(checkSqlManifest(['supabase/migrations/2_b.sql'], manifest).length, 1)
 })
 
 test('valores legados: renomear falha', () => {

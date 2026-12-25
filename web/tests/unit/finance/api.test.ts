@@ -109,8 +109,17 @@ describe('getTransaction', () => {
     expect(calls[0]?.path).toBe(`/v1/transactions/${income.id}`)
   })
 
+  it('aceita um lançamento antigo com descrição acima do teto da gravação', async () => {
+    const old = { ...income, description: 'a'.repeat(501) }
+    stubFetch(json(200, old))
+    await expect(getTransaction(access(), income.id)).resolves.toEqual(old)
+  })
+
   it.each([
     ['outro id', { ...income, id: expense.id }],
+    ['dia fora do calendário', { ...income, occurredOn: '2023-02-29' }],
+    ['valor acima do contrato', { ...income, amountCents: 100000000 }],
+    ['categoria de despesa', { ...income, categoryId: 'expense-food' }],
     ['data futura', { ...income, occurredOn: '9999-12-31' }],
     ['descrição em branco', { ...income, description: '   ' }],
   ])('rejeita lançamento com %s', async (_case, body) => {

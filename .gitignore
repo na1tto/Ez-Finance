@@ -10,6 +10,10 @@ api/cmd/api/api
 !.env.example
 !api/.env.example
 !web/.env.example
+# Credenciais e chaves nunca entram no repositório (gha-creds-*: arquivo do google-github-actions/auth).
+gha-creds-*.json
+*.pem
+*.key
 supabase/.branches/
 supabase/.temp/
 /IDEA.md

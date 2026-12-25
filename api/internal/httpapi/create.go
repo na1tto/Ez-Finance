@@ -23,7 +23,7 @@ func (h *Handler) createHandler(kind string) http.HandlerFunc {
 		if !ok {
 			return
 		}
-		input, err := decodeCreate(http.MaxBytesReader(w, r.Body, maxTransactionBody), kind, time.Now())
+		input, err := decodeCreate(limitedBody(w, r), kind, time.Now())
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "invalid_input")
 			return

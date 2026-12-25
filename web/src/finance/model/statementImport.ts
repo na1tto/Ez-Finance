@@ -1,14 +1,15 @@
 import type { Category } from './categories.ts'
 import type { OfxStatement, OfxTransaction } from './ofx.ts'
-import type { Kind } from './transaction.ts'
+import { descriptionLimit, isDescriptionTooLong, type Kind } from './transaction.ts'
 import { importNamespace, uuidV5 } from './uuid.ts'
 
-export type Blocked = 'future' | 'amount' | 'date'
+export type Blocked = 'future' | 'amount' | 'date' | 'description'
 
 export const blockedLabel: Record<Blocked, string> = {
   future: 'Data futura',
   amount: 'Valor inválido',
   date: 'Data inválida',
+  description: `Descrição longa demais (${descriptionLimit})`,
 }
 
 export type ImportRow = {
@@ -70,7 +71,9 @@ export async function buildImportRows(
         seen.set(base, ordinal + 1)
         name = `${base}:${ordinal}`
       }
-      const blocked = blockReason(occurredOn, signedCents, maximumDate)
+      const blocked =
+        blockReason(occurredOn, signedCents, maximumDate) ??
+        (isDescriptionTooLong(description) ? ('description' as const) : undefined)
       return {
         id: await uuidV5(importNamespace, name),
         kind: signedCents !== null && signedCents > 0 ? 'income' : 'expense',

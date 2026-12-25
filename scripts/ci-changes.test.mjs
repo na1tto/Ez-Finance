@@ -47,6 +47,13 @@ test('código Go de produção vai para a imagem', () => {
   )
 })
 
+test('a CSP e o servidor da web também acionam as jornadas de navegador', () => {
+  for (const file of ['api/internal/server/web_security.go', 'api/internal/server/web.go']) {
+    assert.deepEqual(classify([file]), only('go', 'web', 'windows', 'security', 'container', 'deploy'), file)
+  }
+  assert.deepEqual(classify(['api/internal/server/web_security_test.go']), only('go', 'windows'))
+})
+
 test('testes Go não reconstroem nem publicam a imagem', () => {
   assert.deepEqual(classify(['api/internal/finance/money_test.go']), only('go', 'windows'))
   assert.deepEqual(classify(['api/internal/integration/rls.go']), only('go', 'windows'))
@@ -120,4 +127,16 @@ test('o que liga tudo também liga migrations', () => {
 
 test('o resultado é a união dos arquivos', () => {
   assert.deepEqual(classify(['docs/x.md', 'contracts/openapi.yaml', 'web/tests/unit/a.test.ts']), only('go', 'repo', 'web'))
+})
+
+test('arquivo não Go embutível em api/cmd ou api/internal vai para a imagem', () => {
+  for (const file of ['api/internal/db/query.sql', 'api/cmd/api/banner.txt', 'api/internal/httpapi/modelo.md']) {
+    assert.deepEqual(classify([file]), only('go', 'container', 'deploy'), file)
+  }
+  assert.deepEqual(classify(['api/internal/integration/dados.json']), only('go', 'windows'))
+})
+
+test('a CA do banco e a varredura da imagem reconstroem o container', () => {
+  assert.deepEqual(classify(['api/certs/supabase-ca.crt']), only('container', 'deploy'))
+  assert.deepEqual(classify(['scripts/scan-image.mjs']), only('repo', 'windows', 'container'))
 })

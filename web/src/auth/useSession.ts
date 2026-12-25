@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { client, signupClient } from './client'
-import { confirmationBlocker, exchangeConfirmation, isTransientAuthError, revokeLocalSession } from './sessionHelpers'
+import { confirmationBlocker, confirmEmail, isTransientAuthError, revokeLocalSession } from './sessionHelpers'
 import { signUpWithConfirmation, type AuthResult } from './signup'
 
 export type { AuthResult } from './signup'
@@ -17,9 +17,6 @@ export function useSession() {
   const [verified, setVerified] = useState<AbortController | null>(null)
   const [failure, setFailure] = useState('')
   const [checking, setChecking] = useState(0)
-  const authRevision = useRef(0)
-  const suppressAuthEvent = useRef(false)
-  const confirmationActive = useRef(false)
   const candidateLifetime = identity?.lifetime
   const session = identity?.session
   const tokenToVerify = candidateLifetime !== verified ? session?.access_token : undefined
@@ -30,10 +27,8 @@ export function useSession() {
       data: { subscription },
     } = client.auth.onAuthStateChange((event, session) => {
       if (signingOut.current) return
-      if (suppressAuthEvent.current) return
       const previous = current.current
       if (event === 'PASSWORD_RECOVERY') session = null
-      if (event === 'SIGNED_IN' && confirmationActive.current) return
       if (!session || previous?.session.user.id !== session.user.id) previous?.lifetime.abort()
       const next = !session
         ? null
@@ -84,39 +79,13 @@ export function useSession() {
   const verify = useCallback(async (tokenHash: string, type: string): Promise<AuthResult> => {
     const blocked = await confirmationBlocker(tokenHash, type, Boolean(current.current))
     if (blocked) return blocked
-    const revision = ++authRevision.current
-    let confirmed = false
     try {
-      confirmationActive.current = true
-      suppressAuthEvent.current = true
-      const session = await exchangeConfirmation(tokenHash, () => revision !== authRevision.current)
-      if ('kind' in session) return session
-      confirmed = true
+      const failed = await confirmEmail(tokenHash)
+      if (failed) return failed
       setFailure('')
-      const next = { session, lifetime: new AbortController(), epoch: ++epoch.current }
-      current.current = next
-      setIdentity(next)
-      setInitialized(true)
       return { kind: 'verified' }
     } catch {
       return { kind: 'error', message: 'Não foi possível confirmar o e-mail. Verifique sua conexão e tente novamente.' }
-    } finally {
-      if (suppressAuthEvent.current) {
-        suppressAuthEvent.current = false
-        confirmationActive.current = false
-        if (client && confirmed && !current.current) {
-          try {
-            const session = (await client.auth.getSession()).data.session
-            if (session) {
-              const next = { session, lifetime: new AbortController(), epoch: ++epoch.current }
-              current.current = next
-              setIdentity(next)
-            }
-          } catch {
-            setFailure('O e-mail foi confirmado, mas não foi possível iniciar a sessão. Entre manualmente.')
-          }
-        }
-      }
     }
   }, [])
 

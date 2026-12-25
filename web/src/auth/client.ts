@@ -1,11 +1,10 @@
 import { createClient } from '@supabase/supabase-js'
-import * as v from 'valibot'
+import { keyKind } from './publicKey'
 
 // O Vite tipa as variáveis VITE_* como any; aqui elas viram texto (vazio quando ausentes).
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
 const url = text(import.meta.env.VITE_SUPABASE_URL)
 const publicKey = text(import.meta.env.VITE_SUPABASE_PUBLIC_KEY)
-const JwtPayloadSchema = v.object({ role: v.literal('anon') })
 export const storageKey = 'ez-finance-local-auth-v1'
 // Projetos Supabase hospedados (staging e produção), aceitos só no build de produção e só com
 // chave publishable. Trocar ou incluir um projeto exige um PR revisado.
@@ -23,13 +22,8 @@ function configure() {
     return { error: 'Configure a URL e a chave pública do Supabase local. Consulte o README.' }
   }
   // Reject privileged legacy JWT keys as well as modern secret keys.
-  if (!publicKey.startsWith('sb_publishable_')) {
-    try {
-      const payload: unknown = JSON.parse(atob((publicKey.split('.')[1] ?? '').replace(/-/g, '+').replace(/_/g, '/')))
-      if (!v.is(JwtPayloadSchema, payload)) throw new Error()
-    } catch {
-      return { error: 'Use somente a chave pública (publishable ou anon) do Supabase local.' }
-    }
+  if (keyKind(publicKey) !== 'public') {
+    return { error: 'Use somente a chave pública (publishable ou anon) do Supabase local.' }
   }
   try {
     localStorage.setItem(`${storageKey}-check`, '1')

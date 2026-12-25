@@ -17,6 +17,6 @@ type Store struct {
 func NewStore(pool *sql.DB) *Store {
 	return &Store{
 		pool:     pool,
-		receipts: receipts.New(receipts.DefaultLimit, receipts.DefaultTTL, time.Now),
+		receipts: receipts.New(receipts.DefaultLimit, receipts.DefaultSubjectLimit, receipts.DefaultTTL, time.Now),
 	}
 }

@@ -13,9 +13,8 @@ const fake = vi.hoisted(() => {
     getSession: vi.fn(),
     signOut: vi.fn(),
     signInWithPassword: vi.fn(),
-    verifyOtp: vi.fn(),
   }
-  const signupAuth = { signUp: vi.fn(), signOut: vi.fn() }
+  const signupAuth = { signUp: vi.fn(), signOut: vi.fn(), verifyOtp: vi.fn() }
   return {
     listeners,
     auth,
@@ -206,41 +205,45 @@ describe('useSession', () => {
         kind: 'error',
         message: 'O link de confirmação é inválido ou expirou.',
       })
-      expect(fake.auth.verifyOtp).not.toHaveBeenCalled()
+      expect(fake.signupAuth.verifyOtp).not.toHaveBeenCalled()
     })
 
     it('não substitui uma sessão anterior guardada no navegador', async () => {
       localStorage.setItem('ez-finance-local-auth-v1', '{}')
       const outcome = await setup()().verify('hash', 'email')
       expect(outcome).toMatchObject({ kind: 'error', message: containing('sessão anterior') })
-      expect(fake.auth.verifyOtp).not.toHaveBeenCalled()
+      expect(fake.signupAuth.verifyOtp).not.toHaveBeenCalled()
     })
 
-    it('confirma o e-mail e abre a sessão do usuário confirmado', async () => {
-      fake.auth.verifyOtp.mockResolvedValue({ data: { user: { id: 'user-a' }, session: session() }, error: null })
-      fake.auth.getUser.mockResolvedValue(user())
+    // Antes a confirmação abria a sessão do dono do link (login CSRF); agora só confirma o endereço.
+    it('confirma o e-mail sem abrir sessão e descarta a sessão temporária', async () => {
+      fake.signupAuth.verifyOtp.mockResolvedValue({ data: { user: { id: 'user-a' }, session: session() }, error: null })
+      fake.signupAuth.signOut.mockResolvedValue({ error: null })
       const state = setup()
       let outcome: unknown
       await act(async () => {
         outcome = await state().verify('hash', 'email')
       })
       expect(outcome).toEqual({ kind: 'verified' })
-      expect(fake.auth.verifyOtp).toHaveBeenCalledWith({ token_hash: 'hash', type: 'email' })
-      await waitFor(() => expect(state().identity?.session.user.id).toBe('user-a'))
+      expect(fake.signupAuth.verifyOtp).toHaveBeenCalledWith({ token_hash: 'hash', type: 'email' })
+      expect(fake.signupAuth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+      expect(state().identity).toBeNull()
+      expect(localStorage.length).toBe(0)
     })
 
-    it('link usado ou sessão de outro usuário não abrem sessão', async () => {
-      fake.auth.verifyOtp.mockResolvedValueOnce({ data: { user: null, session: null }, error: { status: 403 } })
+    it('falha ao encerrar a sessão temporária não desfaz a confirmação', async () => {
+      fake.signupAuth.verifyOtp.mockResolvedValue({ data: { user: { id: 'user-a' }, session: session() }, error: null })
+      fake.signupAuth.signOut.mockRejectedValue(new TypeError('offline'))
+      const state = setup()
+      await expect(state().verify('hash', 'email')).resolves.toEqual({ kind: 'verified' })
+      expect(state().identity).toBeNull()
+    })
+
+    it('link usado ou expirado não confirma', async () => {
+      fake.signupAuth.verifyOtp.mockResolvedValue({ data: { user: null, session: null }, error: { status: 403 } })
       const state = setup()
       await expect(state().verify('hash', 'email')).resolves.toMatchObject({
         message: containing('já foi utilizado'),
-      })
-      fake.auth.verifyOtp.mockResolvedValueOnce({
-        data: { user: { id: 'user-a' }, session: session('user-b') },
-        error: null,
-      })
-      await expect(state().verify('hash', 'email')).resolves.toMatchObject({
-        message: containing('não corresponde'),
       })
       expect(state().identity).toBeNull()
     })

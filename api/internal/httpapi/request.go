@@ -5,14 +5,20 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
 	"time"
 	"unicode/utf8"
 )
 
 const (
-	maxTransactionBody        = 1 << 20
+	maxTransactionBody        = 16 << 10
 	financialOperationTimeout = 5 * time.Second
 )
+
+// limitedBody caps the body of every write.
+func limitedBody(w http.ResponseWriter, r *http.Request) io.Reader {
+	return http.MaxBytesReader(w, r.Body, maxTransactionBody)
+}
 
 func decodeRequiredFields(body io.Reader, fields map[string]any) bool {
 	data, err := io.ReadAll(body)

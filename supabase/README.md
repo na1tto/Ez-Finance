@@ -15,6 +15,13 @@ Foram lidos integralmente e copiados **2 migrations + 2 testes SQL**, com **15.7
 | `tests/001_financial_foundation.test.sql` | 9.171 |
 | `tests/004_transaction_intent.test.sql` | 2.234 |
 
+Criados neste repositório depois da adoção:
+
+| Arquivo relativo a `supabase/` | Bytes | Conteúdo |
+| --- | ---: | --- |
+| `migrations/20261222024504_security_hardening.sql` | 2.921 | Descrição de até 500 caracteres nas novas gravações, bloqueio da Data API em `transactions` e `categories`, e privilégios padrão fechados para objetos futuros de `postgres` em `public`. |
+| `tests/005_security_hardening.test.sql` | 8.250 | Prova pgTAP dessas três regras, com fixtures em transação revertida. |
+
 [`SHA256SUMS`](SHA256SUMS) registra o SHA-256 de cada arquivo. Na adoção, os quatro pares origem/destino tiveram bytes e hashes iguais, com os mesmos nomes e conjuntos de arquivos. `.gitattributes` desabilita a conversão de finais de linha desses SQL, inclusive em clones Windows com `core.autocrlf=true`.
 
 Verificação offline, a partir da raiz, no Git Bash:
@@ -54,6 +61,8 @@ Todas as portas configuradas neste projeto são distintas entre si e das portas 
 Auth aponta para a aplicação web local na porta 5173, sem redirects móveis Expo. O Google OAuth foi desabilitado explicitamente: este ambiente não depende das contas, client IDs ou segredos do Expo. Não são necessários OpenAI, SMTP externo, Twilio ou S3 externos. A captura de emails é local. Analytics continua desabilitado, como na origem. Não foram adotados `.env`, `.temp`, `.branches`, links de projeto, dumps ou contas existentes.
 
 ## CLI e operação
+
+> **Nunca use `supabase config push` no projeto hospedado.** Este `config.toml` é local: enviá-lo trocaria URLs de redirect, limites, SMTP e outras regras de Auth de staging ou produção por valores de desenvolvimento. Ajustes no hospedado são feitos no painel. O link de confirmação do template `templates/confirmation.html` usa o fragmento (`#token_hash=…&type=email`) e precisa ser copiado para o painel de cada projeto; a web ainda aceita o formato antigo em query até lá.
 
 A versão fixada é **Supabase CLI 2.120.0**. Use sempre o pacote exato (não a CLI global nem `latest`):
 

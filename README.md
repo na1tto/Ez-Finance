@@ -126,7 +126,7 @@ curl.exe -i http://127.0.0.1:5173/v1/ready
 - O login usa e-mail e senha. O cadastro é um piloto local com confirmação por e-mail no Mailpit. OAuth, recuperação de senha e tela de conta seguem fora do escopo. `make test-signup` prova a jornada numa stack descartável.
 - O resumo mensal inclui um gráfico de fluxo de caixa.
 - A consulta mensal não pagina. Lista e totais vêm do mesmo recorte autorizado.
-- Rascunhos não sobrevivem a recarregamento. Comprovantes de PUT e DELETE ficam no processo por dez minutos, com limite de 4.096 operações; reinício ou expiração podem deixar a confirmação inconclusiva.
+- Rascunhos não sobrevivem a recarregamento. Comprovantes de PUT e DELETE ficam no processo por dez minutos, com limite de 512 operações por pessoa e 4.096 no total; reinício ou expiração podem deixar a confirmação inconclusiva.
 
 ## 07 · Desenvolvimento
 
@@ -146,6 +146,7 @@ make check
 | `make ci-web` | Prettier, ESLint sem avisos (tipos estritos, hooks, acessibilidade, limite de 200 linhas, fronteiras entre pastas, cores só no tema, leitura de URL só em `routes.ts` e justificativa obrigatória no `eslint-disable`), `tsc`, Vitest com cobertura mínima e `vite build`. |
 | `make ci-repo` | Testes dos helpers PowerShell, hashes de `supabase/migrations` e `supabase/tests`, sintaxe dos scripts e lint do contrato OpenAPI. |
 | `make ci-security` | `govulncheck` e `npm audit` (nível alto). |
+| `make test-web-csp` | Serve o build da web pela API Go e percorre acesso, Carteira, Análises e editor, reprovando violações da CSP. Exige Chromium; fora do `make check`. |
 | `make ci-container` | Constrói a imagem do [Dockerfile](Dockerfile) e confere a origem única (SPA + `/v1`), os cabeçalhos de cache e o usuário não root. Exige Docker; fora do `make check`. |
 
 No GitHub, cada pull request para a `main` passa por:
@@ -161,3 +162,4 @@ Com a stack local já iniciada, as provas explícitas são `make test-sql`, `mak
 
 - [Deploy, rollback e adoção de base existente](docs/contexto/CI.md)
 - [Telas desenhadas e ainda não implementadas](docs/propostas/telas.md)
+- [Regras de segurança](docs/contexto/SEGURANCA.md)

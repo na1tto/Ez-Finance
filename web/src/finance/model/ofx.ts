@@ -1,5 +1,9 @@
 export type OfxTransaction = { fitId: string; postedOn: string; amount: string; memo: string; name: string }
-export type OfxStatement = { bankId: string; accountId: string; transactions: OfxTransaction[] }
+/** Motivo para recusar um arquivo que é OFX; quando presente, `transactions` vem vazio. */
+export type OfxRefusal = 'too-many' | 'accounts'
+export type OfxStatement = { bankId: string; accountId: string; transactions: OfxTransaction[]; refusal?: OfxRefusal }
+
+const maximumTransactions = 2000
 
 const headerBytes = 2048
 const windows1252Header = /CHARSET\s*:\s*(?:1252|ISO-8859-1)|encoding\s*=\s*["'](?:ISO-8859-1|windows-1252)["']/i
@@ -30,6 +34,14 @@ function setField(transaction: OfxTransaction, tag: string, value: string) {
   else if (tag === 'NAME') transaction.name = value
 }
 
+// Guarda o banco e a conta do arquivo; devolve false se aparecer um segundo valor diferente.
+function sameAccount(statement: OfxStatement, tag: string, value: string): boolean {
+  const key = tag === 'BANKID' ? 'bankId' : tag === 'ACCTID' ? 'accountId' : null
+  if (!key || !value) return true
+  statement[key] ||= value
+  return statement[key] === value
+}
+
 // SGML não fecha as tags de valor: o valor vai até o próximo "<" ou o fim da linha.
 const tagPattern = /<(\/?)([A-Za-z][A-Za-z0-9.]*)>([^<\r\n]*)/g
 
@@ -38,6 +50,7 @@ export function parseOfx(text: string): OfxStatement | null {
   if (!/<OFX>/i.test(source)) return null
   const statement: OfxStatement = { bankId: '', accountId: '', transactions: [] }
   let current: OfxTransaction | null = null
+  const refuse = (refusal: OfxRefusal): OfxStatement => ({ ...statement, transactions: [], refusal })
   const flush = () => {
     if (current) statement.transactions.push(current)
     current = null
@@ -47,15 +60,16 @@ export function parseOfx(text: string): OfxStatement | null {
     const value = decodeEntities((rawValue ?? '').trim())
     if (tag === 'STMTTRN' || tag === 'BANKTRANLIST') {
       flush()
-      if (tag === 'STMTTRN' && !closing) current = emptyTransaction()
+      if (tag === 'STMTTRN' && !closing) {
+        if (statement.transactions.length === maximumTransactions) return refuse('too-many')
+        current = emptyTransaction()
+      }
     } else if (closing) {
       continue
     } else if (current) {
       setField(current, tag, value)
-    } else if (tag === 'BANKID' && !statement.bankId) {
-      statement.bankId = value
-    } else if (tag === 'ACCTID' && !statement.accountId) {
-      statement.accountId = value
+    } else if (!sameAccount(statement, tag, value)) {
+      return refuse('accounts')
     }
   }
   flush()

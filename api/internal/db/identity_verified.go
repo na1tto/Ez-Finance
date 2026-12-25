@@ -9,8 +9,8 @@ import (
 
 var errUnsafeTransactionRole = errors.New("unsafe transaction database role or identity")
 
-// Readiness and individual transaction operations verify the effective role before work.
-// Monthly reads intentionally use WithIdentity without this additional check.
+// withVerifiedIdentity checks the effective role before work. Readiness and every
+// financial operation go through it.
 func (s *Store) withVerifiedIdentity(ctx context.Context, subject string, work func(*sql.Tx) error) error {
 	return WithIdentity(ctx, s.pool, subject, func(tx *sql.Tx) error {
 		if err := verifyRuntimeRole(ctx, tx, subject); err != nil {

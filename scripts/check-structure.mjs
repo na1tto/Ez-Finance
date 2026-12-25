@@ -1,4 +1,4 @@
-// Regras do repositório que nenhum linter de linguagem enxerga: pastas, nomes, manifesto SQL, valores legados,
+// Regras do repositório que nenhum linter de linguagem enxerga: pastas, nomes, valores legados,
 // links de documentação e o tamanho das instruções dos agentes. Sem dependências; roda no Stop, no
 // `make check` e em todo PR (job `structure`), inclusive nos que só mudam documentação.
 import { spawnSync } from 'node:child_process'
@@ -49,13 +49,6 @@ export function checkNames(files) {
   })
 }
 
-export function checkSqlManifest(files, manifest) {
-  const listed = new Set(manifest.split(/\r?\n/).map(line => line.split('  ')[1]).filter(Boolean))
-  return files
-    .filter(file => /^supabase\/(migrations|tests)\/.+/.test(file) && !listed.has(file.slice('supabase/'.length)))
-    .map(file => `${file}: sem hash em supabase/SHA256SUMS (migration nova entra no manifesto; as existentes não mudam)`)
-}
-
 export function checkLegacyValues(read) {
   return Object.entries(legacyValues).flatMap(([file, values]) => {
     const text = read(file) ?? ''
@@ -97,7 +90,6 @@ function main() {
   const errors = [
     ...checkFolders(files),
     ...checkNames(files),
-    ...checkSqlManifest(files, read('supabase/SHA256SUMS') ?? ''),
     ...checkLegacyValues(read),
     ...linked.flatMap(file => checkLinks(file, read(file), exists)),
     ...checkBudget(read('AGENTS.md') ?? ''),

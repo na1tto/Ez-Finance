@@ -180,6 +180,39 @@ describe('FinanceScreen', () => {
     expect(calls.filter(call => call.method === 'DELETE')).toHaveLength(1)
   })
 
+  it('lançamento antigo com descrição acima do teto: abre, recusa salvar até encurtar', async () => {
+    const user = userEvent.setup()
+    const { calls } = api([{ ...expense, description: `Antigo ${'a'.repeat(500)}` }])
+    renderScreen()
+    await user.click(await screen.findByRole('button', { name: /Antigo/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Editar lançamento' })
+    const description = await within(dialog).findByLabelText<HTMLInputElement>('Descrição')
+    expect(description.value).toHaveLength(507)
+
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }))
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('Use uma descrição de até 500 caracteres.')
+    expect(document.activeElement).toBe(description)
+    expect(calls.filter(call => call.method === 'PUT')).toHaveLength(0)
+
+    await user.clear(description)
+    await user.type(description, 'Curta')
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }))
+    await screen.findByText('Lançamento atualizado.')
+    expect(calls.find(call => call.method === 'PUT')?.body).toMatchObject({ description: 'Curta' })
+  })
+
+  it('lançamento antigo com descrição acima do teto pode ser excluído', async () => {
+    const user = userEvent.setup()
+    const { calls } = api([{ ...expense, description: `Antigo ${'a'.repeat(500)}` }])
+    renderScreen()
+    await user.click(await screen.findByRole('button', { name: /Antigo/ }))
+    await user.click(await screen.findByRole('button', { name: 'Excluir lançamento' }))
+    const confirm = screen.getByRole('dialog', { name: 'Excluir lançamento?' })
+    await user.click(within(confirm).getByRole('button', { name: 'Excluir' }))
+    await screen.findByText('Lançamento excluído.')
+    expect(calls.filter(call => call.method === 'DELETE')).toHaveLength(1)
+  })
+
   it('falha de leitura mantém o recorte anterior identificado e permite tentar de novo', async () => {
     const user = userEvent.setup()
     const server = api()

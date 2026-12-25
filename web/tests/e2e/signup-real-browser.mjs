@@ -65,11 +65,13 @@ async function waitForMail(email) {
         .find(value => {
           try {
             const url = new URL(value)
+            const params = new URLSearchParams(url.hash.slice(1))
             return (
               url.origin === `http://127.0.0.1:${webPort}` &&
               url.pathname === '/auth/callback' &&
-              url.searchParams.has('token_hash') &&
-              url.searchParams.get('type') === 'email'
+              url.search === '' &&
+              params.has('token_hash') &&
+              params.get('type') === 'email'
             )
           } catch {
             return false
@@ -163,7 +165,13 @@ try {
       const monthlyResponse = callbackPage.waitForResponse(
         response => new URL(response.url()).pathname === '/v1/monthly' && response.status() === 200,
       )
+      const storedSession = await callbackPage.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1'))
+      assert.equal(storedSession, null, 'Confirming the email must not sign in.')
       await callbackPage.getByRole('link', { name: 'Ir para entrada' }).click()
+      await callbackPage.getByRole('heading', { name: 'Entre na sua conta' }).waitFor()
+      await callbackPage.getByLabel('Email', { exact: true }).fill(validEmail)
+      await callbackPage.getByLabel('Senha', { exact: true }).fill('Aa1!bcde')
+      await callbackPage.getByRole('button', { name: 'Entrar', exact: true }).click()
       await callbackPage.getByRole('heading', { name: 'Resumo mensal' }).waitFor()
       const monthlyResponseResult = await monthlyResponse
       assert.equal(monthlyResponseResult.status(), 200)
