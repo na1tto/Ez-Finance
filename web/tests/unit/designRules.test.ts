@@ -8,6 +8,10 @@ import { expect, it } from 'vitest'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
+// Uma instância só: cada uma recarrega o projeto TypeScript, o passo lento.
+const eslint = new ESLint({ cwd: root })
+const lintTimeout = 90_000
+
 const rejected = (classes: string[]) =>
   rejectedCode(
     classes,
@@ -16,7 +20,7 @@ const rejected = (classes: string[]) =>
 
 async function rejectedCode(classes: string[], expressions = classes) {
   const code = expressions.map((value, index) => `export const c${String(index)} = ${value}`).join('\n')
-  const [result] = await new ESLint({ cwd: root }).lintText(code, { filePath: `${root}src/ui/classes.ts` })
+  const [result] = await eslint.lintText(code, { filePath: `${root}src/ui/classes.ts` })
   const lines = result?.messages.filter(({ ruleId }) => ruleId === 'no-restricted-syntax').map(({ line }) => line)
   return classes.filter((_, index) => lines?.includes(index + 1))
 }
@@ -49,26 +53,34 @@ const allowed = [
   'Lançamentos do período',
 ]
 
-it('o lint recusa cada classe proibida e aceita as do sistema', async () => {
-  expect(await rejected(forbidden)).toEqual(forbidden)
-  expect(await rejected(allowed)).toEqual([])
-}, 30_000)
+it(
+  'o lint recusa cada classe proibida e aceita as do sistema',
+  async () => {
+    expect(await rejected(forbidden)).toEqual(forbidden)
+    expect(await rejected(allowed)).toEqual([])
+  },
+  lintTimeout,
+)
 
-it('o lint recusa classe interpolada e resposta de rede sem schema', async () => {
-  const refused = [
-    '(tone: string) => `bg-${tone}`',
-    '(size: string) => `flex sm:gap-${size}`',
-    'async (r: Response) => (await r.json()) as { id: string }',
-    '(text: string) => JSON.parse(text) as { id: string }',
-  ]
-  const accepted = [
-    '(id: string) => `entry-${id}`',
-    '(extra: string) => `flex gap-2 ${extra}`',
-    'async (r: Response) => (await r.json()) as unknown',
-  ]
-  expect(await rejectedCode(refused)).toEqual(refused)
-  expect(await rejectedCode(accepted)).toEqual([])
-}, 30_000)
+it(
+  'o lint recusa classe interpolada e resposta de rede sem schema',
+  async () => {
+    const refused = [
+      '(tone: string) => `bg-${tone}`',
+      '(size: string) => `flex sm:gap-${size}`',
+      'async (r: Response) => (await r.json()) as { id: string }',
+      '(text: string) => JSON.parse(text) as { id: string }',
+    ]
+    const accepted = [
+      '(id: string) => `entry-${id}`',
+      '(extra: string) => `flex gap-2 ${extra}`',
+      'async (r: Response) => (await r.json()) as unknown',
+    ]
+    expect(await rejectedCode(refused)).toEqual(refused)
+    expect(await rejectedCode(accepted)).toEqual([])
+  },
+  lintTimeout,
+)
 
 it('o Tailwind varre todo TS e TSX de web/src', async () => {
   const css = await readFile(`${root}src/styles/index.css`, 'utf8')
