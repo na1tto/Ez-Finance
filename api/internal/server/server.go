@@ -2,7 +2,6 @@
 package server
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 	"time"
@@ -47,15 +46,5 @@ func DependenciesWithConfig(
 		ReplaceTransaction:  store.ReplaceTransaction,
 		DeleteTransaction:   store.DeleteTransaction,
 		RateLimits:          rateLimits(limits, time.Now),
-	}
-}
-
-// ReadinessProbe keeps driver details behind the bootstrap boundary.
-func ReadinessProbe(check func(context.Context) error) func(context.Context) string {
-	return func(ctx context.Context) string {
-		if err := check(ctx); err != nil {
-			return db.FailureReason(err)
-		}
-		return ""
 	}
 }

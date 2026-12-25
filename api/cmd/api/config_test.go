@@ -125,16 +125,20 @@ func TestLoadRateLimitConfigOverrides(t *testing.T) {
 	if err != nil || got != want {
 		t.Fatalf("got %+v, %v; want %+v", got, err, want)
 	}
-	t.Setenv("TRUSTED_PROXY_HOPS", "0")
-	if got, err := loadRateLimitConfig(); err != nil || got.TrustedProxyHops != 0 {
-		t.Fatalf("zero hops: %+v, %v", got, err)
+	for hops, value := range []string{"0", "1", "2", "3"} {
+		t.Setenv("TRUSTED_PROXY_HOPS", value)
+		if got, err := loadRateLimitConfig(); err != nil || got.TrustedProxyHops != hops {
+			t.Fatalf("%s hops: %+v, %v", value, got, err)
+		}
 	}
 }
 
 func TestLoadRateLimitConfigRejectsInvalid(t *testing.T) {
 	for _, name := range rateLimitVars {
 		invalid := []string{"", "1.5", "abc", "DO_NOT_LOG_FIXTURE", "-1", " 2"}
-		if name != "TRUSTED_PROXY_HOPS" {
+		if name == "TRUSTED_PROXY_HOPS" {
+			invalid = append(invalid, "4", "1000000")
+		} else {
 			invalid = append(invalid, "0")
 		}
 		for _, value := range invalid {

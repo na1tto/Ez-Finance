@@ -1,0 +1,2 @@
+# PEM sempre em LF: o SHA-256 documentado em docs/contexto/CI.md vale em qualquer checkout.
+*.crt text eol=lf

@@ -28,6 +28,10 @@ func testSite() fstest.MapFS {
 	}
 }
 
+func testWebConfig() WebConfig {
+	return WebConfig{Logger: slog.New(slog.DiscardHandler)}
+}
+
 func apiMarker() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("X-Test-Handler", apiHandler)
@@ -43,7 +47,7 @@ func serve(t *testing.T, h http.Handler, method, target string) *httptest.Respon
 }
 
 func TestWithWebSendsEveryV1PathToTheAPI(t *testing.T) {
-	h := WithWeb(apiMarker(), testSite())
+	h := WithWeb(apiMarker(), testSite(), testWebConfig())
 	for _, target := range []string{
 		"/v1", "/v1/", "/v1/health", "/v1/unknown", "/v1/unknown.js", "/v1/assets/index-abc123.js",
 		"/v1/transactions/x?month=2000-01", "/x/../v1/health",
@@ -62,7 +66,7 @@ func TestWithWebSendsEveryV1PathToTheAPI(t *testing.T) {
 }
 
 func TestWithWebFallsBackToIndexOnlyForNavigation(t *testing.T) {
-	h := WithWeb(apiMarker(), testSite())
+	h := WithWeb(apiMarker(), testSite(), testWebConfig())
 	for _, target := range []string{"/", "/index.html", "/diagnostico", "/diagnostico/", "/auth/callback?token_hash=x", "/a/b/c", "/assets"} {
 		w := serve(t, h, http.MethodGet, target)
 		if w.Code != http.StatusOK || w.Body.String() != indexHTML {
@@ -87,7 +91,7 @@ func TestWithWebFallsBackToIndexOnlyForNavigation(t *testing.T) {
 }
 
 func TestWithWebCachesOnlyHashedAssets(t *testing.T) {
-	h := WithWeb(apiMarker(), testSite())
+	h := WithWeb(apiMarker(), testSite(), testWebConfig())
 	for target, cache := range map[string]string{
 		"/assets/index-abc123.js":         immutableCache,
 		"/assets/fonts/inter-latin.woff2": immutableCache,
@@ -107,7 +111,7 @@ func TestWithWebCachesOnlyHashedAssets(t *testing.T) {
 }
 
 func TestWithWebAcceptsOnlyReads(t *testing.T) {
-	h := WithWeb(apiMarker(), testSite())
+	h := WithWeb(apiMarker(), testSite(), testWebConfig())
 	if w := serve(t, h, http.MethodHead, "/diagnostico"); w.Code != http.StatusOK || w.Body.Len() != 0 {
 		t.Errorf("HEAD: status %d, %d body bytes", w.Code, w.Body.Len())
 	}
@@ -121,14 +125,14 @@ func TestWithWebAcceptsOnlyReads(t *testing.T) {
 
 func TestWithWebWithoutSiteKeepsTheAPIAlone(t *testing.T) {
 	api := apiMarker()
-	if w := serve(t, WithWeb(api, nil), http.MethodGet, "/"); w.Header().Get("X-Test-Handler") != apiHandler {
+	if w := serve(t, WithWeb(api, nil, testWebConfig()), http.MethodGet, "/"); w.Header().Get("X-Test-Handler") != apiHandler {
 		t.Fatal("without a site every request must reach the API")
 	}
 }
 
 func TestWithWebKeepsTheAPIContractForUnknownRoutes(t *testing.T) {
 	api := httpapi.New(httpapi.Dependencies{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}).Routes()
-	h := WithWeb(api, testSite())
+	h := WithWeb(api, testSite(), testWebConfig())
 	for _, target := range []string{"/v1", "/v1/unknown", "/v1/diagnostico"} {
 		w := serve(t, h, http.MethodGet, target)
 		if w.Code != http.StatusNotFound || strings.Contains(w.Header().Get("Content-Type"), "html") || strings.Contains(w.Body.String(), "root") {

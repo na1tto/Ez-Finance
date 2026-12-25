@@ -50,7 +50,11 @@ func (s *Store) ReplaceTransaction(
 	  RETURNING id`
 	return s.receipts.Run(subject, input.Operation, "PUT", func() error {
 		return s.withVerifiedIdentity(ctx, subject, func(tx *sql.Tx) error {
-			return mutationResult(tx.QueryRowContext(
+			previousMonth, err := lockTransactionMonth(ctx, tx, input.ID)
+			if err != nil {
+				return err
+			}
+			if err := mutationResult(tx.QueryRowContext(
 				ctx,
 				query,
 				input.ID,
@@ -59,7 +63,13 @@ func (s *Store) ReplaceTransaction(
 				input.Fields.AmountCents,
 				input.Fields.OccurredOn,
 				input.Fields.CategoryID,
-			))
+			)); err != nil {
+				return err
+			}
+			if month := input.Fields.Month(); month != previousMonth {
+				return enforceMonthLimit(ctx, tx, month)
+			}
+			return nil
 		})
 	})
 }

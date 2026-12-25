@@ -27,54 +27,107 @@ var (
 	// ErrConfigKey identifies an invalid Supabase public key.
 	ErrConfigKey = fmt.Errorf("%w: invalid public key", ErrConfig)
 
-	bearer = regexp.MustCompile(`^(?i:Bearer) +([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$`)
-	uuid   = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+	bearer   = regexp.MustCompile(`^(?i:Bearer) +([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$`)
+	hostname = regexp.MustCompile(`^[0-9A-Za-z._-]+$`)
+	uuid     = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
 
-const maxAuthBody = 1 << 20
+const (
+	maxAuthBody    = 1 << 20
+	maxBearerToken = 8192
+	// maxVerifications bounds the simultaneous calls to Auth; slotWait is how long a
+	// request may wait for its turn before the API answers that it is unavailable.
+	maxVerifications = 32
+	slotWait         = 250 * time.Millisecond
+)
 
 // Verifier obtains identity from Supabase Auth, not from unverified JWT claims.
 type Verifier struct {
 	endpoint  string
+	origin    string
 	publicKey string
 	timeout   time.Duration
 	client    *http.Client
+	slots     chan struct{} // one element per verification in progress
 }
 
 // New expects the project's base URL and its publishable or legacy anon key.
 func New(baseURL, publicKey string, timeout time.Duration) (*Verifier, error) {
-	endpoint, err := authEndpoint(baseURL)
+	base, err := parseBaseURL(baseURL)
 	if err != nil {
 		return nil, err
 	}
-	if publicKey == "" || strings.ContainsAny(publicKey, " 	\r\n") || strings.HasPrefix(publicKey, "sb_secret_") {
+	if !validPublicKey(publicKey) {
 		return nil, ErrConfigKey
 	}
 	if timeout <= 0 {
 		return nil, ErrConfig
 	}
-	return &Verifier{endpoint: endpoint, publicKey: publicKey, timeout: timeout, client: &http.Client{
+	client := &http.Client{
+		Transport:     newTransport(),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}}, nil
+	}
+	return &Verifier{
+		endpoint: base.String() + "/auth/v1/user", origin: originOf(base), publicKey: publicKey, timeout: timeout,
+		client: client, slots: make(chan struct{}, maxVerifications),
+	}, nil
 }
 
-func authEndpoint(baseURL string) (string, error) {
+// newTransport keeps the standard proxy and timeouts, with one idle connection per
+// slot. The default of two would open a new TLS connection for most verifications.
+func newTransport() *http.Transport {
+	transport := &http.Transport{Proxy: http.ProxyFromEnvironment}
+	if standard, ok := http.DefaultTransport.(*http.Transport); ok {
+		transport = standard.Clone()
+	}
+	transport.MaxIdleConnsPerHost = maxVerifications
+	return transport
+}
+
+// Origin returns the browser origin of the configured project, or "" when session
+// verification is disabled.
+func (v *Verifier) Origin() string {
+	if v == nil {
+		return ""
+	}
+	return v.origin
+}
+
+// originOf spells the origin as browsers do: lowercase and without the default port.
+func originOf(base *url.URL) string {
+	port := ":443"
+	if base.Scheme == "http" {
+		port = ":80"
+	}
+	host := strings.TrimSuffix(strings.ToLower(base.Host), ":")
+	return base.Scheme + "://" + strings.TrimSuffix(host, port)
+}
+
+// classifyHost refuses characters such as ";", which url.Parse accepts in a host and
+// would alter the security header that carries the origin.
+func classifyHost(host string) (valid, loopback bool) {
+	if ip, err := netip.ParseAddr(host); err == nil {
+		return ip.Zone() == "", ip.IsLoopback()
+	}
+	return hostname.MatchString(host), strings.EqualFold(host, "localhost")
+}
+
+func parseBaseURL(baseURL string) (*url.URL, error) {
 	u, err := url.Parse(baseURL)
 	if err != nil {
-		return "", ErrConfigURL
+		return nil, ErrConfigURL
 	}
 	hasPath := (u.Path != "" && u.Path != "/") || u.RawPath != ""
 	hasQueryOrFragment := u.ForceQuery || u.RawQuery != "" || strings.Contains(baseURL, "#")
-	if u.Hostname() == "" || u.User != nil || hasPath || hasQueryOrFragment {
-		return "", ErrConfigURL
+	if u.User != nil || hasPath || hasQueryOrFragment {
+		return nil, ErrConfigURL
 	}
-	ip, _ := netip.ParseAddr(u.Hostname())
-	loopback := strings.EqualFold(u.Hostname(), "localhost") || ip.IsLoopback()
-	if u.Scheme != "https" && (u.Scheme != "http" || !loopback) {
-		return "", ErrConfigURL
+	valid, loopback := classifyHost(u.Hostname())
+	if !valid || (u.Scheme != "https" && (u.Scheme != "http" || !loopback)) {
+		return nil, ErrConfigURL
 	}
-	u.Path = "/auth/v1/user"
-	return u.String(), nil
+	u.Path = ""
+	return u, nil
 }
 
 // Verify returns the UUID from a successful Auth response. Callers can map
@@ -84,7 +137,11 @@ func (v *Verifier) Verify(ctx context.Context, headers []string) (string, error)
 	if len(headers) != 1 {
 		return "", ErrInvalidSession
 	}
-	match := bearer.FindStringSubmatch(strings.Trim(headers[0], " \t"))
+	value := strings.Trim(headers[0], " \t")
+	if _, token, _ := strings.Cut(value, " "); len(strings.TrimLeft(token, " ")) > maxBearerToken {
+		return "", ErrInvalidSession
+	}
+	match := bearer.FindStringSubmatch(value)
 	if match == nil {
 		return "", ErrInvalidSession
 	}
@@ -93,7 +150,10 @@ func (v *Verifier) Verify(ctx context.Context, headers []string) (string, error)
 	}
 	ctx, cancel := context.WithTimeout(ctx, v.timeout)
 	defer cancel()
-	//nolint:gosec // G704: endpoint is validated at startup from trusted operator configuration.
+	if !v.acquireSlot(ctx) {
+		return "", ErrUnavailable
+	}
+	defer func() { <-v.slots }()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, v.endpoint, nil)
 	if err != nil {
 		return "", ErrUnavailable
@@ -101,7 +161,6 @@ func (v *Verifier) Verify(ctx context.Context, headers []string) (string, error)
 	request.Header.Set("Authorization", "Bearer "+match[1])
 	request.Header.Set("apikey", v.publicKey)
 	request.Header.Set("Accept", "application/json")
-	//nolint:gosec // G704: this client uses the configured Auth endpoint and never follows redirects.
 	response, err := v.client.Do(request)
 	if err != nil {
 		return "", ErrUnavailable
@@ -109,6 +168,19 @@ func (v *Verifier) Verify(ctx context.Context, headers []string) (string, error)
 	// A close error after reading a response cannot change the Auth decision.
 	defer func() { _ = response.Body.Close() }()
 	return verifyResponse(response)
+}
+
+func (v *Verifier) acquireSlot(ctx context.Context) bool {
+	wait := time.NewTimer(slotWait)
+	defer wait.Stop()
+	select {
+	case v.slots <- struct{}{}:
+		return true
+	case <-wait.C:
+		return false
+	case <-ctx.Done():
+		return false
+	}
 }
 
 func verifyResponse(response *http.Response) (string, error) {

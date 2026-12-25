@@ -83,3 +83,25 @@ describe('normalizeTransaction (propriedades)', () => {
     )
   })
 })
+
+describe('limite da descrição', () => {
+  const draft = (description: string) => ({
+    kind: 'expense' as const,
+    description,
+    amount: '1,00',
+    date: '2026-12-01',
+    category: 'expense-other',
+  })
+  const tooLong = { field: 'description', message: 'Use uma descrição de até 500 caracteres.' }
+
+  // O emoji ocupa duas unidades UTF-16 e um ponto de código.
+  it.each(['a', '😀'])('aceita 500 pontos de código de %s, depois do trim', char => {
+    expect(normalizeTransaction(draft(`  ${char.repeat(500)}  `), '2026-12-31')).toMatchObject({
+      description: char.repeat(500),
+    })
+  })
+
+  it.each(['a', '😀'])('recusa 501 pontos de código de %s', char => {
+    expect(normalizeTransaction(draft(char.repeat(501)), '2026-12-31')).toEqual(tooLong)
+  })
+})

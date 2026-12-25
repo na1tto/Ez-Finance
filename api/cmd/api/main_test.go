@@ -70,6 +70,14 @@ func TestRunNamesInvalidConfigWithoutValues(t *testing.T) {
 		want string
 	}{
 		{name: "missing database URL", vars: map[string]string{"DATABASE_URL": ""}, want: "DATABASE_URL:"},
+		{name: "remote database without verified TLS", vars: map[string]string{
+			"DATABASE_URL": "postgres://user:" + invalid + "@db.example.test/postgres?sslmode=require",
+			"API_ADDR":     "127.0.0.1:0",
+		}, want: "DATABASE_URL: hosts outside loopback"},
+		{name: "malformed database URL", vars: map[string]string{
+			"DATABASE_URL": "postgres://user:" + invalid + "@127.0.0.1:port/postgres",
+			"API_ADDR":     "127.0.0.1:0",
+		}, want: "DATABASE_URL: could not open"},
 		{name: "malformed open limit", vars: map[string]string{"DB_MAX_OPEN": invalid}, want: "DB_MAX_OPEN:"},
 		{name: "zero open limit", vars: map[string]string{"DB_MAX_OPEN": "0"}, want: "DB_MAX_OPEN:"},
 		{name: "malformed idle limit", vars: map[string]string{"DB_MAX_IDLE": invalid}, want: "DB_MAX_IDLE:"},
@@ -115,7 +123,7 @@ func TestRunNamesInvalidConfigWithoutValues(t *testing.T) {
 }
 
 func TestBootstrapTimeouts(t *testing.T) {
-	if sessionVerificationTimeout != 2*time.Second || readHeaderTimeout != 5*time.Second || writeTimeout != 10*time.Second || idleTimeout != 60*time.Second || shutdownTimeout != 5*time.Second {
+	if sessionVerificationTimeout != 2*time.Second || readHeaderTimeout != 5*time.Second || readTimeout != 5*time.Second || writeTimeout != 15*time.Second || idleTimeout != 60*time.Second || shutdownTimeout != 5*time.Second {
 		t.Fatal("bootstrap timeouts differ from the operating contract")
 	}
 }

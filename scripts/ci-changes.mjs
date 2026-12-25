@@ -19,7 +19,8 @@ const docs = [
   /^assets\/readme\//,
   /^\.claude\/(?!hooks\/)/,
   /^\.github\/(pull_request_template\.md|CODEOWNERS)$/,
-  /^(?!web\/)(.*\/)?[^/]+\.md$/, // Markdown fora de web/ (lá o Prettier confere a formatação).
+  // Markdown, menos em web/ (lá o Prettier confere) e no código Go (pode entrar por go:embed).
+  /^(?!web\/|api\/(cmd|internal)\/)(.*\/)?[^/]+\.md$/,
 ]
 
 // Contexto do build da imagem, espelhando a lista de permissão do .dockerignore.
@@ -38,7 +39,13 @@ const rules = [
   [/^api\/tools\.(mod|sum)$/, ['go', 'security']],
   [/^api\/go\.(mod|sum)$/, ['go', 'security', 'container', 'deploy']],
   [/^api\/(internal\/integration\/|.*_test\.go$)/, ['go', 'windows']],
+  // Serve a web e define a CSP: o job web-browser confere os dois juntos.
+  [/^api\/internal\/server\/web[^/]*\.go$/, ['go', 'web', 'windows', 'security', 'container', 'deploy']],
   [/^api\/(cmd|internal)\/.*\.go$/, ['go', 'windows', 'security', 'container', 'deploy']],
+  // Qualquer outro arquivo do código pode entrar no binário (go:embed).
+  [/^api\/(cmd|internal)\//, ['go', 'container', 'deploy']],
+  // CA do banco copiada para a imagem.
+  [/^api\/certs\//, ['container', 'deploy']],
   [/^api\//, ['go']],
 
   [/^web\/package(-lock)?\.json$/, ['web', 'security', 'container', 'deploy']],
@@ -48,6 +55,7 @@ const rules = [
   [/^web\//, ['web']],
 
   [/^scripts\/smoke-container\.mjs$/, ['repo', 'windows', 'container', 'deploy']],
+  [/^scripts\/scan-image\.mjs$/, ['repo', 'windows', 'container']],
   [/^scripts\/(check-go-coverage|summarize-go-tests)\.ps1$/, ['go', 'repo', 'windows']],
   [/^scripts\//, ['repo', 'windows']],
 

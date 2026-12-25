@@ -2,13 +2,7 @@ import * as v from 'valibot'
 import { ItemSchema, MonthlySchema, ReceiptSchema } from './apiSchemas'
 import type { Category } from './model/categories'
 import { today } from './model/dates'
-import {
-  normalizeTransaction,
-  draftFromItem,
-  type Item,
-  type Monthly,
-  type TransactionFields,
-} from './model/transaction'
+import { isRecordedDate, type Item, type Monthly, type TransactionFields } from './model/transaction'
 
 export class ApiError extends Error {
   constructor(
@@ -87,9 +81,9 @@ export async function getTransaction(access: Access, id: string): Promise<Item> 
   const { data, status } = await request(transactionPath(id), access)
   const parsed = v.safeParse(ItemSchema, data)
   if (!parsed.success) throw new Error('Lançamento inesperado', { cause: v.flatten(parsed.issues) })
-  const normalized = normalizeTransaction(draftFromItem(parsed.output), today())
-  if (status !== 200 || parsed.output.id !== id || 'field' in normalized) {
-    const invalid = 'field' in normalized ? normalized.field : undefined
+  // Além do schema, só a data. O teto da descrição vale na gravação: aqui, impediria abrir um lançamento antigo.
+  const invalid = isRecordedDate(parsed.output.occurredOn, today()) ? undefined : 'date'
+  if (status !== 200 || parsed.output.id !== id || invalid) {
     throw new Error('Lançamento inesperado', { cause: { status, idMatches: parsed.output.id === id, invalid } })
   }
   return parsed.output
