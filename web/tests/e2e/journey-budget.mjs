@@ -95,7 +95,7 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
   }
 
   await page.goto(origin)
-  const email = field('Email')
+  const email = field('E-mail')
   await email.or(button('Sair')).first().waitFor()
   if (await button('Sair').isVisible()) await button('Sair').click()
   await email.fill(b.email)

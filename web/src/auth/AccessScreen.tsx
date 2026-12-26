@@ -1,12 +1,28 @@
 import { useRef, useState, type SubmitEvent } from 'react'
-import { authLink } from '../routes'
 import type { AuthResult } from './useSession'
-import { authTitle, field, label, primary } from '../ui/classes'
+import { primary, title } from '../ui/classes'
+import { AccessTabs } from './AccessTabs'
+import { AuthSwap } from './AuthSwap'
 import { ConfirmationSent } from './ConfirmationSent'
+import { EmailField } from './EmailField'
+import { GoogleSoon } from './GoogleSoon'
 import { PasswordChecklist } from './PasswordChecklist'
-import { passwordRequirements } from './passwordPolicy'
+import { PasswordFields } from './PasswordFields'
+import { passwordChecklist, passwordRequirements } from './passwordPolicy'
 
-const controlLayout = 'mt-4 grid min-w-0 gap-4'
+const entering = {
+  title: 'Bom te ver de novo',
+  intro: 'Entre para ver como está o seu mês.',
+  action: 'Entrar',
+  busy: 'Entrando…',
+}
+const creating = {
+  title: 'Vamos começar',
+  intro: 'Veja todo o seu dinheiro em um só lugar.',
+  action: 'Criar conta',
+  busy: 'Criando conta…',
+}
+const guidance = 'password-guidance'
 
 export function AccessScreen({
   signup,
@@ -27,8 +43,27 @@ export function AccessScreen({
   const [confirmationEmail, setConfirmationEmail] = useState('')
   const [signupNotice, setSignupNotice] = useState('')
   const [password, setPassword] = useState('')
-  const [confirmationPassword, setConfirmationPassword] = useState('')
+  const [repeated, setRepeated] = useState('')
+  const [shown, setShown] = useState(false)
+  // Envios barrados por pendência: o primeiro já pinta o que falta, e cada um repete o alerta.
+  const [attempts, setAttempts] = useState(0)
+  const [missing, setMissing] = useState('')
+  const [emailInvalid, setEmailInvalid] = useState(false)
   const flight = useRef(false)
+
+  /** Diz o que falta para criar a conta e leva o foco ao primeiro campo a corrigir; `false` se nada falta. */
+  function blocked(form: HTMLFormElement, rawPassword: string, rawRepeated: string) {
+    const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement
+    const emailOk = input('email').validity.valid
+    const unmet = passwordChecklist(rawPassword, rawRepeated).filter(item => !item.met)
+    if (emailOk && !unmet.length) return false
+    const names = [...(emailOk ? [] : ['e-mail válido']), ...unmet.map(item => item.label.toLowerCase())]
+    setAttempts(count => count + 1)
+    setMissing(`Falta: ${names.join(', ')}.`)
+    setEmailInvalid(!emailOk)
+    input(!emailOk ? 'email' : passwordRequirements(rawPassword) ? 'confirmation-password' : 'password').focus()
+    return true
+  }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -40,33 +75,26 @@ export function AccessScreen({
       return typeof value === 'string' ? value : ''
     }
     const rawPassword = text('password')
-    if (signup && (rawPassword !== text('confirmation-password') || !passwordRequirements(rawPassword))) {
-      setError(
-        rawPassword !== text('confirmation-password')
-          ? 'As senhas não coincidem.'
-          : 'A senha deve ter ao menos 8 caracteres e incluir letra maiúscula, minúscula, número e símbolo.',
-      )
-      return
-    }
+    setShown(false)
+    setError('')
+    if (signup && blocked(form, rawPassword, text('confirmation-password'))) return
     flight.current = true
     setBusy(true)
-    setError('')
+    setAttempts(0)
     try {
       if (signup) {
         const outcome = await signUp(text('email'), rawPassword)
         if (outcome.kind === 'error') setError(outcome.message)
-        else if (outcome.neutral) {
-          setConfirmationEmail('')
-          setSignupNotice('Se os dados corresponderem a um cadastro elegível, você receberá instruções para continuar.')
+        else {
+          setConfirmationEmail(outcome.neutral ? '' : text('email').trim())
+          setSignupNotice(
+            outcome.neutral
+              ? 'Se os dados corresponderem a um cadastro elegível, você receberá instruções para continuar.'
+              : '',
+          )
           setConfirmation(true)
           setPassword('')
-          setConfirmationPassword('')
-        } else {
-          setConfirmationEmail(text('email').trim())
-          setSignupNotice('')
-          setConfirmation(true)
-          setPassword('')
-          setConfirmationPassword('')
+          setRepeated('')
         }
       } else setError(await signIn(text('email'), rawPassword))
     } catch {
@@ -82,120 +110,85 @@ export function AccessScreen({
     }
   }
 
-  if (confirmation) return <ConfirmationSent notice={signupNotice} email={confirmationEmail} />
-
-  const passwordInvalid = signup && password.length > 0 && !passwordRequirements(password)
-  const matchError =
-    signup && confirmationPassword.length > 0 && password !== confirmationPassword ? 'As senhas não coincidem.' : ''
-  const submitDisabled = busy || (signup && (!passwordRequirements(password) || password !== confirmationPassword))
+  const [now, away] = signup ? [creating, entering] : [entering, creating]
+  const alert = error || (signup ? '' : message)
+  const attempted = attempts > 0
 
   return (
-    <section aria-labelledby="access-title">
-      <h1 id="access-title" tabIndex={-1} className={authTitle}>
-        {signup ? 'Crie sua conta' : 'Entre na sua conta'}
-      </h1>
-      {signup && (
-        <p className="mt-2 text-center text-balance type-ui text-(--text-body)">
-          Veja todo o seu dinheiro em um só lugar.
-        </p>
-      )}
-      {(error || (!signup && message)) && (
-        <p className="mt-4 rounded-lg bg-(--surface-danger) p-3 type-ui text-(--text-danger)" role="alert">
-          {error || message}
-        </p>
-      )}
-      <form className={controlLayout} onSubmit={event => void submit(event)} aria-busy={busy}>
-        <fieldset className="grid min-w-0 gap-4" disabled={busy} aria-label="Credenciais da conta">
-          <label className={`${label} text-(--text-body)`}>
-            Email
-            <input
-              className={field}
-              name="email"
-              type="email"
-              autoComplete="username"
-              spellCheck={false}
-              placeholder="voce@exemplo.com"
-              required
-            />
-          </label>
-          <label className={`${label} text-(--text-body)`}>
-            Senha
-            <input
-              className={field}
-              name="password"
-              type="password"
-              autoComplete={signup ? 'new-password' : 'current-password'}
-              value={signup ? password : undefined}
-              onChange={signup ? event => setPassword(event.target.value) : undefined}
-              required
-              aria-invalid={passwordInvalid || undefined}
-              aria-describedby={signup ? 'password-guidance' : undefined}
-            />
-          </label>
-          {signup && (
-            <>
-              <PasswordChecklist id="password-guidance" password={password} />
-              <label className={`${label} text-(--text-body)`}>
-                Confirme a senha
-                <input
-                  className={field}
-                  name="confirmation-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmationPassword}
-                  onChange={event => setConfirmationPassword(event.target.value)}
-                  required
-                  aria-invalid={Boolean(matchError) || undefined}
-                  aria-describedby={matchError ? 'password-match' : undefined}
-                />
-              </label>
-              {matchError && (
-                <p id="password-match" className="type-micro text-(--text-danger)" role="status">
-                  {matchError}
-                </p>
-              )}
-            </>
-          )}
-        </fieldset>
-        <button className={primary} type="submit" disabled={submitDisabled}>
-          {busy ? (signup ? 'Criando conta…' : 'Entrando…') : signup ? 'Criar conta' : 'Entrar'}
-        </button>
-      </form>
-      <div className="mt-4 flex items-center gap-3 type-micro text-(--text-muted)" aria-hidden="true">
-        <span className="h-px flex-1 bg-(--border-subtle)" />
-        ou
-        <span className="h-px flex-1 bg-(--border-subtle)" />
-      </div>
-      <button
-        type="button"
-        disabled
-        aria-describedby="google-availability"
-        className="mt-4 min-h-11 w-full cursor-not-allowed rounded-full bg-(--surface-disabled) px-2 py-2 type-ui font-bold text-(--text-muted)"
+    <>
+      {/* Depois do cadastro o formulário fica invisível atrás do aviso: é ele que mantém a altura do cartão. */}
+      <section
+        aria-labelledby="access-title"
+        className="auth-access inert:invisible inert:opacity-0"
+        data-signup={signup || undefined}
+        inert={confirmation}
+        aria-hidden={confirmation || undefined}
       >
-        <span className="me-2" aria-hidden="true">
-          G
-        </span>
-        Continuar com Google
-      </button>
-      <p id="google-availability" className="mt-2 text-center type-micro text-(--text-muted)">
-        Em breve
-      </p>
-      <p className="mt-2 text-center type-ui text-(--text-body)">
-        {signup ? 'Já tem conta? ' : 'Ainda não tem conta? '}
-        <a
-          href={authLink(!signup)}
-          className="inline-flex min-h-11 items-center font-bold text-(--text-link)"
-          aria-disabled={busy || undefined}
-          onClick={event => {
-            // Abrir em outra aba continua sendo do navegador.
-            if (event.ctrlKey || event.metaKey || event.shiftKey) return
-            event.preventDefault()
-            if (!flight.current) onSwitch(!signup)
+        <AccessTabs signup={signup} busy={busy} onSwitch={onSwitch} />
+        <h1 id="access-title" tabIndex={-1} className={`${title} mt-(--auth-title-gap)`}>
+          <AuthSwap now={now.title} away={away.title} />
+        </h1>
+        <p className="auth-intro my-1 type-body text-(--text-muted)">
+          <AuthSwap now={now.intro} away={away.intro} />
+        </p>
+        <form
+          className="mt-(--auth-gap)"
+          onSubmit={event => void submit(event)}
+          onInput={() => {
+            if (!signup) return
+            setError('')
+            setMissing('')
           }}
+          noValidate={signup}
+          aria-busy={busy}
         >
-          {signup ? 'Entrar' : 'Criar conta'}
-        </a>
-      </p>
-    </section>
+          <fieldset className="grid min-w-0 gap-(--auth-gap)" disabled={busy} aria-label="Credenciais da conta">
+            <EmailField invalid={emailInvalid} onInput={() => setEmailInvalid(false)} />
+            <PasswordFields
+              signup={signup}
+              password={{
+                value: password,
+                onChange: setPassword,
+                invalid: attempted && !passwordRequirements(password),
+              }}
+              confirmation={{
+                value: repeated,
+                onChange: setRepeated,
+                invalid: attempted && (password === '' || password !== repeated),
+              }}
+              describedBy={guidance}
+              shown={shown}
+              onToggle={() => setShown(!shown)}
+            />
+          </fieldset>
+          {/* Requisitos e erro dividem o mesmo espaço, reservado também ao entrar. */}
+          <div className="my-1 grid min-h-(--auth-note) content-center *:[grid-area:1/1]">
+            <PasswordChecklist
+              id={guidance}
+              password={password}
+              confirmation={repeated}
+              attempted={attempted}
+              className={signup ? 'auth-now' : 'auth-away'}
+              hidden={!signup || Boolean(alert)}
+            />
+            {alert && (
+              <p className="self-center type-ui text-(--text-danger)" role="alert">
+                {alert}
+              </p>
+            )}
+            {missing && (
+              <p key={attempts} className="sr-only" role="alert">
+                {missing}
+              </p>
+            )}
+          </div>
+          <button className={`${primary} min-h-(--auth-action)! w-full`} type="submit" disabled={busy}>
+            <AuthSwap now={busy ? now.busy : now.action} away={away.action} />
+          </button>
+        </form>
+        <GoogleSoon />
+      </section>
+      {confirmation && <ConfirmationSent notice={signupNotice} email={confirmationEmail} />}
+    </>
   )
 }

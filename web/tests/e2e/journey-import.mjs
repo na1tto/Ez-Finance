@@ -68,8 +68,8 @@ export async function browseImportJourney(browser, [a]) {
   })
 
   // A jornada anterior pode terminar sem a sessão da conta A, ou com ela no meio de uma animação.
-  if (await page.getByRole('heading', { name: 'Entre na sua conta' }).isVisible()) {
-    await page.getByLabel('Email', exact).fill(a.email)
+  if (await page.getByRole('heading', { name: 'Bom te ver de novo' }).isVisible()) {
+    await page.getByLabel('E-mail', exact).fill(a.email)
     await page.getByLabel('Senha', exact).fill(a.password)
     await page.getByLabel('Senha', exact).press('Enter')
   }

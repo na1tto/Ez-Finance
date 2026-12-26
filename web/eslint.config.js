@@ -91,7 +91,7 @@ const owned = [
   },
   {
     files: ['src/ui/Brand.tsx'],
-    rules: classRules([/(?<![\w-])text-\(--text-logo\)/, 'Lima é só do monograma (ui/Brand.tsx), nunca texto comum.']),
+    rules: classRules([/(?<![\w-])text-\(--text-logo\)/, 'Esta cor é só do logo (ui/Brand.tsx), nunca texto comum.']),
   },
 ]
 

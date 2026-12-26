@@ -12,6 +12,9 @@
   --raw-lilac-100: #ece8f6;
   --raw-lilac-200: #e4dcfb;
   --raw-lilac-300: #d5c8ff;
+  --raw-lilac-350: #c4b3fb;
+  --raw-lilac-400: #b9a4fb;
+  --raw-lilac-450: #a68df3;
   --raw-lilac-500: #8f73ea;
   --raw-lilac-700: #6f6396;
   --raw-neutral-0: #fff;
@@ -21,8 +24,10 @@
   --raw-veil: #1c0a2e66;
   --raw-shade-near: #0000000a;
   --raw-shade-far: #0000000d;
+  --raw-dusk-near: #1c0a2e14;
+  --raw-dusk-far: #1c0a2e24;
 
-  /* Logo e tela de entrada: cores próprias, que não acompanham a paleta do app. */
+  /* Tela de entrada: cores próprias, que não acompanham a paleta do app. */
   --raw-jade-600: #008254;
   --raw-jade-900: #00482f;
   --raw-mint-50: #effcf8;
@@ -50,7 +55,7 @@
   --surface-danger-strong: var(--raw-red-600);
   --surface-danger-strong-hover: var(--raw-red-700);
   --surface-backdrop: var(--raw-veil);
-  --surface-brand: var(--raw-jade-900);
+  --surface-brand: var(--raw-green-600);
   --surface-auth: var(--raw-mint-50);
 
   --border-subtle: var(--raw-lilac-100);
@@ -70,8 +75,8 @@
   --text-hero: var(--raw-green-900);
   --text-hero-muted: var(--raw-ink-700);
   --text-hero-danger: var(--raw-red-700);
-  --text-brand: var(--raw-jade-900);
-  --text-logo: var(--raw-lime-500);
+  --text-brand: var(--raw-green-900);
+  --text-logo: var(--raw-neutral-0);
   --icon-accent: var(--raw-green-600);
   --focus: var(--raw-ink-900);
 
@@ -89,8 +94,14 @@
   --art-strong: var(--raw-jade-900);
   --art-highlight: var(--raw-lime-500);
   --art-soft: var(--raw-mint-200);
+  --art-lilac: var(--raw-lilac-450);
+  --art-lilac-strong: var(--raw-lilac-500);
+  --art-lilac-band: var(--raw-lilac-400);
+  --art-lilac-soft: var(--raw-lilac-350);
 
   --shadow-card: 0 1px 2px var(--raw-shade-near), 0 10px 30px var(--raw-shade-far);
+  --shadow-auth: 0 1px 2px var(--raw-dusk-near), 0 24px 60px var(--raw-dusk-far);
+  --shadow-pill: 0 1px 3px var(--raw-dusk-far);
   --page-gutter: clamp(1rem, 3.3vw, 2rem);
 }
 
@@ -130,36 +141,86 @@
   --category-income-tint: color-mix(in srgb, var(--raw-emerald-600) 14%, var(--raw-neutral-0));
 }
 
-.stage .auth-brand {
-  view-transition-name: auth-brand;
-}
+/*
+ * Cartão da entrada: em tela estreita ou baixa, só o espaçamento e os controles encolhem.
+ * `--auth-note` é o espaço do erro, com lugar para a mensagem mais longa; `--auth-rest`, o resto do formulário. Os dois
+ * somados dão a altura do conteúdo, que os avisos sem formulário também ocupam.
+ */
 .stage .auth-card {
-  view-transition-name: auth-card;
+  --auth-note: 3.875rem;
+  --auth-rest: 27.375rem;
+  --auth-title-gap: 1.25rem;
+  --auth-gap: 0.75rem;
+  --auth-field: 3rem;
+  --auth-action: 3.125rem;
+  --auth-ring: 6rem;
+  padding: 1.375rem 1.75rem 1.625rem;
+  box-shadow: var(--shadow-auth);
 }
+@media (width <= 480px) {
+  .stage .auth-card {
+    --auth-rest: 27.125rem;
+    --auth-title-gap: 1rem;
+    padding: 1rem 1.25rem 1.25rem;
+  }
+}
+/* Tão estreito, o erro mais longo passa de três para quatro linhas. */
+@media (width < 22.5rem) {
+  .stage .auth-card {
+    --auth-note: 5.125rem;
+  }
+}
+@media (height <= 45rem) {
+  .stage .auth-card {
+    --auth-rest: 26rem;
+    --auth-title-gap: 0.625rem;
+    --auth-gap: 0.5rem;
+    padding-block: 0.875rem 1rem;
+  }
+}
+@media (height <= 37.5rem) {
+  .stage .auth-card {
+    --auth-rest: 22.5rem;
+    --auth-title-gap: 0.5rem;
+    --auth-field: 2.875rem;
+    --auth-action: 2.875rem;
+    --auth-ring: 4.5rem;
+  }
+  .stage .auth-card .auth-intro {
+    display: none;
+  }
+  /* Some a linha, fica a distância entre os botões. */
+  .stage .auth-card .auth-or {
+    visibility: hidden;
+    height: 0;
+  }
+}
+/* Formulário e aviso dividem a mesma célula: um entra no lugar do outro sem mudar o cartão. */
 .stage .auth-content {
-  view-transition-name: auth-content;
+  display: grid;
+  min-height: calc(var(--auth-rest) + var(--auth-note));
 }
-/* Entrar ↔ criar conta: só cartão, marca e conteúdo animam; o fundo segue ao vivo, sem esmaecer. */
-::view-transition-old(root),
-::view-transition-old(auth-card) {
+.stage .auth-content > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.stage .auth-content input {
+  margin-top: 0.25rem;
+  min-height: var(--auth-field);
+}
+/* Espaço do botão de olho; o Edge desenharia outro no mesmo lugar. */
+.stage .auth-content input:has(+ button) {
+  padding-inline-end: 3rem;
+}
+.stage .auth-content input::-ms-reveal {
   display: none;
 }
-::view-transition-new(root),
-::view-transition-new(auth-card) {
-  animation: none;
+/* Aqui todo link é aba ou botão: a forma já diz que é clicável. */
+.stage .auth-content a {
+  text-decoration: none;
 }
-::view-transition-new(auth-card) {
-  height: 100%;
-}
-::view-transition-group(*) {
-  animation-duration: 260ms;
-  animation-timing-function: cubic-bezier(0.2, 0.65, 0.3, 1);
-}
-::view-transition-old(auth-content) {
-  animation: auth-content-out 100ms ease-out both;
-}
-::view-transition-new(auth-content) {
-  animation: auth-content-in 200ms cubic-bezier(0.2, 0.65, 0.3, 1) 100ms both;
+.stage .auth-pill {
+  box-shadow: var(--shadow-pill);
 }
 
 .stage :focus-visible {
@@ -180,9 +241,25 @@
 .stage .balance-surface:is([data-balance='negative']:not([data-balance-tone]), [data-balance-tone='negative']) {
   --balance-ink: var(--text-hero-danger);
 }
-/* O logo não muda junto com a escala de cantos. */
+/* O logo tem medidas próprias, fora da escala do restante da interface. */
+.stage .brand {
+  gap: 0.625rem;
+  font-size: 1.125rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
 .stage .brand-mark {
-  border-radius: 0.25rem;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 0.6875rem;
+  font-size: 0.875rem;
+}
+@media (max-height: 600px) {
+  .stage .auth-brand .brand-mark {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.5625rem;
+  }
 }
 .stage :is(.balance-help[open] .balance-chevron, .chart-values[open] .chart-chevron) {
   transform: rotate(180deg);
@@ -266,17 +343,6 @@
 @keyframes editorial-reveal {
   from {
     opacity: 0.92;
-  }
-}
-@keyframes auth-content-out {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes auth-content-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
   }
 }
 @keyframes auth-float {

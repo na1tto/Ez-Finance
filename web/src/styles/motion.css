@@ -1,5 +1,5 @@
 /*
- * Movimento das peças de web/src/ui: o painel lateral (SheetDialog) e o destaque (goTo).
+ * Movimento do painel lateral (SheetDialog), do destaque (goTo) e do cartão da entrada (web/src/auth).
  * As cores vêm dos papéis de theme.css.
  */
 .stage {
@@ -68,5 +68,106 @@
   14%,
   52% {
     background-color: var(--surface-selected);
+  }
+}
+
+/*
+ * Entrada. Ao trocar de aba, a tela nova nasce com `auth-switched` (auth/useAccessMode.ts) e cada peça parte de onde a
+ * outra aba a deixou. `--from-side` é o lado de onde vem o conteúdo novo: 1, da direita, ao criar conta; -1 ao entrar.
+ */
+.stage .auth-access {
+  --from-side: -1;
+  --pair-from: 1fr;
+  --pair-gap-from: 0.5rem;
+}
+.stage .auth-access[data-signup] {
+  --from-side: 1;
+  --pair-from: 0fr;
+  --pair-gap-from: 0;
+}
+/* O campo de confirmação só aparece: quem o traz é a coluna que abre. */
+.stage .auth-pair .auth-now {
+  --from-side: 0;
+}
+.stage .auth-ring {
+  stroke-dasharray: 100;
+}
+/* O tique e o preenchimento aparecem quando o requisito é atendido. */
+.stage .auth-requirement path {
+  stroke: var(--surface-raised);
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+}
+.stage .auth-requirement[data-met] circle {
+  fill: currentColor;
+}
+.stage .auth-requirement[data-met] path {
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage .auth-switched .auth-pill {
+    animation: auth-pill 280ms var(--ease-standard);
+  }
+  .stage .auth-switched .auth-now {
+    animation: auth-now 280ms var(--ease-standard) 70ms backwards;
+  }
+  .stage .auth-switched .auth-away {
+    animation: auth-away 100ms var(--ease-standard);
+  }
+  .stage .auth-switched .auth-pair {
+    animation: auth-pair 280ms var(--ease-standard);
+  }
+  .stage .auth-access {
+    transition:
+      opacity 100ms var(--ease-standard),
+      visibility 0s 100ms;
+  }
+  .stage .auth-opening {
+    animation: auth-opening 200ms var(--ease-standard) 70ms backwards;
+  }
+  .stage .auth-opening .auth-ring {
+    animation: auth-ring 800ms var(--ease-standard) 120ms backwards;
+  }
+  .stage .auth-requirement :is(circle, path) {
+    transition:
+      fill 150ms var(--ease-standard),
+      stroke-dashoffset 200ms var(--ease-standard);
+  }
+}
+@keyframes auth-pill {
+  from {
+    translate: calc(50% - 50% * var(--from-side));
+  }
+}
+@keyframes auth-now {
+  from {
+    opacity: 0;
+    transform: translateX(calc(14px * var(--from-side)));
+  }
+}
+@keyframes auth-away {
+  from {
+    visibility: visible;
+  }
+  to {
+    visibility: visible;
+    opacity: 0;
+    transform: translateX(calc(-14px * var(--from-side)));
+  }
+}
+@keyframes auth-pair {
+  from {
+    grid-template-columns: 1fr var(--pair-from);
+    column-gap: var(--pair-gap-from);
+  }
+}
+@keyframes auth-opening {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes auth-ring {
+  from {
+    stroke-dashoffset: 100;
   }
 }

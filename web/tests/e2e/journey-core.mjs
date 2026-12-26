@@ -40,8 +40,8 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     )
   }
   async function login(user, keyboard = false) {
-    await heading('Entre na sua conta').waitFor()
-    await page.getByLabel('Email', exact).fill(user.email)
+    await heading('Bom te ver de novo').waitFor()
+    await page.getByLabel('E-mail', exact).fill(user.email)
     const password = page.getByLabel('Senha', exact)
     await password.fill(user.password)
     if (keyboard) await password.press('Enter')
@@ -68,14 +68,19 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   }
   const expenseName = 'Almoço de teste — ReembolsoCorporativoSemEspaçosParaTestarALeituraEmTelaEstreita'
   await page.goto(origin)
-  await heading('Entre na sua conta').waitFor()
+  await heading('Bom te ver de novo').waitFor()
   await layout(320, 720, 'entrada-320.png')
   await layout(1280, 900, 'entrada-1280.png')
-  await page.keyboard.press('Tab')
-  assert.equal(
-    await page.evaluate(() => document.activeElement.name),
-    'email',
-    'Primeiro Tab na tela de entrada deve focar o campo de email.',
+  const focused = () => page.evaluate(() => document.activeElement.name || document.activeElement.textContent)
+  const stops = []
+  for (let stop = 0; stop < 3; stop += 1) {
+    await page.keyboard.press('Tab')
+    stops.push(await focused())
+  }
+  assert.deepEqual(
+    stops,
+    ['Entrar', 'Criar conta', 'email'],
+    'O Tab na tela de entrada deve passar pelas abas e chegar ao campo de email.',
   )
   assert.notEqual(
     await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle),
@@ -428,7 +433,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await button(page, 'Fechar').press('Enter')
   await button(page, 'Descartar alterações').press('Enter')
   await button(page, 'Sair').click()
-  await heading('Entre na sua conta').waitFor()
+  await heading('Bom te ver de novo').waitFor()
   assert.equal(
     await page.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null),
     true,
@@ -475,7 +480,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await otherTab.goto(origin)
   await otherTab.getByText('Nenhum lançamento neste mês.', exact).waitFor()
   await button(otherTab, 'Sair').click()
-  await heading('Entre na sua conta').waitFor()
+  await heading('Bom te ver de novo').waitFor()
   assert.equal(await heading('Resumo mensal').count(), 0, 'Logout na outra aba deve encerrar o Resumo mensal.')
   await otherTab.close()
   assert.deepEqual(exceptions, [], 'Não deve haver pageerrors durante a jornada principal.')

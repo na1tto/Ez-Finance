@@ -48,13 +48,13 @@ export function browseCspJourney(browser, origin) {
     })
     const title = name => page.getByRole('heading', { level: 1, name })
 
-    await open('/', title('Entre na sua conta'))
-    await page.getByLabel('Email', { exact: true }).fill('csp@example.test')
+    await open('/', title('Bom te ver de novo'))
+    await page.getByLabel('E-mail', { exact: true }).fill('csp@example.test')
     await page.getByLabel('Senha', { exact: true }).fill('TestPass9!')
     await page.getByRole('button', { name: 'Entrar', exact: true }).click()
     await page.getByRole('alert').waitFor()
     await page.getByRole('link', { name: 'Criar conta', exact: true }).click()
-    await title('Crie sua conta').waitFor()
+    await title('Vamos começar').waitFor()
     await page.getByLabel('Senha', { exact: true }).fill('TestPass9!')
 
     await open('/auth/callback#token_hash=fixture&type=email', title('Confirme seu e-mail'))

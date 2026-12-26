@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { isSignupRequested, pushAccess } from '../routes'
-import { transitionView } from '../ui/motion'
 
 // Entrar ou criar conta sem recarregar a página: a URL continua mandando, e Voltar funciona.
 export function useAccessMode() {
@@ -16,10 +15,11 @@ export function useAccessMode() {
   function show(next: boolean) {
     // Fora da tela de acesso não há o que animar nem título para focar.
     if (!document.getElementById('access-title')) return setSignup(next)
-    transitionView(() => {
-      flushSync(() => setSignup(next))
-      document.getElementById('access-title')?.focus()
-    })
+    flushSync(() => setSignup(next))
+    const title = document.getElementById('access-title')
+    // A tela nova nasce com a classe que anima a troca (styles/motion.css); na primeira visita nada se move.
+    title?.closest('section')?.classList.add('auth-switched')
+    title?.focus()
   }
 
   return {

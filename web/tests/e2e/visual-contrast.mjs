@@ -35,7 +35,7 @@ try {
       'surface-raised surface-page surface-tint surface-hover surface-danger surface-hero surface-auth',
       3,
     ],
-    ['icon-accent', 'surface-tint', 3],
+    ['icon-accent', 'surface-tint surface-raised', 3],
     ['flow-income flow-expense', 'surface-sunken surface-raised', 3],
     // Em Maiores despesas a barra também aparece sobre a linha apontada ou selecionada; ali o contorno sustenta o 3:1.
     ['flow-expense-stroke', 'surface-sunken surface-raised surface-hover surface-selected', 3],
