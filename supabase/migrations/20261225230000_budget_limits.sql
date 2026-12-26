@@ -3,7 +3,9 @@
 -- A null amount_cents is that later row for "removed": deleting instead would bring the
 -- previous limit back and would change what earlier months showed.
 -- Additive: the API version already running does not use this table.
--- To undo, in a new migration (the limits are lost):
+-- To undo, first roll the API back to a version that does not list this table: verifyRuntimeRole
+-- casts it to regclass before every financial operation and in /v1/ready, so dropping it earlier
+-- breaks them all. Only then, in a new migration (the limits are lost):
 --   drop table public.budget_limits;
 
 -- The foreign keys lock auth.users and categories briefly. Fail the deploy instead of queueing.
