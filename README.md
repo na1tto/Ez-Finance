@@ -127,7 +127,7 @@ curl.exe -i http://127.0.0.1:5173/v1/ready
 ## 06 · Limitações
 
 - O login usa e-mail e senha. O cadastro é um piloto local com confirmação por e-mail no Mailpit. OAuth, recuperação de senha e tela de conta seguem fora do escopo. `make test-signup` prova a jornada numa stack descartável.
-- O resumo mensal inclui um gráfico de fluxo de caixa.
+- A tela Análises inclui um gráfico de fluxo de caixa.
 - O limite de uma categoria só muda no mês atual e vale dele em diante; os meses anteriores não mudam.
 - A consulta mensal não pagina. Lista e totais vêm do mesmo recorte autorizado.
 - Rascunhos não sobrevivem a recarregamento. Comprovantes de PUT e DELETE de lançamentos ficam no processo por dez minutos, com limite de 512 operações por pessoa e 4.096 no total; reinício ou expiração podem deixar a confirmação inconclusiva.
