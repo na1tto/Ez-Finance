@@ -2,7 +2,18 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { clean, comparisonSettled, exact, selectors, signOut } from './selectors.mjs'
+import {
+  amountField as amountOf,
+  chooseCategory,
+  clean,
+  comparisonSettled,
+  dateField,
+  deleteQuestion,
+  discardQuestion,
+  exact,
+  selectors,
+  signOut,
+} from './selectors.mjs'
 
 export async function runWalletPilotJourney(page, screenshots, expense, origin) {
   if (process.env.EZ_WEB_TEST_PILOT !== '1') return
@@ -21,8 +32,9 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const field = name => page.getByLabel(name, exact)
   const text = value => page.getByText(value, exact)
   const rows = page.locator(selectors.ledgerRows)
+  const amountField = amountOf(page)
   const row = name => rows.filter({ hasText: name })
-  const dialog = page.getByRole('dialog', { name: 'Excluir lançamento?' })
+  const dialog = deleteQuestion(page)
   const confirmDelete = () => dialog.getByRole('button', { name: 'Excluir', exact: true })
   const openEntry = async name => row(name).getByRole('button').first().click()
   const isMonthly = response => response.url().includes('/v1/monthly?')
@@ -56,9 +68,9 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   }
   async function fill(description, amount, day, category) {
     await field('Descrição').fill(description)
-    await field('Valor (R$)').fill(amount)
-    await field('Data').fill(day)
-    await field('Categoria').selectOption(category)
+    await amountField.fill(amount)
+    await dateField(page).fill(day)
+    await chooseCategory(page, category)
   }
   async function layout(width, height, file, subject) {
     await page.setViewportSize({ width, height })
@@ -193,8 +205,8 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   assert.equal(await page.locator('[data-balance="zero"] [data-balance-sign]').innerText(), 'Zerado')
   const incomeName = 'Receita fictícia da etapa 2'
   const register = button('Registrar')
-  const newTransaction = field('Descrição')
-  const editorPanel = page.getByRole('dialog', { name: 'Nova transação', exact: true })
+  const newTransaction = amountField
+  const editorPanel = page.getByRole('dialog', { name: 'Novo lançamento', exact: true })
   const lilac = 'rgb(228, 220, 251)'
   const standard = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
   // O destaque da linha salva toca o anel e o fundo juntos; o anel se espalha só até 1,4 vez a largura.
@@ -208,7 +220,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     assert.deepEqual(await motions('highlight-tint'), [motionEvent('highlight-tint', '1.8s, 1.8s', timing, lilac)])
   }
   await register.press('Enter')
-  await page.waitForFunction(() => document.activeElement.name === 'description')
+  await page.waitForFunction(() => document.activeElement.name === 'amount')
   assert.deepEqual(
     await editorPanel.evaluate(el =>
       [null, '::backdrop'].map(part => {
@@ -221,11 +233,11 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
       ['sheet-backdrop-in', '0.28s', standard],
     ],
   )
-  await button('Fechar').focus()
+  await button('Importar extrato').focus()
   await page.keyboard.press('Shift+Tab')
   assert(await button('Salvar despesa').evaluate(el => el === document.activeElement))
   await page.keyboard.press('Tab')
-  assert(await button('Fechar').evaluate(el => el === document.activeElement))
+  assert(await button('Importar extrato').evaluate(el => el === document.activeElement))
   await page.mouse.click(1, 1)
   assert(await editorPanel.isVisible())
   await page.keyboard.press('Escape')
@@ -240,7 +252,6 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     await page.emulateMedia({ reducedMotion: null })
   }
 
-  const amountField = field('Valor (R$)')
   await amountField.pressSequentially('123456')
   assert.equal(await amountField.inputValue(), '1.234,56')
   await amountField.press('Home')
@@ -265,15 +276,15 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     assert.equal(await amountField.inputValue(), '1.23,45', 'Uma colagem ambígua não pode virar outro valor.')
     await field('Descrição').fill(expenseName)
     await button('Salvar despesa').click()
-    await text('Informe um valor de R$ 0,01 a R$ 999.999,99.').waitFor()
+    await text('De 0,01 a 999.999,99.').waitFor()
     assert(await amountField.evaluate(el => el === document.activeElement))
     await paste(' 3590 ')
     assert.equal(await amountField.inputValue(), '35,90', 'Espaços externos não mudam os centavos da colagem.')
   } finally {
     await page.context().clearPermissions()
   }
-  await field('Data').fill(`${activeMonth}-07`)
-  await field('Categoria').selectOption('expense-food')
+  await dateField(page).fill(`${activeMonth}-07`)
+  await chooseCategory(page, 'expense-food')
   console.log(
     'OK E2: Registrar destaca por teclado e clique, título comum, centavos automáticos, cursor, colagem e validação.',
   )
@@ -409,7 +420,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     await row(expenseName).waitFor()
     assert(
       await newTransaction.evaluate(el => el === document.activeElement),
-      'O GET atrasado não deve tirar o foco de Nova transação.',
+      'O GET atrasado não deve tirar o foco de Novo lançamento.',
     )
     await page.keyboard.press('Escape')
     await editorPanel.waitFor({ state: 'hidden' })
@@ -518,8 +529,8 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
       async writes => {
         await button('Tentar salvar novamente').waitFor()
         assert.equal(await field('Descrição').inputValue(), incomeName)
-        assert.equal(await field('Valor (R$)').inputValue(), '120,50')
-        assert.equal(await field('Valor (R$)').isDisabled(), true)
+        assert.equal(await amountField.inputValue(), '120,50')
+        assert.equal(await amountField.isDisabled(), true)
         await button('Tentar salvar novamente').click()
         await row(incomeName).waitFor()
         assert.deepEqual(
@@ -583,15 +594,15 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const back = button('Voltar a Análises')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.keyboard.press('Escape')
-  const discard = page.getByRole('dialog', { name: 'Descartar alterações?' })
+  const discard = discardQuestion(page)
   await discard.waitFor()
   assert.equal(await discard.evaluate(el => getComputedStyle(el).animationName), 'none')
-  assert(await button('Continuar editando').evaluate(el => el === document.activeElement))
+  assert(await button('Continuar').evaluate(el => el === document.activeElement))
   await page.keyboard.press('Escape')
   await page.emulateMedia({ reducedMotion: null })
   assert.equal(await field('Descrição').inputValue(), 'Rascunho de navegação')
   await button('Fechar').press('Enter')
-  await button('Descartar alterações').press('Enter')
+  await button('Descartar').press('Enter')
   await page.locator(selectors.transactionDialog).waitFor({ state: 'hidden' })
   assert.equal((await waitMonthly(() => back.press('Enter'))).month, activeMonth)
   assert.equal(new URL(page.url()).searchParams.get('area'), 'analises')
@@ -605,7 +616,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
 
   await page.locator('[data-counting]').waitFor({ state: 'hidden' })
   await openEntry(expenseName)
-  await field('Valor (R$)').fill('150,50')
+  await amountField.fill('150,50')
   await recordBalanceCount()
   await recordBalanceColors('negative')
   await waitMonthly(() => button('Salvar alterações').press('Enter'))
@@ -614,7 +625,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await page.emulateMedia({ reducedMotion: 'reduce' })
   try {
     await openEntry(expenseName)
-    await field('Valor (R$)').fill('120,50')
+    await amountField.fill('120,50')
     await resetMotions()
     await waitMonthly(() => button('Salvar alterações').press('Enter'))
     await totals('R$ 0,00', 'R$ 120,50', 'R$ 120,50')
@@ -629,7 +640,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     )
     assert.equal(await page.locator('[data-counting]').count(), 0)
     await openEntry(expenseName)
-    await field('Valor (R$)').fill('35,90')
+    await amountField.fill('35,90')
     await waitMonthly(() => button('Salvar alterações').press('Enter'))
     await totals('R$ 84,60', 'R$ 120,50', 'R$ 35,90')
   } finally {
@@ -663,7 +674,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   })
   await openEntry(expenseName)
   await field('Descrição').fill(renamed)
-  await field('Valor (R$)').fill('36,00')
+  await amountField.fill('36,00')
   await waitMonthly(() => button('Salvar alterações').press('Enter'))
   const updatedRow = row(renamed).getByRole('button')
   await updatedRow.waitFor()
@@ -690,7 +701,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
 
   await openEntry(renamed)
   await field('Descrição').fill(expenseName)
-  await field('Valor (R$)').fill('35,90')
+  await amountField.fill('35,90')
   const heldRefresh = Promise.withResolvers()
   const refreshStarted = Promise.withResolvers()
   const sent = []
@@ -723,7 +734,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     await frames()
     assert(
       await newTransaction.evaluate(el => el === document.activeElement),
-      'O GET atrasado após PUT não deve tirar o foco de Nova transação.',
+      'O GET atrasado após PUT não deve tirar o foco de Novo lançamento.',
     )
     assert.deepEqual(sent, ['PUT'])
     await page.keyboard.press('Escape')
@@ -754,7 +765,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
       await button('Verificar operação').waitFor()
       assert(await button('Verificar operação').evaluate(el => el === document.activeElement))
       assert.equal(await field('Descrição').inputValue(), expenseName)
-      assert.equal(await field('Valor (R$)').inputValue(), '46,05')
+      assert.equal(await amountField.inputValue(), '46,05')
       assert.equal(writes[0].status, 200)
       const read = page.waitForRequest(
         r => r.url().endsWith(expensePath) && r.method() === 'GET' && r.headers()['x-operation-id'],

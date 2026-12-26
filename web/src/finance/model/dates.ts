@@ -18,6 +18,16 @@ export const shortMonthLabel = (month: string) =>
   shortMonthFormatter.format(new Date(`${month}-01T00:00:00Z`)).replace('. de ', ' ')
 // Dia e mês: o ano já está no recorte exibido.
 export const shortDayLabel = (day: string) => `${day.slice(8)}/${day.slice(5, 7)}`
+export function dayBefore(day: string) {
+  const date = new Date(`${day}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() - 1)
+  return date.toISOString().slice(0, 10)
+}
+/** Dia escolhido, curto: "12 dez". O ano só aparece quando não é o de `now`. */
+export function pickedDayLabel(day: string, now: string) {
+  const [month = '', year = ''] = shortMonthLabel(day.slice(0, 7)).split(' ')
+  return `${Number(day.slice(8))} ${month}${day.slice(0, 4) === now.slice(0, 4) ? '' : ` ${year}`}`
+}
 export const dayLabel = (day: string) => dayFormatter.format(new Date(`${day}T00:00:00Z`))
 
 export function moveMonth(month: string, offset: -1 | 1) {

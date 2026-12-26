@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { clean, exact, selectors, signOut } from './selectors.mjs'
+import { amountField, chooseCategory, clean, exact, selectors, signOut } from './selectors.mjs'
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const civilClock = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' })
@@ -197,8 +197,8 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
   await area('Carteira').press('Enter')
   await button('Registrar').press('Enter')
   await field('Descrição').fill('Passagem do orçamento')
-  await field('Valor (R$)').fill('340,00')
-  await field('Categoria').selectOption('expense-transport')
+  await amountField(page).fill('340,00')
+  await chooseCategory(page, 'expense-transport')
   await button('Salvar despesa').press('Enter')
   await toast('Despesa salva.').waitFor()
   await area('Planejamento').press('Enter')

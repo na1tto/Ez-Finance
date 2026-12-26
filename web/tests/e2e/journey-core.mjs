@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { clean, comparisonSettled, exact, selectors, signOut } from './selectors.mjs'
+import {
+  amountField,
+  chooseCategory,
+  clean,
+  comparisonSettled,
+  dateField,
+  discardQuestion,
+  exact,
+  formGeometry,
+  selectors,
+  signOut,
+} from './selectors.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, ...exact })
 
@@ -30,7 +41,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   const heading = title => page.getByRole('heading', { name: title, ...exact })
   const text = value => page.getByText(value, exact)
   const empty = () => text('Nenhum lançamento neste mês.').waitFor()
-  const amount = () => page.getByLabel('Valor (R$)', exact)
+  const amount = () => amountField(page)
   const rows = () => page.locator(selectors.ledgerRows)
   async function totals(balance, income, expenses) {
     assert.deepEqual(
@@ -133,19 +144,30 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await heading('Carteira').waitFor()
   if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-vazio.png'), fullPage: true })
   await button(page, 'Ir para o formulário').press('Enter')
-  await page.waitForFunction(() => document.activeElement.name === 'description')
+  await page.waitForFunction(() => document.activeElement.name === 'amount')
 
+  const resting = await formGeometry(page)
   await button(page, 'Salvar despesa').click()
-  await text('Informe uma descrição.').waitFor()
+  for (const message of ['Informe um valor.', 'Informe uma descrição.', 'Escolha uma categoria.'])
+    await text(message).waitFor()
   assert.equal(
     await page.evaluate(() => document.activeElement.name),
-    'description',
-    'Validação de descrição vazia deve devolver foco ao campo description.',
+    'amount',
+    'Validação deve levar o foco ao primeiro campo com erro.',
   )
+  assert.deepEqual(await formGeometry(page), resting, 'Os erros não podem mover nenhum campo.')
+  await page.getByRole('radio', { name: 'Despesa', ...exact }).press('ArrowRight')
+  await button(page, 'Salvar receita').waitFor()
+  assert.deepEqual(await formGeometry(page), resting, 'Trocar para receita não pode mover nenhum campo.')
+  await page.keyboard.press('Escape')
+  await discardQuestion(page).waitFor()
+  assert.deepEqual(await formGeometry(page), resting, 'A pergunta do rodapé não pode mover nenhum campo.')
+  await page.keyboard.press('Escape')
+  await page.getByRole('radio', { name: 'Receita', ...exact }).press('ArrowLeft')
   async function fillExpense(description) {
     await page.getByLabel('Descrição', exact).fill(description)
     await amount().fill('35,90')
-    await page.getByLabel('Categoria', exact).selectOption('expense-food')
+    await chooseCategory(page, 'expense-food')
   }
   await fillExpense(expenseName)
   const normalPost = page.waitForResponse(response => response.url() === `${origin}/v1/expenses`)
@@ -169,7 +191,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   const replayName = 'Almoço — teste de replay'
   await button(page, 'Registrar').press('Enter')
   await fillExpense(replayName)
-  await page.getByLabel('Data', exact).fill(`${previousMonth}-01`)
+  await dateField(page).fill(`${previousMonth}-01`)
 
   const bodies = []
   const statuses = []
@@ -190,6 +212,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
       await route.abort('connectionreset')
     } else await route.fulfill({ response })
   })
+  const filled = await formGeometry(page)
   try {
     await button(page, 'Salvar despesa').focus()
     await page.keyboard.press('Enter')
@@ -198,6 +221,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
       await button(page, 'Salvando…').isDisabled(),
       'Botão "Salvando…" deve permanecer desabilitado durante envio.',
     )
+    assert.deepEqual(await formGeometry(page), filled, 'O envio não pode mover nenhum campo.')
     assert(await button(page, 'Fechar').isDisabled(), 'Botão "Fechar" deve permanecer desabilitado durante envio.')
     await page.locator('.expense form').evaluate(form => {
       form.requestSubmit()
@@ -213,6 +237,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     releaseFirst()
   }
   await page.getByRole('alert').filter({ hasText: 'Não foi possível confirmar a gravação.' }).waitFor()
+  assert.deepEqual(await formGeometry(page), filled, 'A falha no rodapé não pode mover nenhum campo.')
   assert.equal(await amount().inputValue(), '35,90', 'Valor deve ser preservado para retry após perda de confirmação.')
   assert.equal(
     await page.getByLabel('Descrição', exact).inputValue(),
@@ -283,8 +308,8 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     'Próximo Tab deve focar o lançamento com outline de foco visível.',
   )
   await page.keyboard.press('Enter')
-  await page.waitForFunction(() => document.activeElement.name === 'description')
-  await button(page, 'Cancelar').press('Enter')
+  await page.waitForFunction(() => document.activeElement.name === 'amount')
+  await button(page, 'Fechar').press('Enter')
   await entry.evaluate(node => {
     if (node !== document.activeElement) throw new Error('O foco não voltou ao lançamento.')
   })
@@ -323,12 +348,12 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   )
   await readableEntry()
   await button(page, 'Registrar').press('Enter')
-  await page.getByLabel('Descrição', exact).focus()
+  await amount().focus()
   await page.keyboard.press('Tab')
   assert.equal(
     await page.evaluate(() => document.activeElement.name),
-    'amount',
-    'Tab após descrição no diálogo de registro deve focar o campo amount.',
+    'description',
+    'Tab após o valor no painel de registro deve focar a descrição.',
   )
   await page.keyboard.press('Escape')
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
@@ -410,7 +435,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await button(page, 'Registrar').press('Enter')
   await page.getByLabel('Descrição', exact).fill('Rascunho privado')
   await page.keyboard.press('Escape')
-  const discard = page.getByRole('dialog', { name: 'Descartar alterações?' })
+  const discard = discardQuestion(page)
   await discard.waitFor()
   await page.keyboard.press('Escape')
   await discard.waitFor({ state: 'hidden' })
@@ -420,7 +445,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     'Cancelar descarte deve preservar o rascunho digitado.',
   )
   await button(page, 'Fechar').press('Enter')
-  await button(page, 'Descartar alterações').press('Enter')
+  await button(page, 'Descartar').press('Enter')
   await signOut(page)
   await heading('Bom te ver de novo').waitFor()
   assert.equal(

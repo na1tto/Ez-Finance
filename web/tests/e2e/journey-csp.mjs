@@ -1,6 +1,6 @@
 // Jornadas de CSP num servidor já no ar, sem stack nem contas: Auth e /v1 são interceptados.
 import assert from 'node:assert/strict'
-import { selectors } from './selectors.mjs'
+import { amountField, chooseCategory, selectors } from './selectors.mjs'
 
 const json = (route, status, body) =>
   route.fulfill({ status, json: body, headers: { 'access-control-allow-origin': '*' } })
@@ -185,8 +185,8 @@ export function browseFinanceCspJourney(browser, origin) {
     await button('Registrar').click()
     const dialog = page.locator(selectors.transactionDialog)
     await dialog.getByLabel('Descrição', { exact: true }).fill('Fixture de CSP')
-    await dialog.getByLabel('Valor (R$)', { exact: true }).fill('1234')
-    await dialog.getByLabel('Categoria', { exact: true }).selectOption('expense-food')
+    await amountField(page).fill('1234')
+    await chooseCategory(page, 'expense-food')
     await dialog.getByRole('button', { name: 'Salvar despesa', exact: true }).click()
     const countdown = page.locator('.toast-countdown')
     await countdown.waitFor()

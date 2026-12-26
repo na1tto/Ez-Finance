@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { comparisonSettled, selectors } from './selectors.mjs'
+import { comparisonSettled, deleteQuestion, formGeometry, selectors } from './selectors.mjs'
 
 export async function browseWalletPilotJourney(page, screenshots, item, origin) {
   const role = (type, name) => page.getByRole(type, { name, exact: true })
@@ -252,9 +252,9 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
         }
       }
       const register = button('Registrar')
-      const editor = role('dialog', 'Nova transação')
+      const editor = role('dialog', 'Novo lançamento')
       await register.press('Enter')
-      await page.waitForFunction(() => document.activeElement.name === 'description')
+      await page.waitForFunction(() => document.activeElement.name === 'amount')
       const geometry = await editor.evaluate(async node => {
         await Promise.all(node.getAnimations().map(animation => animation.finished))
         const { x, y, width, height, right, bottom } = node.getBoundingClientRect()
@@ -265,13 +265,13 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       const near = (value, expected) => Math.abs(value - expected) < 1
       assert(geometry.x >= 0 && geometry.y >= 0 && geometry.bottom <= geometry.viewport)
       assert.equal(geometry.bottom, geometry.viewport)
-      // A partir de 640 px, encostado à direita na altura toda; no celular, na base, com até 88% da altura.
+      // A partir de 640 px, encostado à direita na altura toda; no celular, na base, com até 95% da altura.
       if (geometry.wide)
         assert(
           geometry.y === 0 && near(geometry.right, geometry.clientWidth) && near(geometry.width, 460),
           `Painel fora do lugar: ${JSON.stringify(geometry)}`,
         )
-      else assert(near(geometry.width, geometry.clientWidth) && geometry.height <= geometry.viewport * 0.88 + 1)
+      else assert(near(geometry.width, geometry.clientWidth) && geometry.height <= geometry.viewport * 0.95 + 1)
       await snap(`registro-${suffix}`, false)
       await page.keyboard.press('Escape')
       await editor.waitFor({ state: 'hidden' })
@@ -340,35 +340,31 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       await snap(`lancamentos-${suffix}`)
       const row = button(item.description)
       await row.press('Enter')
-      await page.waitForFunction(() => document.activeElement.name === 'description')
+      await page.waitForFunction(() => document.activeElement.name === 'amount')
       // O painel desliza da borda: o print espera ele chegar.
       await role('dialog', 'Editar lançamento').evaluate(async node => {
         await Promise.all(node.getAnimations().map(animation => animation.finished))
       })
       await snap(`edicao-${suffix}`, false)
-      assert(await page.getByText(`Editando: ${item.description}`, { exact: true }).isVisible())
+      assert.equal(await page.getByLabel('Descrição', { exact: true }).inputValue(), item.description)
+      const still = await formGeometry(page)
       const remove = button('Excluir lançamento')
       await remove.press('Enter')
-      const dialog = role('dialog', 'Excluir lançamento?')
-      await dialog.waitFor()
-      assert(await focus(dialog.getByRole('button', { name: 'Cancelar', exact: true })))
+      const question = deleteQuestion(page)
+      await question.waitFor()
+      assert(await focus(question.getByRole('button', { name: 'Manter', exact: true })))
+      assert.deepEqual(await formGeometry(page), still, `Excluir em ${suffix} não pode mover nenhum campo.`)
       assert.deepEqual(
-        await dialog.evaluate(node => {
-          const style = getComputedStyle(node)
-          const backdrop = getComputedStyle(node, '::backdrop')
-          return [
-            style.animationDuration,
-            style.animationTimingFunction,
-            backdrop.animationDuration,
-            backdrop.animationTimingFunction,
-          ]
+        await question.evaluate(node => {
+          const { animationName, animationDuration, animationTimingFunction } = getComputedStyle(node)
+          return [animationName, animationDuration, animationTimingFunction]
         }),
-        ['0.18s', 'cubic-bezier(0.2, 0.65, 0.3, 1)', '0.18s', 'ease-out'],
+        ['footer-turn', '0.24s', 'cubic-bezier(0.2, 0.8, 0.2, 1)'],
       )
       await snap(`exclusao-${suffix}`, false)
       await page.keyboard.press('Escape')
       assert(await focus(remove))
-      await button('Cancelar').press('Enter')
+      await button('Fechar').press('Enter')
       assert(await focus(row))
       await nav('Configurações', 'Configurações')
       await role('heading', 'Minha conta').waitFor()

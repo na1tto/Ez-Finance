@@ -1,127 +1,90 @@
-import type { ChangeEvent, SubmitEvent } from 'react'
-import { categoriesFor } from '../model/categories'
-import { today } from '../model/dates'
-import type { Draft } from '../model/transaction'
-import { feedback, field, fields, label, segmentOption } from '../../ui/classes'
+import type { SubmitEvent } from 'react'
+import { Field } from '../../ui/Field'
+import { goTo } from '../../ui/motion'
 import { maskAmount } from './amountInput'
-import { FormActions } from './FormActions'
+import { CategoryPicker } from './CategoryPicker'
+import { DayPicker } from './DayPicker'
+import { KindTabs } from './KindTabs'
 import type { useTransactionEditor } from './useTransactionEditor'
 
 type Props = {
+  /** Liga o formulário ao botão de salvar, que fica no rodapé do painel. */
+  id: string
   controller: ReturnType<typeof useTransactionEditor>
 }
 
-// Formulário de criação/edição exibido dentro do diálogo do editor.
-export function TransactionForm({ controller }: Props) {
-  const { draft, busy, error, pendingAction, change } = controller
-  const { descriptionInput } = controller.focus
+// Campos de criação e edição, no meio do painel. O rodapé (EditorFooter) tem as ações.
+export function TransactionForm({ id, controller }: Props) {
+  const { draft, busy, error, invalid, pendingAction, change } = controller
+  const expense = draft.kind === 'expense'
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    const invalid = controller.save()
-    if (invalid) event.currentTarget.querySelector<HTMLElement>(`[name=${invalid}]`)?.focus()
-  }
-
-  function fieldProps(name: keyof Draft) {
-    return {
-      className: field,
-      name,
-      value: draft[name],
-      required: true,
-      'aria-invalid': error?.field === name || undefined,
-      'aria-describedby': error?.field === name ? 'expense-error' : undefined,
-      onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => change(name, event.target.value),
-    }
-  }
-
-  function fieldError(name: keyof Draft) {
-    return error?.field === name ? (
-      <p id="expense-error" className={`mt-2 ${feedback}`} role="alert">
-        {error.message}
-      </p>
-    ) : null
+    const first = controller.save()
+    const input = first && event.currentTarget.querySelector<HTMLElement>(`[name=${first}]`)
+    if (!input) return
+    input.focus({ preventScroll: true })
+    goTo(input.closest<HTMLElement>('[data-highlight]') ?? input)
   }
 
   return (
-    <form className={`mt-4 ${fields}`} onSubmit={submit} autoComplete="off" noValidate aria-busy={Boolean(busy)}>
+    <form id={id} onSubmit={submit} autoComplete="off" noValidate aria-busy={Boolean(busy)}>
       <fieldset
-        className={`${fields} grid-cols-2`}
+        className="grid min-w-0 gap-3 short:gap-2"
         disabled={Boolean(busy || pendingAction)}
-        aria-label={draft.kind === 'expense' ? 'Dados da despesa' : 'Dados da receita'}
+        aria-label={expense ? 'Dados da despesa' : 'Dados da receita'}
       >
-        <fieldset className="col-span-2 grid grid-cols-2 gap-2">
-          <legend className={label}>Tipo</legend>
-          {(['expense', 'income'] as const).map(kind => (
-            <label key={kind} className="mt-2">
+        <KindTabs kind={draft.kind} change={controller.changeKind} />
+        <Field
+          id="expense-amount"
+          label={expense ? 'Quanto foi?' : 'Quanto entrou?'}
+          error={invalid.amount}
+          describedBy="expense-amount-help"
+          look="hero"
+        >
+          {control => (
+            <div className="flex items-baseline gap-2">
+              <span aria-hidden="true" className="type-title">
+                R$
+              </span>
               <input
-                className="peer sr-only"
-                type="radio"
-                name="kind"
-                value={kind}
-                checked={draft.kind === kind}
-                onChange={() => controller.changeKind(kind)}
+                {...control}
+                ref={controller.focus.amountInput}
+                name="amount"
+                value={draft.amount}
+                onChange={event => change('amount', maskAmount(event, draft.amount))}
+                inputMode="numeric"
+                placeholder="0,00"
+                required
               />
-              <span className={segmentOption}>{kind === 'expense' ? 'Despesa' : 'Receita'}</span>
-            </label>
-          ))}
-        </fieldset>
-        <div className="col-span-2">
-          <label className={label} htmlFor="expense-description">
-            Descrição
-          </label>
-          <input
-            id="expense-description"
-            {...fieldProps('description')}
-            ref={descriptionInput}
-            placeholder={draft.kind === 'expense' ? 'Ex.: Almoço' : 'Ex.: Salário'}
-          />
-          {fieldError('description')}
-        </div>
-        <div className="min-w-0">
-          <label className={label} htmlFor="expense-amount">
-            Valor (R$)
-          </label>
-          <input
-            id="expense-amount"
-            {...fieldProps('amount')}
-            onChange={event => change('amount', maskAmount(event, draft.amount))}
-            inputMode="numeric"
-            placeholder="0,00"
-            aria-describedby={error?.field === 'amount' ? 'expense-error expense-amount-help' : 'expense-amount-help'}
-          />
-          <p id="expense-amount-help" className="mt-2 type-micro text-(--text-muted)">
-            Só números: 1234 vira 12,34.
-          </p>
-          {fieldError('amount')}
-        </div>
-        <div className="min-w-0">
-          <label className={label} htmlFor="expense-date">
-            Data
-          </label>
-          <input id="expense-date" {...fieldProps('date')} type="date" min="0001-01-01" max={today()} />
-          {fieldError('date')}
-        </div>
-        <div className="col-span-2">
-          <label className={label} htmlFor="expense-category">
-            Categoria
-          </label>
-          <select id="expense-category" {...fieldProps('category')}>
-            <option value="">Selecione</option>
-            {Object.entries(categoriesFor(draft.kind)).map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-          {fieldError('category')}
-        </div>
-      </fieldset>
-      {error && !error.field ? (
-        <p className={feedback} role="alert">
-          {error.message}
+            </div>
+          )}
+        </Field>
+        <p id="expense-amount-help" className="sr-only">
+          Valor em reais. Só números: 1234 vira 12,34.
         </p>
-      ) : null}
-      <FormActions controller={controller} />
+        <Field id="expense-description" label="Descrição" error={invalid.description} look="line">
+          {control => (
+            <input
+              {...control}
+              name="description"
+              value={draft.description}
+              onChange={event => change('description', event.target.value)}
+              placeholder={expense ? 'Ex.: Almoço' : 'Ex.: Salário'}
+              required
+            />
+          )}
+        </Field>
+        <CategoryPicker
+          kind={draft.kind}
+          value={draft.category}
+          error={invalid.category}
+          change={category => change('category', category)}
+        />
+        <DayPicker value={draft.date} error={invalid.date} change={day => change('date', day)} />
+      </fieldset>
+      {/* O aviso do rodapé cresce por cima do fim do formulário: esta folga deixa rolar até o último campo. */}
+      {error ? <div aria-hidden="true" className="h-32" /> : null}
     </form>
   )
 }

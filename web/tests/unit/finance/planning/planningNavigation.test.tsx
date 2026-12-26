@@ -61,10 +61,10 @@ describe('Planejamento na navegação', () => {
     await budgetTotal('Restam R$ 321,70')
     const register = screen.getByRole('button', { name: 'Registrar' })
     await user.click(register)
-    const dialog = screen.getByRole('dialog', { name: 'Nova transação' })
+    const dialog = screen.getByRole('dialog', { name: 'Novo lançamento' })
     await user.type(within(dialog).getByLabelText('Descrição'), 'Café')
-    await user.type(within(dialog).getByLabelText('Valor (R$)'), '2000')
-    await user.selectOptions(within(dialog).getByLabelText('Categoria'), 'expense-food')
+    await user.type(within(dialog).getByLabelText('Quanto foi?'), '2000')
+    await user.click(within(dialog).getByRole('radio', { name: 'Alimentação' }))
     const readsBefore = calls.filter(call => call.path.startsWith('/v1/budgets')).length
     await user.click(within(dialog).getByRole('button', { name: 'Salvar despesa' }))
     await screen.findByText('Despesa salva.')

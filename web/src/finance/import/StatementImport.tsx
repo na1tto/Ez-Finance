@@ -34,7 +34,7 @@ export function StatementImport({ importer }: Props) {
   const repeated = rows.filter(row => row.repeated).length
   const range = period(rows)
   return (
-    <div className="mt-4 grid min-w-0 gap-4" aria-busy={saving || phase === 'reading'}>
+    <div className="grid min-w-0 gap-4" aria-busy={saving || phase === 'reading'}>
       {review ? null : (
         <div>
           <label className={label} htmlFor="statement-file">

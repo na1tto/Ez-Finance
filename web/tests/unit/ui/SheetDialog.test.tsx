@@ -24,11 +24,8 @@ function Editor({ saving = false, dismiss }: { saving?: boolean; dismiss: () => 
       </SheetDialog>
       {asking ? (
         <ConfirmDialog
-          confirmation={{ action: 'reset' }}
-          title=""
-          dirty
+          exiting={false}
           uncertain={false}
-          overEditor
           close={() => setAsking(false)}
           confirm={() => setAsking(false)}
         />
@@ -135,4 +132,26 @@ it('fechado, não captura Escape', () => {
   fireEvent(document.body, key)
   expect(key.defaultPrevented).toBe(false)
   expect(dismiss).not.toHaveBeenCalled()
+})
+
+it('com cabeçalho, só o meio rola; sem ele, o painel segue inteiro rolável', () => {
+  const panel = (header?: string) => (
+    <SheetDialog
+      open
+      labelledBy="titulo"
+      dismiss={vi.fn()}
+      header={header}
+      footer={<button className="acao">Salvar</button>}
+    >
+      <h2 id="titulo">Rascunho</h2>
+    </SheetDialog>
+  )
+  const { rerender } = render(panel('Topo'))
+  const body = () => document.querySelector('[data-sheet-body]')
+  expect(body()?.textContent).toBe('Rascunho')
+  expect(sheet().textContent).toBe('TopoRascunhoSalvar')
+  rerender(panel())
+  expect(body()).toBeNull()
+  expect(sheet().textContent).toBe('Rascunho')
+  expect(sheet().className).toContain('max-h-[88dvh]')
 })
