@@ -1,6 +1,6 @@
 # Regras de segurança
 
-Toda funcionalidade nova segue estas regras. Valem para pessoas e agentes. O funcionamento do sistema está em [ARCHITECTURE.md](ARCHITECTURE.md); os ajustes feitos nos painéis (GCP, Supabase, GitHub), em [CI.md](CI.md#configuração-de-segurança-fora-do-repositório).
+Toda funcionalidade nova segue estas regras. Valem para pessoas e agentes. Os ajustes feitos nos painéis (GCP, Supabase, GitHub), em [CI.md](CI.md#configuração-de-segurança-fora-do-repositório).
 
 Cada regra traz o ataque que evita, o exemplo a copiar e o que a cobra. "Revisão humana" quer dizer que nenhum teste percebe a falta: quem revisa precisa olhar. Os testes de banco (pgTAP e integração) e as jornadas E2E rodam toda noite e sob demanda, **não em cada PR**: rode-os na stack local quando a mudança os afetar.
 

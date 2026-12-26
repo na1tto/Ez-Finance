@@ -41,7 +41,7 @@ test('selectTargets mapeia classificação do CI para alvos locais', () => {
   assert.deepEqual(selectTargets(['README.md', 'docs/contexto/CI.md']), [])
   assert.deepEqual(selectTargets(['api/internal/finance/money.go']), ['ci-go'])
   assert.deepEqual(selectTargets(['web/src/App.tsx']), ['ci-web'])
-  assert.deepEqual(selectTargets(['contracts/openapi.yaml']), ['ci-repo'])
+  assert.deepEqual(selectTargets(['contracts/openapi.yaml']), ['ci-go', 'ci-web', 'ci-repo'])
   assert.deepEqual(selectTargets(['scripts/dev.ps1']), ['ci-repo'])
   assert.deepEqual(selectTargets(['scripts/check-go-coverage.ps1']), ['ci-go', 'ci-repo'])
   assert.deepEqual(selectTargets(['Makefile']), ['ci-go', 'ci-web', 'ci-repo'])

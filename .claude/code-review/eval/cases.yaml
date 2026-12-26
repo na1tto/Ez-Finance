@@ -41,7 +41,7 @@ cases:
       - file: web/src/finance/api.ts
         line: 48
         severity: important
-        summary: "The change removes the valibot validation of API responses (getMonthly and the transaction calls) and trusts the network payload as the typed result, against AGENTS.md rule 9 and the OpenAPI contract mirrored in apiSchemas.ts."
+        summary: "The change removes the valibot validation of API responses (getMonthly and the transaction calls) and trusts the network payload as the typed result, against the valibot rule in docs/contexto/SEGURANCA.md and the OpenAPI contract mirrored in apiSchemas.ts."
         failure_scenario: "The API returns a month or item with a missing or renamed field; the web app renders undefined amounts or wrong categories instead of failing at the boundary, and the typed values are never checked."
     source: synthetic reversal of eecde01 (feat(web): validar em runtime as respostas da API e do Auth com valibot); head is its parent
   - name: idempotency-mutation-tests

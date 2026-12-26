@@ -1,5 +1,5 @@
 // @vitest-environment node
-// As regras "Nunca" de docs/contexto/DESIGN.md precisam falhar de verdade: aqui o ESLint do projeto
+// As regras negativas do sistema visual precisam falhar de verdade: aqui o ESLint do projeto
 // roda sobre classes proibidas e permitidas, e o tema é conferido por camada.
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -8,9 +8,19 @@ import { expect, it } from 'vitest'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
-async function rejected(classes: string[]) {
-  const code = classes.map((name, index) => `export const c${String(index)} = '${name}'`).join('\n')
-  const [result] = await new ESLint({ cwd: root }).lintText(code, { filePath: `${root}src/ui/classes.ts` })
+// Uma instância só: cada uma recarrega o projeto TypeScript, o passo lento.
+const eslint = new ESLint({ cwd: root })
+const lintTimeout = 90_000
+
+const rejected = (classes: string[]) =>
+  rejectedCode(
+    classes,
+    classes.map(name => `'${name}'`),
+  )
+
+async function rejectedCode(classes: string[], expressions = classes, file = 'ui/Icon.tsx') {
+  const code = expressions.map((value, index) => `export const c${String(index)} = ${value}`).join('\n')
+  const [result] = await eslint.lintText(code, { filePath: `${root}src/${file}` })
   const lines = result?.messages.filter(({ ruleId }) => ruleId === 'no-restricted-syntax').map(({ line }) => line)
   return classes.filter((_, index) => lines?.includes(index + 1))
 }
@@ -32,6 +42,16 @@ const forbidden = [
   'rounded-xl',
   'rounded-t-2xl',
   'rounded-[6px]',
+  'bg-linear-to-r',
+  'bg-gradient-to-r',
+  'truncate',
+  'line-clamp-2',
+  'uppercase',
+  'shadow-lg',
+  'sm:drop-shadow-md',
+  'bg-(--surface-accent)',
+  'bg-(--surface-danger-strong)',
+  'text-(--text-logo)',
 ]
 const allowed = [
   'bg-(--surface-raised) text-(--text-muted)',
@@ -41,12 +61,104 @@ const allowed = [
   'mx-auto mt-auto',
   'rounded-lg rounded-t-sm rounded-b-none',
   'Lançamentos do período',
+  'group-aria-[current=page]:bg-(--surface-accent)',
 ]
 
-it('o lint recusa cada classe proibida e aceita as do sistema', async () => {
-  expect(await rejected(forbidden)).toEqual(forbidden)
-  expect(await rejected(allowed)).toEqual([])
-}, 30_000)
+it(
+  'o lint recusa cada classe proibida e aceita as do sistema',
+  async () => {
+    expect(await rejected(forbidden)).toEqual(forbidden)
+    expect(await rejected(allowed)).toEqual([])
+  },
+  lintTimeout,
+)
+
+it(
+  'o lint recusa classe interpolada e resposta de rede sem schema',
+  async () => {
+    const refused = [
+      '(tone: string) => `bg-${tone}`',
+      '(size: string) => `flex sm:gap-${size}`',
+      'async (r: Response) => (await r.json()) as { id: string }',
+      '(text: string) => JSON.parse(text) as { id: string }',
+    ]
+    const accepted = [
+      '(id: string) => `entry-${id}`',
+      '(extra: string) => `flex gap-2 ${extra}`',
+      'async (r: Response) => (await r.json()) as unknown',
+    ]
+    expect(await rejectedCode(refused)).toEqual(refused)
+    expect(await rejectedCode(accepted)).toEqual([])
+  },
+  lintTimeout,
+)
+
+it(
+  'classe com dono só passa no arquivo dela',
+  async () => {
+    const owners = [
+      ['shadow-lg', 'ui/Toast.tsx'],
+      ['bg-(--surface-accent)', 'ui/classes.ts'],
+      ['text-(--text-logo)', 'ui/Brand.tsx'],
+    ] as const
+    for (const [name, file] of owners) {
+      expect(await rejectedCode([name, 'text-sm'], [`'${name}'`, "'text-sm'"], file)).toEqual(['text-sm'])
+    }
+  },
+  lintTimeout,
+)
+
+it(
+  'o lint recusa botão e campo sem as classes do sistema',
+  async () => {
+    const refused = [
+      '() => <button type="button">Salvar</button>',
+      '() => <input type="text" />',
+      '() => <select className="mt-2" />',
+    ]
+    const accepted = [
+      '(primary: string) => <button type="button" className={primary}>Salvar</button>',
+      '(field: string) => <input type="text" className={`${field} mt-0`} />',
+      '(props: object) => <select {...props} />',
+      '() => <input type="radio" className="peer sr-only" />',
+    ]
+    expect(await rejectedCode(refused)).toEqual(refused)
+    expect(await rejectedCode(accepted)).toEqual([])
+  },
+  lintTimeout,
+)
+
+it('o tema tem um só gradiente, o do saldo', async () => {
+  const css = await readFile(`${root}src/styles/theme.css`, 'utf8')
+  expect(css.match(/gradient\([^;]*/g)).toEqual([
+    'gradient(112deg, var(--balance-fill-start), var(--balance-fill-end))',
+  ])
+})
+
+it('o Tailwind varre todo TS e TSX de web/src', async () => {
+  const css = await readFile(`${root}src/styles/index.css`, 'utf8')
+  for (const glob of ['../**/*.ts', '../**/*.tsx']) expect(css).toContain(`@source "${glob}";`)
+})
+
+// Papel novo entra em um par de tests/e2e/visual-contrast.mjs ou aqui, com o motivo de não precisar.
+const withoutContrastPair = [
+  '--surface-disabled', // controle indisponível é isento na WCAG 1.4.3
+  '--surface-backdrop', // véu atrás do diálogo, sem conteúdo
+  '--border-subtle', // filete decorativo
+  '--border-panel', // filete decorativo
+  '--border-accent', // mesmo valor cru de text-accent, já testado a 4,5:1
+  '--border-selected', // reforço de aria-pressed e do rótulo
+  '--border-danger', // o texto do erro carrega a informação
+  '--balance-ring', // decorativo
+]
+it('todo papel de cor tem par de contraste ou isenção explicada', async () => {
+  const css = await readFile(`${root}src/styles/theme.css`, 'utf8')
+  const pairs = await readFile(`${root}tests/e2e/visual-contrast.mjs`, 'utf8')
+  const roles = [...css.matchAll(/^\s*--((?!art-)[\w-]+): (?:var\(--raw-|color-mix)/gm)].map(([, name = '']) => name)
+  const tested = new Set(pairs.match(/[a-z]+(?:-[a-z]+)*/g))
+  expect(roles.length).toBeGreaterThan(0)
+  expect(roles.filter(name => !tested.has(name)).map(name => `--${name}`)).toEqual(withoutContrastPair)
+})
 
 it('theme.css separa valores crus de papéis', async () => {
   const css = (await readFile(`${root}src/styles/theme.css`, 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')

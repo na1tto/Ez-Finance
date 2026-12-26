@@ -1,4 +1,4 @@
-// PreToolUse (Edit/Write/MultiEdit): bloqueia alterações em supabase/migrations/ e supabase/tests/ (regra 4 do AGENTS.md).
+// PreToolUse (Edit/Write/MultiEdit): bloqueia alterações em supabase/migrations/ e supabase/tests/.
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { hookInput, projectRoot } from './shared.mjs'
@@ -13,7 +13,7 @@ export function checkPath(file, root) {
   if (!PROTECTED.test(relative)) return undefined
   return (
     `Bloqueado: ${relative} é protegido. Nunca edite, crie nem renomeie arquivos em supabase/migrations/ ` +
-    'ou supabase/tests/ (regra 4 do AGENTS.md: os hashes ficam em SHA256SUMS). Peça ao usuário se a tarefa exige isso.'
+    'ou supabase/tests/ (os hashes ficam em SHA256SUMS). Peça ao usuário se a tarefa exige isso.'
   )
 }
 

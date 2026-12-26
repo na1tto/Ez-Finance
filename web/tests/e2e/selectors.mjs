@@ -1,4 +1,4 @@
-// Contrato dos seletores das jornadas E2E (AGENTS.md, regra 6). Mudar aqui exige mudar a UI, e vice-versa;
+// Contrato dos seletores das jornadas E2E. Mudar aqui exige mudar a UI, e vice-versa;
 // `tests/unit/e2eContractSelectors.test.tsx` confere offline que a UI renderizada ainda os expõe.
 export const exact = { exact: true }
 export const clean = text => text.trim().replace(/\s/g, ' ')

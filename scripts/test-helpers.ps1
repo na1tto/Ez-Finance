@@ -208,5 +208,7 @@ try {
     Assert-Throws { Assert-SqlInventory $fixture 6>$null } 'Must refuse changed content.'
 } finally { if (Test-Path -LiteralPath $fixture) { Remove-Item -Recurse -Force -LiteralPath $fixture } }
 Write-Host "OK: $script:passed PowerShell helper assertions (offline; no stack changes)."
-& node --test (Join-Path $PSScriptRoot 'smoke-http.test.mjs') (Join-Path $PSScriptRoot 'browser-local.test.mjs') (Join-Path $PSScriptRoot 'smoke-container.test.mjs') (Join-Path $PSScriptRoot 'ci-changes.test.mjs') (Join-Path $PSScriptRoot 'require-ci-ok.test.mjs') (Join-Path $PSScriptRoot 'repo-guards.test.mjs') (Join-Path $PSScriptRoot 'scan-image.test.mjs') (Join-Path $PSScriptRoot 'push-migrations.test.mjs') (Join-Path $script:RepoRoot '.claude/hooks/hooks.test.mjs')
+# Todo *.test.mjs entra sozinho: uma lista à mão já deixou testes fora do gate.
+$nodeTests = @('scripts', '.claude/hooks' | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $script:RepoRoot $_) -File -Filter '*.test.mjs' } | ForEach-Object FullName)
+& node --test @nodeTests
 if ($LASTEXITCODE -ne 0) { throw 'Node helper tests failed.' }

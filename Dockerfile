@@ -1,4 +1,4 @@
-# Imagem única da API Go e da SPA, servidas na mesma origem (ver docs/plano-de-deployment.md).
+# Imagem única da API Go e da SPA, servidas na mesma origem.
 # As bases são fixadas por digest; o Dependabot (ecossistema docker) propõe as atualizações.
 
 FROM node:22.18.0-bookworm-slim@sha256:752ea8a2f758c34002a0461bd9f1cee4f9a3c36d48494586f60ffce1fc708e0e AS web

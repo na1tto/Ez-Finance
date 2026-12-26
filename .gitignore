@@ -19,15 +19,8 @@ supabase/.temp/
 /IDEA.md
 # Documentos internos permanecem locais; liberar apenas engenharia para o clone.
 /docs/*
-!/docs/arquitetura-api.md
-!/docs/desenvolvimento.md
-!/docs/plano-de-deployment.md
-!/docs/adocao-base-existente.md
 !/docs/contexto/
-!/docs/historico/
-/docs/historico/*
-!/docs/historico/fundacao-engenharia.md
-!/docs/historico/prova-fundacao-engenharia.md
+!/docs/propostas/
 
 # Planejamento local da refatoração (não publicar)
 /REFACTOR_PLAN.md

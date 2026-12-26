@@ -473,6 +473,8 @@ describe('FinanceScreen', () => {
     renderScreen()
     await screen.findByText('Nenhum lançamento neste mês.')
     const dialog = await openImport(user)
+    // Mês e comparação com o anterior: esta sai 400 ms depois e não pode cair no meio da contagem.
+    await waitFor(() => expect(calls).toHaveLength(2))
     const reads = calls.length
     await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
     const confirm = screen.getByRole('dialog', { name: 'Descartar alterações?' })

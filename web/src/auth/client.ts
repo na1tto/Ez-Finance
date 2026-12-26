@@ -7,7 +7,7 @@ const url = text(import.meta.env.VITE_SUPABASE_URL)
 const publicKey = text(import.meta.env.VITE_SUPABASE_PUBLIC_KEY)
 export const storageKey = 'ez-finance-local-auth-v1'
 // Projetos Supabase hospedados (staging e produção), aceitos só no build de produção e só com
-// chave publishable. Trocar ou incluir um projeto exige um PR revisado (ver docs/contexto/CI.md).
+// chave publishable. Trocar ou incluir um projeto exige um PR revisado.
 export const hostedAuthUrls = ['https://agyurnhpfjfxzmcjbbys.supabase.co', 'https://wyujvbmugndduhysglsu.supabase.co']
 
 function configure() {

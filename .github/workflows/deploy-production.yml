@@ -1,7 +1,7 @@
 name: Deploy production
 
 # Publica em produção um commit da main que já passou por staging. Só roda à mão (a partir da
-# main) e pede aprovação no environment `production`. Roteiro e rollback em docs/contexto/CI.md.
+# main) e pede aprovação no environment `production`.
 # Pula as migrations quando supabase/migrations/ não mudou desde o último deploy de produção
 # concluído (ver scripts/ci-changes.mjs); `force_migrations` força as migrations.
 # O SHA no título identifica o commit de cada execução para a próxima comparação.
