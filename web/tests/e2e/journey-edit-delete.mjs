@@ -131,11 +131,11 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
         name: event.animationName,
         duration: style.animationDuration,
         timing: style.animationTimingFunction,
-        // Fundo no auge e largura do anel em cada quadro, em vezes a largura prevista para a tela.
+        // Fundo nos quadros do meio, com o destaque inteiro: nas pontas vale o fundo da própria linha, que muda
+        // com o mouse por cima. E largura do anel em cada quadro, em vezes a largura prevista para a tela.
         color:
-          keyframes
-            .map(({ backgroundColor }) => backgroundColor)
-            .find(color => color && color !== 'rgba(0, 0, 0, 0)') ?? null,
+          [...new Set(keyframes.slice(1, -1).flatMap(({ backgroundColor }) => backgroundColor ?? []))].join(' ') ||
+          null,
         ring: keyframes
           .filter(({ boxShadow }) => boxShadow)
           .map(({ boxShadow }) => Math.round((100 * parseFloat(boxShadow.split(' ').at(-1))) / ring) / 100),
