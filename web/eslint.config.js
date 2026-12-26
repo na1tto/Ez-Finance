@@ -11,7 +11,7 @@ import tseslint from 'typescript-eslint'
 const areaImports = {
   patterns: [
     {
-      regex: '(^|/)(auth|diagnostics|finance/(shell|summary|chart|cards|settings|editor|import))(/|$)',
+      regex: '(^|/)(auth|diagnostics|finance/(shell|summary|chart|planning|settings|editor|import))(/|$)',
       message: 'ui/ e finance/model/ não importam componentes de área.',
     },
     {

@@ -101,6 +101,12 @@
   --flow-expense: var(--raw-mint-200);
   --flow-expense-stroke: var(--raw-green-700);
 
+  --budget-track: var(--raw-neutral-100);
+  --budget-used: var(--raw-mint-200);
+  --budget-used-stroke: var(--raw-green-700);
+  --budget-over: var(--raw-green-700);
+  --budget-limit: var(--raw-neutral-1000);
+
   --art-accent: var(--raw-green-600);
   --art-strong: var(--raw-green-900);
   --art-highlight: var(--raw-lime-500);

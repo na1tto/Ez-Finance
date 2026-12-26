@@ -29,6 +29,9 @@ function api(initial: Item[] = [expense, income]) {
         monthly(category ? inMonth.filter(item => item.categoryId === category) : inMonth, query.get('month') ?? ''),
       )
     }
+    if (call.path.startsWith('/v1/budgets')) {
+      return json(200, { month: new URLSearchParams(call.path.split('?')[1]).get('month'), limits: [] })
+    }
     if (call.method === 'POST') {
       const item = { kind: call.path.endsWith('expenses') ? 'expense' : 'income', ...(call.body as object) } as Item
       items.push(item)
@@ -226,7 +229,7 @@ describe('FinanceScreen', () => {
     await waitFor(() => expect(screen.queryByText('Não foi possível carregar o resumo.')).toBeNull())
   })
 
-  it('navega por Análises, Lançamentos filtrados, Cartões e Configurações', async () => {
+  it('navega por Análises, Lançamentos filtrados, Planejamento e Configurações', async () => {
     const user = userEvent.setup()
     api()
     renderScreen()
@@ -246,10 +249,12 @@ describe('FinanceScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Voltar a Análises' }))
     await screen.findByRole('heading', { level: 1, name: 'Análises financeiras' })
 
-    await user.click(nav().getByRole('button', { name: 'Cartões' }))
-    expect(screen.getByRole('heading', { name: 'Meus cartões' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Ver fluxo de caixa' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Análises financeiras' })).toBeTruthy()
+    await user.click(nav().getByRole('button', { name: 'Planejamento' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Planejamento' })).toBeTruthy()
+    const spending = await screen.findByRole('region', { name: 'Categorias por gasto' })
+    await user.click(within(spending).getByRole('button', { name: 'Ver lançamentos de Alimentação' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Lançamentos' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Voltar a Análises' })).toBeNull()
 
     await user.click(nav().getByRole('button', { name: 'Configurações' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Configurações' })).toBeTruthy()

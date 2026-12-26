@@ -1,0 +1,124 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FinanceScreen } from '../../../../src/finance/FinanceScreen'
+import { budgetNow, limits, spending, usualSpending } from '../../support/budget'
+import { monthly } from '../../support/fixtures'
+import { json, serveFetch } from '../../support/http'
+
+function setup(url = '/') {
+  window.history.replaceState(null, '', url)
+  const state = { failBudgets: false }
+  const server = serveFetch(call => {
+    const query = new URLSearchParams(call.path.split('?')[1])
+    const month = query.get('month') ?? ''
+    if (call.path.startsWith('/v1/budgets')) return state.failBudgets ? json(503, {}) : json(200, { month, limits })
+    const category = query.get('categoryId')
+    const items = spending(month, usualSpending)
+    return json(200, monthly(category ? items.filter(item => item.categoryId === category) : items, month))
+  })
+  render(
+    <FinanceScreen
+      token="token-a"
+      userId="pessoa-1"
+      lifetime={new AbortController().signal}
+      expire={vi.fn()}
+      signOut={vi.fn()}
+    />,
+  )
+  return { ...server, state, user: userEvent.setup() }
+}
+
+const nav = () => within(screen.getAllByRole('navigation', { name: 'Navegação financeira' })[0] as HTMLElement)
+const go = (name: string) => nav().getByRole('button', { name })
+const title = (name: string) => screen.getByRole('heading', { level: 1, name })
+const total = () => (document.getElementById('budget-title')?.textContent ?? '').replace(/\s/g, ' ')
+const budgetTotal = async (value: string) => waitFor(() => expect(total()).toBe(value))
+
+describe('Planejamento na navegação', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date(budgetNow) }))
+  afterEach(() => void vi.useRealTimers())
+
+  it('vem depois de Carteira, grava só a área na URL, foca o título e não oferece "Registrar"', async () => {
+    const { user } = setup()
+    expect(
+      nav()
+        .getAllByRole('button')
+        .map(button => button.textContent),
+    ).toEqual(['Carteira', 'Planejamento', 'Análises', 'Lançamentos', 'Configurações'])
+    await user.click(go('Planejamento'))
+    expect(document.activeElement).toBe(title('Planejamento'))
+    expect(window.location.search).toBe('?area=planejamento')
+    expect(screen.queryByRole('button', { name: 'Registrar' })).toBeNull()
+    await budgetTotal('Restam R$ 321,70')
+    expect(window.location.search).toBe('?area=planejamento')
+  })
+
+  it('abre pela URL; o endereço antigo de Cartões abre a Carteira', async () => {
+    setup('/?area=planejamento')
+    expect(title('Planejamento')).toBeTruthy()
+    await budgetTotal('Restam R$ 321,70')
+  })
+
+  it('?area=cartoes abre a Carteira', () => {
+    setup('/?area=cartoes')
+    expect(title('Resumo mensal')).toBeTruthy()
+  })
+
+  it('usa o mês das outras áreas e ignora a categoria escolhida na Carteira', async () => {
+    const { user, calls } = setup()
+    await user.selectOptions(screen.getByLabelText('Categoria do resumo'), 'expense-food')
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    await user.click(go('Planejamento'))
+    expect(screen.queryByLabelText('Categoria do resumo')).toBeNull()
+    await budgetTotal('Sobraram R$ 321,70')
+    expect(calls.slice(-2).map(call => call.path)).toEqual(['/v1/monthly?month=2026-11', '/v1/budgets?month=2026-11'])
+    await user.click(go('Carteira'))
+    expect(screen.getByLabelText<HTMLSelectElement>('Categoria do resumo').value).toBe('expense-food')
+  })
+
+  it('não lê os limites fora da área', async () => {
+    const { user, calls } = setup()
+    await screen.findByRole('button', { name: 'Gasto 1' })
+    await user.click(go('Análises'))
+    expect(calls.some(call => call.path.startsWith('/v1/budgets'))).toBe(false)
+  })
+
+  it('"Ver lançamentos" abre Lançamentos no mês e na categoria, com foco no extrato e sem volta a Análises', async () => {
+    const { user } = setup('/?area=planejamento')
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    await user.click(await screen.findByRole('button', { name: 'Ver lançamentos de Lazer' }))
+    expect(title('Lançamentos')).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(document.getElementById('ledger-title')))
+    expect(document.activeElement).not.toBeNull()
+    expect(document.getElementById('confirmed-scope')?.textContent).toContain('novembro de 2026 · Lazer')
+    expect(screen.queryByRole('button', { name: 'Voltar a Análises' })).toBeNull()
+    expect(window.location.search).toBe('?area=lancamentos')
+  })
+
+  it('falha só nos limites não afeta a Carteira nem mostra "Sem limite"', async () => {
+    const { user, state } = setup()
+    state.failBudgets = true
+    await user.click(go('Planejamento'))
+    await screen.findByText('Não foi possível carregar o orçamento.')
+    expect(screen.queryByText('Sem limite')).toBeNull()
+    expect(screen.queryByText('Defina um limite para saber quanto ainda pode gastar.')).toBeNull()
+    await user.click(go('Carteira'))
+    expect(screen.getByRole('button', { name: 'Gasto 1' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('tentar novamente devolve o foco ao botão se falhar e ao total quando lê', async () => {
+    const { user, state } = setup('/?area=planejamento')
+    await budgetTotal('Restam R$ 321,70')
+    state.failBudgets = true
+    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+    expect((await screen.findByText(/Exibindo dados anteriores/)).textContent).toContain('dezembro de 2026')
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Tentar novamente'))
+    state.failBudgets = false
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    await budgetTotal('Sobraram R$ 321,70')
+    expect(document.activeElement).toBe(document.getElementById('budget-title'))
+  })
+})

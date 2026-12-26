@@ -281,6 +281,11 @@ describe('getBudget', () => {
     await expect(getBudget(access(), '2026-12')).rejects.toThrow('Resposta de orçamento inesperada')
   })
 
+  it('não aceita outro status de sucesso', async () => {
+    stubFetch(json(201, budget))
+    await expect(getBudget(access(), '2026-12')).rejects.toMatchObject({ cause: { status: 201 } })
+  })
+
   it('anexa o motivo em cause', async () => {
     stubFetch(json(200, { month: '2026-11', limits: [] }))
     await expect(getBudget(access(), '2026-12')).rejects.toMatchObject({

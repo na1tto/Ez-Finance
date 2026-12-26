@@ -30,6 +30,9 @@ try {
     ['icon-accent', 'surface-tint', 3],
     ['flow-income flow-expense-stroke', 'surface-sunken surface-raised', 3],
     ['flow-expense-stroke', 'flow-expense', 3],
+    // O traço do limite não contrasta com budget-over: ele se destaca por ser mais alto que a barra.
+    ['budget-used-stroke budget-over budget-limit', 'surface-raised surface-hover budget-used', 3],
+    ['budget-limit', 'budget-track', 3],
   ]
   const rows = await page.evaluate(groups => {
     const sample = document.querySelector('.stage').appendChild(document.createElement('span'))

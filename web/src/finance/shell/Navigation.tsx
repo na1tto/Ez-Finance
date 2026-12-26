@@ -4,13 +4,13 @@ import { Icon } from '../../ui/Icon'
 
 export const destinations = {
   wallet: { label: 'Carteira', title: 'Resumo mensal' },
-  cards: { label: 'Cartões', title: 'Cartões' },
+  planning: { label: 'Planejamento', title: 'Planejamento' },
   analytics: { label: 'Análises', title: 'Análises financeiras' },
   transactions: { label: 'Lançamentos', title: 'Lançamentos' },
   settings: { label: 'Configurações', title: 'Configurações' },
 } as const
 export type FinanceView = keyof typeof destinations
-const mainViews = ['wallet', 'cards', 'analytics', 'transactions'] as const
+const mainViews = ['wallet', 'planning', 'analytics', 'transactions'] as const
 
 export function Navigation({
   view,

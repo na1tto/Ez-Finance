@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 // Pasta nova é decisão de arquitetura: inclua aqui no mesmo PR, com a justificativa.
 const goPackages = ['auth', 'db', 'env', 'finance', 'httpapi', 'integration', 'receipts', 'server']
-const financeAreas = ['cards', 'chart', 'editor', 'import', 'model', 'settings', 'shell', 'summary']
+const financeAreas = ['chart', 'editor', 'import', 'model', 'planning', 'settings', 'shell', 'summary']
 const webFolders = ['auth', 'diagnostics', 'finance', 'fonts', 'styles', 'ui', ...financeAreas.map(area => `finance/${area}`)]
 const webRootFiles = ['App.tsx', 'main.tsx', 'routes.ts', 'vite-env.d.ts']
 

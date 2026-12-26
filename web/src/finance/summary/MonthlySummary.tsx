@@ -4,6 +4,7 @@ import { monthLabel } from '../model/dates'
 import type { Comparison } from '../model/summary'
 import { MonthlyChart } from '../chart/MonthlyChart'
 import type { useMonthly } from '../useMonthly'
+import { useRetryFocus } from '../useRetryFocus'
 import { feedback, notice, panel, secondary, summaryAction } from '../../ui/classes'
 import { BalanceCard } from './BalanceCard'
 import { BalanceHelp } from './BalanceHelp'
@@ -11,7 +12,6 @@ import { CategoryReading } from './CategoryReading'
 import { Ledger } from './Ledger'
 import { Metric } from './Metric'
 import { TopExpenses } from './TopExpenses'
-import { useRetryFocus } from './useRetryFocus'
 
 export function MonthlySummary({
   monthly,
@@ -42,7 +42,7 @@ export function MonthlySummary({
   const scope = useRef<HTMLDivElement>(null)
   const [balanceHelpOpen, setBalanceHelpOpen] = useState(false)
   const retryButton = useRef<HTMLButtonElement>(null)
-  const retry = useRetryFocus({ monthly, view, retryButton, scope })
+  const retry = useRetryFocus({ reading: monthly, view, retryButton, scope })
   const filtered = Boolean(display?.query.category)
   // Trocar o recorte desmonta o relatório: o foco vai antes para o filtro, que permanece.
   function filterBy(category: Category | '') {

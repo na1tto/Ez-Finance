@@ -77,7 +77,7 @@ export async function smokeContainer(base, { ready: readyStatus = 503, secure = 
   const script = /<script[^>]+src="(\/assets\/[^"]+\.js)"/.exec(document)?.[1]
   assert(script, 'O index.html deve referenciar um bundle em /assets/.')
 
-  for (const path of ['/diagnostico', '/auth/callback?token_hash=x&type=signup', '/?area=cartoes']) {
+  for (const path of ['/diagnostico', '/auth/callback?token_hash=x&type=signup', '/?area=planejamento']) {
     const res = await get(path)
     assert.equal(res.status, 200, `${path} deve abrir a SPA.`)
     securityHeaders(res, path, spaPolicy, { secure })

@@ -1,22 +1,26 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import type { useMonthly } from '../useMonthly'
 
-type Monthly = ReturnType<typeof useMonthly>
+type Reading = {
+  query: { month: string; category?: string; revision: number }
+  loading: boolean
+  failed: boolean
+  reload: () => void
+}
 
-// Recarrega o resumo e, ao terminar, devolve o foco ao recorte (ou ao botão, se falhou de novo),
+// Recarrega a leitura e, ao terminar, devolve o foco ao recorte (ou ao botão, se falhou de novo),
 // a menos que a pessoa tenha movido o foco para outro controle nesse meio-tempo.
 export function useRetryFocus({
-  monthly,
+  reading,
   view,
   retryButton,
   scope,
 }: {
-  monthly: Monthly
+  reading: Reading
   view: string
   retryButton: RefObject<HTMLButtonElement | null>
   scope: RefObject<HTMLDivElement | null>
 }) {
-  const { query } = monthly
+  const { query } = reading
   const retryFocus = useRef<{ query: typeof query; listener: AbortController } | null>(null)
 
   useEffect(
@@ -34,12 +38,12 @@ export function useRetryFocus({
       query.month === attempt.query.month &&
       query.category === attempt.query.category &&
       query.revision === attempt.query.revision
-    if (matches && monthly.loading && !attempt.listener.signal.aborted) return
+    if (matches && reading.loading && !attempt.listener.signal.aborted) return
     retryFocus.current = null
     const restore = matches && !attempt.listener.signal.aborted
     attempt.listener.abort()
-    if (restore) (monthly.failed ? retryButton.current : scope.current)?.focus()
-  }, [query, monthly.loading, monthly.failed, retryButton, scope])
+    if (restore) (reading.failed ? retryButton.current : scope.current)?.focus()
+  }, [query, reading.loading, reading.failed, retryButton, scope])
 
   return function retry(trigger: HTMLButtonElement) {
     retryFocus.current?.listener.abort()
@@ -53,6 +57,6 @@ export function useRetryFocus({
       },
       { signal: listener.signal },
     )
-    monthly.reload()
+    reading.reload()
   }
 }

@@ -1,0 +1,56 @@
+import { panel, secondary, subtitle, summaryAction } from '../../ui/classes'
+import type { BudgetView } from '../model/budget'
+import { categories, type ExpenseCategory } from '../model/categories'
+import { money } from '../model/money'
+
+export function UnlimitedCategories({
+  title,
+  rows,
+  openLimit,
+  openCategory,
+}: {
+  title: 'Sem limite' | 'Categorias por gasto'
+  rows: BudgetView['unlimited']
+  openLimit?: (categoryId: ExpenseCategory, trigger: HTMLButtonElement) => void
+  openCategory?: (categoryId: ExpenseCategory) => void
+}) {
+  return (
+    // As ações descem quando o painel é estreito: no celular e na coluna de apoio de 300 px.
+    <section className={`@container min-w-0 px-2 py-4 ${panel}`} aria-labelledby="unlimited-title">
+      <h2 id="unlimited-title" className={`px-2 ${subtitle}`}>
+        {title}
+      </h2>
+      <ul className="mt-2 divide-y divide-(--border-subtle)" role="list">
+        {rows.map(({ categoryId, spentCents }) => (
+          <li key={categoryId} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-2">
+            <span className="flex-1 font-semibold">{categories[categoryId]}</span>
+            <strong className="tabular-nums [overflow-wrap:anywhere]">{money(spentCents)}</strong>
+            {openLimit || openCategory ? (
+              <span className="flex basis-full flex-wrap items-center gap-2 @lg:basis-auto">
+                {openLimit ? (
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={event => openLimit(categoryId, event.currentTarget)}
+                    className={`border-(--border-accent)! ${secondary}`}
+                  >
+                    Definir limite <span className="sr-only">de {categories[categoryId]}</span>
+                  </button>
+                ) : null}
+                {openCategory ? (
+                  <button
+                    type="button"
+                    onClick={() => openCategory(categoryId)}
+                    className={`px-2! ${openLimit ? '' : '-ms-2 @lg:ms-0'} ${summaryAction}`}
+                  >
+                    Ver lançamentos <span className="sr-only">de {categories[categoryId]}</span>
+                  </button>
+                ) : null}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
