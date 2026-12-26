@@ -88,7 +88,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     'Campo de email deve exibir outline de foco visível.',
   )
   await login({ ...a, password: 'incorreta-ficticia' }, true)
-  await text('Não foi possível entrar. Confira o email e a senha da conta de teste.').waitFor()
+  await text('Não foi possível entrar. Confira o e-mail e a senha.').waitFor()
   assert.equal(
     await page.getByLabel('Senha', exact).inputValue(),
     '',

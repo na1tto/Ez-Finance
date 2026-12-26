@@ -131,8 +131,8 @@ describe('useSession', () => {
   })
 
   it.each([
-    ['invalid_credentials', 'Não foi possível entrar. Confira o email e a senha da conta de teste.'],
-    ['email_not_confirmed', 'Não foi possível entrar. Confira o email e a senha da conta de teste.'],
+    ['invalid_credentials', 'Não foi possível entrar. Confira o e-mail e a senha.'],
+    ['email_not_confirmed', 'Não foi possível entrar. Confira o e-mail e a senha.'],
     ['unexpected_failure', 'O serviço de entrada está indisponível. Tente novamente.'],
   ])('entrada com erro %s mostra mensagem neutra', async (code, message) => {
     fake.auth.signInWithPassword.mockResolvedValue({ error: { code } })

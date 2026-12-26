@@ -226,7 +226,7 @@ try {
     // Mensagem nova entra aqui: é o que garante que ela cabe.
     const warnings = ['A revogação remota não foi confirmada.', 'O navegador não permitiu limpar o armazenamento.']
     const entering = [
-      'Não foi possível entrar. Confira o email e a senha da conta de teste.',
+      'Não foi possível entrar. Confira o e-mail e a senha.',
       'O serviço de entrada está indisponível. Tente novamente.',
       'Não foi possível verificar a sessão. Tente novamente.',
       ...['Sua sessão expirou. Entre novamente.', 'Entre novamente para continuar.'].flatMap(reason => [
