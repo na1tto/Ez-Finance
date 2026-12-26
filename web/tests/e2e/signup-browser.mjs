@@ -28,6 +28,16 @@ try {
   let verifyMode = 'success'
   let signupMode = 'success'
   let loginMode = 'failure'
+  // Enquanto existir, cadastro e entrada ficam sem resposta: é o estado "enviando".
+  let pending = null
+  const hold = () => {
+    let release
+    pending = new Promise(resolve => (release = resolve))
+    return () => {
+      pending = null
+      release()
+    }
+  }
   const accountATokenHash = 'fixture-account-a-token-hash'
   const accountAToken = 'fixture-account-a-access-token'
   const accountAId = 'fixture-account-a-id'
@@ -78,6 +88,7 @@ try {
       assert.equal(payload.password, validPassword)
       assert.equal(new URL(request.url()).searchParams.get('redirect_to'), callbackUrl)
       callbacks.push(new URL(request.url()).searchParams.get('redirect_to'))
+      await pending
       if (signupMode === 'network') return route.abort('connectionreset')
       if (signupMode === 'auth-error')
         return route.fulfill({ status: 422, json: { code: 422, error_code: 'weak_password', msg: 'Weak password' } })
@@ -126,6 +137,7 @@ try {
       key === 'POST /auth/v1/token' &&
       url.searchParams.get('grant_type') === 'password'
     ) {
+      await pending
       if (loginMode === 'account-a')
         return route.fulfill({
           json: {
@@ -205,6 +217,124 @@ try {
     while (!predicate()) {
       if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${label}.`)
       await new Promise(resolve => setTimeout(resolve, 20))
+    }
+  }
+
+  // Exigência do dono: o cartão tem a mesma altura em todos os estados, e nada dentro dele empurra o botão.
+  async function sameCardHeight() {
+    // Toda mensagem que pode ocupar o espaço do erro (AccessScreen, useSession, signup e sessionHelpers).
+    // Mensagem nova entra aqui: é o que garante que ela cabe.
+    const warnings = ['A revogação remota não foi confirmada.', 'O navegador não permitiu limpar o armazenamento.']
+    const entering = [
+      'Não foi possível entrar. Confira o email e a senha da conta de teste.',
+      'O serviço de entrada está indisponível. Tente novamente.',
+      'Não foi possível verificar a sessão. Tente novamente.',
+      ...['Sua sessão expirou. Entre novamente.', 'Entre novamente para continuar.'].flatMap(reason => [
+        reason,
+        ...warnings.map(warning => `${reason} ${warning}`),
+      ]),
+      ...warnings,
+    ]
+    const creating = [
+      'O cadastro local não está disponível.',
+      'Saia da conta atual antes de iniciar um novo cadastro.',
+      'A senha não atende aos requisitos configurados. Use 8 ou mais caracteres, com maiúscula, minúscula, número e símbolo.',
+      'Não foi possível concluir o cadastro. Verifique os dados e tente novamente.',
+      'O provedor concluiu o cadastro sem exigir confirmação. O acesso foi bloqueado; revise a configuração local de confirmação.',
+      'Não foi possível concluir o cadastro. Verifique sua conexão e tente novamente.',
+      'Não foi possível concluir o cadastro. Tente novamente.',
+    ]
+    for (const [width, height, scrolls] of [
+      [1280, 900, false],
+      [390, 844, false],
+      [320, 568, true],
+    ]) {
+      const sized = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' })
+      try {
+        await sized.route('**/*', route => routeAuth(route, 'card-height'))
+        const card = await sized.newPage()
+        const states = []
+        const measure = async state => {
+          const box = await card.locator('.auth-card').evaluate(node => {
+            const { top, height } = node.getBoundingClientRect()
+            const submit = node.querySelector('[type=submit]')
+            const { scrollWidth, scrollHeight } = document.documentElement
+            return {
+              height,
+              submitTop: submit ? submit.getBoundingClientRect().top - top : null,
+              overflow: scrollWidth > innerWidth,
+              scrolls: scrollHeight > innerHeight,
+            }
+          })
+          states.push({ state, ...box })
+          if (!output) return
+          await mkdir(output, { recursive: true })
+          await card.screenshot({ path: join(output, `login-${state}-${width}x${height}.png`), fullPage: true })
+        }
+        // A mensagem real abre o espaço do erro; as outras entram no mesmo elemento.
+        const measureErrors = async (state, messages) => {
+          const alert = card.getByRole('alert')
+          await alert.waitFor()
+          assert(messages.includes(await alert.textContent()), `Mensagem fora da lista: ${await alert.textContent()}`)
+          for (const message of messages.toSorted((a, b) => a.length - b.length)) {
+            await alert.evaluate((node, text) => (node.firstChild.data = text), message)
+            const { height, submitTop } = states[0]
+            await measure(state)
+            const last = states.at(-1)
+            assert.deepEqual([last.height, last.submitTop], [height, submitTop], `${width}px não comporta: ${message}`)
+          }
+        }
+        const label = name => card.getByLabel(name, { exact: true })
+        const submit = name => card.getByRole('button', { name, exact: true }).click()
+        const fill = async () => {
+          await label('E-mail').fill(address)
+          await label('Senha').fill(validPassword)
+          const second = label('Confirme a senha')
+          if (await second.count()) await second.fill(validPassword)
+        }
+
+        await card.goto(origin)
+        await card.getByRole('heading', { name: 'Bom te ver de novo' }).waitFor()
+        await card.evaluate(() => document.fonts.ready.then(() => null))
+        await measure('entrar')
+        await fill()
+        let release = hold()
+        await submit('Entrar')
+        await card.getByRole('button', { name: 'Entrando…' }).waitFor()
+        await measure('entrando')
+        release()
+        await measureErrors('entrar-erro', entering)
+
+        await card.getByRole('link', { name: 'Criar conta', exact: true }).click()
+        await card.getByRole('heading', { name: 'Vamos começar' }).waitFor()
+        await measure('criar')
+        await submit('Criar conta')
+        await measure('criar-pendencias')
+        await fill()
+        signupMode = 'unexpected-session'
+        release = hold()
+        await submit('Criar conta')
+        await card.getByRole('button', { name: 'Criando conta…' }).waitFor()
+        await measure('criando')
+        release()
+        await measureErrors('criar-erro', creating)
+        signupMode = 'success'
+        await submit('Criar conta')
+        await card.getByRole('heading', { name: 'Verifique seu e-mail' }).waitFor()
+        await measure('confirmacao')
+        await card.goto(`${origin}/auth/callback#token_hash=${accountATokenHash}&type=email`)
+        await card.getByRole('heading', { name: 'Confirme seu e-mail' }).waitFor()
+        await measure('link-de-confirmacao')
+
+        const heights = [...new Set(states.map(state => state.height))]
+        console.log(`OK card height ${width}x${height}: ${heights.join(', ')}px in ${states.length} measures.`)
+        assert.equal(heights.length, 1, `O cartão mudou de altura: ${JSON.stringify(states)}`)
+        assert(!states.some(state => state.overflow), `Rolagem horizontal em ${width}px.`)
+        if (!scrolls) assert(!states.some(state => state.scrolls), `A página não pode rolar em ${width}x${height}.`)
+      } finally {
+        signupMode = 'success'
+        await sized.close()
+      }
     }
   }
 
@@ -658,6 +788,7 @@ try {
       assert.match(await page.getByRole('status').innerText(), /Se os dados corresponderem/)
     } else await page.getByRole('alert').waitFor()
   }
+  await sameCardHeight()
   assert.deepEqual(log.unexpected, [])
   console.log('OK signup-browser: functional intercepted flow (no zoom evidence).', JSON.stringify(log.calls))
 } finally {
