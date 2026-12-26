@@ -122,23 +122,32 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await page.evaluate(() => {
     window.editorialMotion = []
     document.addEventListener('animationstart', event => {
-      if (!event.animationName.startsWith('editorial-')) return
+      if (!/^(editorial|highlight)-/.test(event.animationName)) return
       const style = getComputedStyle(event.target, event.pseudoElement || null)
       const animation = event.target.getAnimations().find(animation => animation.animationName === event.animationName)
-      const startColor = animation?.effect.getKeyframes()[0].backgroundColor ?? null
+      const keyframes = animation?.effect.getKeyframes() ?? []
+      const ring = Math.max(3, 0.0024 * Math.max(innerWidth, innerHeight))
       window.editorialMotion.push({
         name: event.animationName,
         duration: style.animationDuration,
         timing: style.animationTimingFunction,
-        startColor,
+        // Fundo no auge e largura do anel em cada quadro, em vezes a largura prevista para a tela.
+        color:
+          keyframes
+            .map(({ backgroundColor }) => backgroundColor)
+            .find(color => color && color !== 'rgba(0, 0, 0, 0)') ?? null,
+        ring: keyframes
+          .filter(({ boxShadow }) => boxShadow)
+          .map(({ boxShadow }) => Math.round((100 * parseFloat(boxShadow.split(' ').at(-1))) / ring) / 100),
       })
     })
   })
-  const motionEvent = (name, duration, timing = 'ease-out', startColor = null) => ({
+  const motionEvent = (name, duration, timing = 'ease-out', color = null, ring = []) => ({
     name,
     duration,
     timing,
-    startColor,
+    color,
+    ring,
   })
   const motions = name => page.evaluate(name => window.editorialMotion.filter(event => event.name === name), name)
   const resetMotions = () =>
@@ -188,6 +197,16 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const editorPanel = page.getByRole('dialog', { name: 'Nova transação', exact: true })
   const lilac = 'rgb(228, 220, 251)'
   const standard = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+  // O destaque da linha salva toca o anel e o fundo juntos; o anel se espalha só até 1,4 vez a largura.
+  const expectHighlight = async timing => {
+    await page.waitForFunction(
+      () => window.editorialMotion.filter(event => event.name.startsWith('highlight-')).length >= 2,
+    )
+    assert.deepEqual(await motions('highlight-ring'), [
+      motionEvent('highlight-ring', '1.8s, 1.8s', timing, null, [0, 1, 1, 1.4]),
+    ])
+    assert.deepEqual(await motions('highlight-tint'), [motionEvent('highlight-tint', '1.8s, 1.8s', timing, lilac)])
+  }
   await register.press('Enter')
   await page.waitForFunction(() => document.activeElement.name === 'description')
   assert.deepEqual(
@@ -291,15 +310,14 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await page.waitForFunction(() => document.activeElement.textContent.trim() === 'Tentar novamente')
   await frames()
   assert.deepEqual(await motions('editorial-reveal'), [])
-  assert.deepEqual(await motions('editorial-saved'), [])
+  assert.deepEqual(await motions('highlight-ring'), [])
   await waitMonthly(() => button('Tentar novamente').click())
   await row(expenseName).waitFor()
   await page.waitForFunction(() => document.activeElement.id === 'confirmed-scope')
   assert.equal(await row(expenseName).count(), 1)
   assert.deepEqual(writeAttempts, ['POST'])
-  await page.waitForFunction(() => window.editorialMotion.some(event => event.name === 'editorial-saved'))
+  await expectHighlight(`${standard}, ${standard}`)
   assert.deepEqual(await motions('editorial-reveal'), [motionEvent('editorial-reveal', '0.15s')])
-  assert.deepEqual(await motions('editorial-saved'), [motionEvent('editorial-saved', '0.8s', 'ease-out', lilac)])
   const recoveredMotion = await page.evaluate(() => window.editorialMotion)
   const animatedBalance = page.locator('[data-balance] dd > span[aria-hidden]')
   async function recordBalanceCount() {
@@ -337,7 +355,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await expectBalanceCount('R$ 0,00', '-R$ 35,90')
   await frames()
   assert.equal((await motions('editorial-reveal')).length, 2, 'Voltar sem consultar não deve reanimar o resumo.')
-  assert.equal((await motions('editorial-saved')).length, 1, 'Voltar não deve reanimar a linha salva.')
+  assert.equal((await motions('highlight-ring')).length, 1, 'Voltar não deve reanimar a linha salva.')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   try {
     await waitMonthly(() => field('Categoria do resumo').selectOption('expense-food'))
@@ -597,8 +615,12 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   try {
     await openEntry(expenseName)
     await field('Valor (R$)').fill('120,50')
+    await resetMotions()
     await waitMonthly(() => button('Salvar alterações').press('Enter'))
     await totals('R$ 0,00', 'R$ 120,50', 'R$ 120,50')
+    // Com movimento reduzido, o destaque fica parado (`steps(1)` não interpola) e some sozinho.
+    await expectHighlight('steps(1)')
+    await page.locator('.go-to-target').waitFor({ state: 'detached' })
     assert.equal(await balanceCard.getAttribute('data-balance'), 'zero')
     assert.deepEqual(await balanceStyle(), { ink: balanceInk.zero, surface: hero, image: 'none' })
     assert.deepEqual(

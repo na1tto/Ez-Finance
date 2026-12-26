@@ -224,9 +224,6 @@
   .stage .confirmed-report {
     animation: editorial-reveal 150ms ease-out;
   }
-  .stage .saved-row {
-    animation: editorial-saved 800ms ease-out;
-  }
   .stage .auth-float {
     animation: auth-float 4.5s ease-in-out infinite;
   }
@@ -269,11 +266,6 @@
 @keyframes editorial-reveal {
   from {
     opacity: 0.92;
-  }
-}
-@keyframes editorial-saved {
-  from {
-    background-color: var(--surface-hover);
   }
 }
 @keyframes auth-content-out {
