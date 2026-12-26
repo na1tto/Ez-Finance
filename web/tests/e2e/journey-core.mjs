@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { clean, comparisonSettled, exact, selectors } from './selectors.mjs'
+import { clean, comparisonSettled, exact, selectors, signOut } from './selectors.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, ...exact })
 
@@ -54,7 +54,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       `Overflow horizontal detectado em ${width}x${height} (${file}).`,
     )
-    const box = await button(page, (await heading('Resumo mensal').isVisible()) ? 'Registrar' : 'Entrar').boundingBox()
+    const box = await button(page, (await heading('Carteira').isVisible()) ? 'Registrar' : 'Entrar').boundingBox()
     assert(
       box && box.x >= 0 && box.x + box.width <= width,
       `Botão principal fora da viewport em ${width}x${height} (${file}).`,
@@ -97,7 +97,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   const getPattern = '**/v1/monthly?*'
   await page.route(getPattern, route => route.abort('connectionreset'), { times: 1 })
   await login(a, true)
-  await heading('Resumo mensal').waitFor()
+  await heading('Carteira').waitFor()
   await text('Não foi possível carregar o resumo.').waitFor()
   assert.equal(
     await page.locator('.totals').count(),
@@ -130,7 +130,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await heading('Análises financeiras').waitFor()
   await heading('Fluxo de caixa').waitFor()
   await navigation.getByRole('button', { name: 'Carteira', ...exact }).click()
-  await heading('Resumo mensal').waitFor()
+  await heading('Carteira').waitFor()
   if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-vazio.png'), fullPage: true })
   await button(page, 'Ir para o formulário').press('Enter')
   await page.waitForFunction(() => document.activeElement.name === 'description')
@@ -239,25 +239,14 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await button(page, 'Mês atual').click()
   await text(expenseName).waitFor()
   await layout(320, 720, 'resumo-320.png')
-  const menu = button(page, 'Abrir navegação')
-  await menu.press('Enter')
-  const drawer = page.getByRole('dialog', { name: 'Menu financeiro', ...exact })
-  await drawer.waitFor()
-  if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-menu-320.png') })
-  await page.keyboard.press('Escape')
-  await drawer.waitFor({ state: 'hidden' })
-  assert(
-    await menu.evaluate(node => node === document.activeElement),
-    'Fechar drawer com Escape deve devolver foco ao botão "Abrir navegação".',
-  )
-  await menu.press('Enter')
-  await drawer.getByRole('button', { name: 'Lançamentos', ...exact }).click()
+  assert.equal(await button(page, 'Abrir navegação').count(), 0, 'O menu em gaveta não deve mais existir.')
+  assert.equal(await navigation.count(), 1, 'Deve existir apenas uma navegação para o leitor de tela.')
+  await navigation.getByRole('button', { name: 'Lançamentos', ...exact }).click()
   await heading('Lançamentos').waitFor()
   await text(expenseName).waitFor()
   assert.equal(await page.locator('.totals').count(), 0, 'Visão de Lançamentos não deve exibir bloco de totais.')
-  await menu.press('Enter')
-  await drawer.getByRole('button', { name: 'Carteira', ...exact }).click()
-  await heading('Resumo mensal').waitFor()
+  await navigation.getByRole('button', { name: 'Carteira', ...exact }).click()
+  await heading('Carteira').waitFor()
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
   assert.equal(
     await page
@@ -432,14 +421,14 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   )
   await button(page, 'Fechar').press('Enter')
   await button(page, 'Descartar alterações').press('Enter')
-  await button(page, 'Sair').click()
+  await signOut(page)
   await heading('Bom te ver de novo').waitFor()
   assert.equal(
     await page.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null),
     true,
     'Token local de sessão deve ser removido após logout.',
   )
-  assert.equal(await heading('Resumo mensal').count(), 0, 'Resumo mensal não deve permanecer visível após logout.')
+  assert.equal(await heading('Carteira').count(), 0, 'Carteira não deve permanecer visível após logout.')
   await page.reload()
   await login(b)
   await empty()
@@ -458,7 +447,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     'Filtro de categoria deve resetar ao trocar de conta.',
   )
   assert.equal(await text(expenseName).count(), 0, 'Lançamento da conta A não deve aparecer para a conta B.')
-  await button(page, 'Sair').click()
+  await signOut(page)
   await login(a)
   await text(expenseName).waitFor()
   await comparisonSettled(page)
@@ -467,7 +456,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   })
   await page.getByLabel('Categoria do resumo').selectOption('expense-food')
   await page.waitForFunction(() => Boolean(window.releaseOldMonthly))
-  await button(page, 'Sair').click()
+  await signOut(page)
   await login(b)
   await empty()
   await page.evaluate(() => window.releaseOldMonthly())
@@ -479,9 +468,9 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   const otherTab = await browser.newPage()
   await otherTab.goto(origin)
   await otherTab.getByText('Nenhum lançamento neste mês.', exact).waitFor()
-  await button(otherTab, 'Sair').click()
+  await signOut(otherTab)
   await heading('Bom te ver de novo').waitFor()
-  assert.equal(await heading('Resumo mensal').count(), 0, 'Logout na outra aba deve encerrar o Resumo mensal.')
+  assert.equal(await heading('Carteira').count(), 0, 'Logout na outra aba deve encerrar a Carteira.')
   await otherTab.close()
   assert.deepEqual(exceptions, [], 'Não deve haver pageerrors durante a jornada principal.')
   console.log(

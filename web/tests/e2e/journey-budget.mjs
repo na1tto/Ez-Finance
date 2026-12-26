@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { clean, exact, selectors } from './selectors.mjs'
+import { clean, exact, selectors, signOut } from './selectors.mjs'
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const civilClock = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' })
@@ -96,8 +96,8 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
 
   await page.goto(origin)
   const email = field('E-mail')
-  await email.or(button('Sair')).first().waitFor()
-  if (await button('Sair').isVisible()) await button('Sair').click()
+  await email.or(button('Configurações')).first().waitFor()
+  if (await button('Configurações').isVisible()) await signOut(page)
   await email.fill(b.email)
   await field('Senha').fill(b.password)
   const signedIn = page.waitForRequest(request => request.url().includes('/v1/monthly?'))

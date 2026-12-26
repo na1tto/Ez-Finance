@@ -1,15 +1,16 @@
 const iconPaths = {
-  wallet: 'M3 6h16a2 2 0 0 1 2 2v11H5a2 2 0 0 1-2-2V6Zm0 0 13-3v3m5 5h-6v4h6m-3-2h.01',
-  planning: 'M4 6h16v14H4zM8 3v5m8-5v5M4 11h16M8 15h8',
-  analytics: 'M3 3v18h18M7 16l4-5 4 2 5-7m-4 0h4v4',
-  transactions: 'M4 7h15m-3-3 3 3-3 3m4 7H5m3-3-3 3 3 3',
+  wallet: 'M3.5 7.5h17v12h-17zM3.5 7.5 15.5 4v3.5M20.5 11.5h-5v4h5',
+  planning: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 12V3m0 9 6.5 6.2',
+  analytics: 'M5 13h3.5v7H5zM15.5 9H19v11h-3.5zM10.3 4h3.5v16h-3.5z',
+  transactions: 'M5 4h14v16H5zM8.5 9h7m-7 3.5h7m-7 3.5h4',
   settings:
-    'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42',
+    'M4 7h5.5m5 0H20M4 17h2m5 0h9M12 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8.5 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   menu: 'M4 6h16M4 12h16M4 18h16',
   close: 'm6 6 12 12M6 18 18 6',
   check: 'm5 12 5 5L20 7',
   plus: 'M12 5v14M5 12h14',
   chevron: 'm9 6 6 6-6 6',
+  chevronLeft: 'm15 6-6 6 6 6',
   chevronDown: 'm6 9 6 6 6-6',
   arrowUp: 'M7 17 17 7M7 7h10v10',
   arrowDown: 'M7 7l10 10M7 17h10V7',
@@ -20,9 +21,18 @@ const iconPaths = {
   mail: 'M3.5 6h17v12.5h-17zM4 6.5l8 6.5 8-6.5',
 } as const
 
+const iconFills: Partial<Record<keyof typeof iconPaths, string>> = {
+  wallet: 'M3.5 7.5h17v12h-17z',
+  planning: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+  analytics: 'M5 13h3.5v7H5zM15.5 9H19v11h-3.5z',
+  transactions: 'M5 4h14v16H5z',
+  settings: 'M9.5 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0zM6 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0z',
+}
+
 export type IconName = keyof typeof iconPaths
 
 export function Icon({ name, className = 'size-5' }: { name: IconName; className?: string }) {
+  const fill = iconFills[name]
   return (
     <svg
       aria-hidden="true"
@@ -30,10 +40,11 @@ export function Icon({ name, className = 'size-5' }: { name: IconName; className
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
+      {fill ? <path d={fill} fill="currentColor" fillOpacity="0.22" stroke="none" /> : null}
       <path d={iconPaths[name]} />
     </svg>
   )

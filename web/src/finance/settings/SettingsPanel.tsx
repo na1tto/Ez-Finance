@@ -1,6 +1,6 @@
-import { eyebrow, panel, subtitle } from '../../ui/classes'
+import { eyebrow, panel, secondary, subtitle } from '../../ui/classes'
 
-export function SettingsPanel({ email }: { email?: string }) {
+export function SettingsPanel({ email, busy, signOut }: { email?: string; busy: boolean; signOut: () => void }) {
   return (
     <section className={`min-w-0 p-6 ${panel}`}>
       <p className={eyebrow}>Preferências</p>
@@ -11,6 +11,11 @@ export function SettingsPanel({ email }: { email?: string }) {
         <a className="inline-flex min-h-11 items-center type-ui font-bold text-(--text-link)" href="/diagnostico">
           Diagnóstico local
         </a>
+      </div>
+      <div className="mt-6">
+        <button type="button" className={secondary} disabled={busy} onClick={signOut}>
+          Sair
+        </button>
       </div>
     </section>
   )

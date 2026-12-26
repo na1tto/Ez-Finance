@@ -31,7 +31,15 @@ let stopHighlight = () => {}
 export function goTo(node: HTMLElement) {
   stopHighlight()
   const { top, height } = node.getBoundingClientRect()
-  const frame = node.closest('dialog')?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight, height: innerHeight }
+  const dialog = node.closest('dialog')
+  const bottomInset = dialog
+    ? 0
+    : Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0
+  const frame = dialog?.getBoundingClientRect() ?? {
+    top: 0,
+    bottom: innerHeight - bottomInset,
+    height: innerHeight - bottomInset,
+  }
   const visible = top >= frame.top && top + Math.min(height, enoughToSee) <= frame.bottom
   const smooth = !visible && matchMedia(motionAllowed).matches
 

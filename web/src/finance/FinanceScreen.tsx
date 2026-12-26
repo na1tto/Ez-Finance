@@ -7,6 +7,7 @@ import { PlanningWorkspace } from './planning/PlanningWorkspace'
 import { useBudget } from './planning/useBudget'
 import { useLimitEditor } from './planning/useLimitEditor'
 import { FinanceShell, type FinanceView } from './shell/FinanceShell'
+import { MonthPicker } from './shell/MonthPicker'
 import { ScopeFilters } from './summary/ScopeFilters'
 import { MonthlySummary } from './summary/MonthlySummary'
 import { SettingsPanel } from './settings/SettingsPanel'
@@ -48,6 +49,7 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
       // Sem criados (tudo falhou e a pessoa concluiu): nada a anunciar, só reler.
       if (count > 0) notify(count === 1 ? '1 lançamento importado.' : `${count} lançamentos importados.`)
       monthly.reload()
+      if (view === 'planning') budget.reload()
     },
     onFinished: () => controller.closeAfterImport(),
   })
@@ -69,6 +71,7 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
       notify(message)
       saveFocus.track(notice, returnId)
       monthly.refreshAfterWrite(notice, fields)
+      if (view === 'planning') budget.reload()
     },
   })
   const [analyticsOrigin, setAnalyticsOrigin] = useState<{
@@ -142,15 +145,15 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     })
   }
 
+  const exit = () => controller.choose({ action: 'exit' })
+  const month =
+    view === 'settings' ? undefined : <MonthPicker month={monthly.query.month} selectMonth={monthly.selectMonth} />
   return (
     <FinanceShell
       view={view}
-      email={email}
-      busy={Boolean(controller.busy)}
       select={select}
-      signOut={() => controller.choose({ action: 'exit' })}
-      editor={showEditor}
       onRegister={register}
+      month={month}
       toolbar={
         view === 'settings' ? undefined : (
           <ScopeFilters
@@ -169,7 +172,7 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
           {limitEditor.target ? <LimitDialog editor={limitEditor} target={limitEditor.target} /> : null}
         </>
       ) : view === 'settings' ? (
-        <SettingsPanel email={email} />
+        <SettingsPanel email={email} busy={Boolean(controller.busy)} signOut={exit} />
       ) : (
         <>
           {view === 'transactions' && analyticsOrigin ? (

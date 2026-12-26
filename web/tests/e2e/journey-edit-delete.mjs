@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { clean, comparisonSettled, exact, selectors } from './selectors.mjs'
+import { clean, comparisonSettled, exact, selectors, signOut } from './selectors.mjs'
 
 export async function runWalletPilotJourney(page, screenshots, expense, origin) {
   if (process.env.EZ_WEB_TEST_PILOT !== '1') return
@@ -109,7 +109,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   invalidArea.searchParams.set('area', 'desconhecida')
   invalidArea.searchParams.set('origem', 'teste')
   await page.goto(invalidArea.href)
-  await page.getByRole('heading', { level: 1, name: 'Resumo mensal' }).waitFor()
+  await page.getByRole('heading', { level: 1, name: 'Carteira' }).waitFor()
   await button('Planejamento').press('Enter')
   assert.equal(new URL(page.url()).searchParams.get('area'), 'planejamento')
   await button('Carteira').press('Enter')
@@ -864,7 +864,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     'OK E2: Escape cancela exclusão e restaura foco; DELETE confirmado perdeu resposta; 404 sozinho não confirma; comprovante confirma e falha de releitura repete somente GET.',
   )
 
-  await button('Sair').click()
+  await signOut(page)
   const authorizationB = await login(b)
   const incomePath = `/v1/transactions/${income.id}`
   const hidden = async (method, path, data, id = randomUUID()) => {
@@ -891,7 +891,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await hidden('GET', expensePath, undefined, edited[0].operationId)
   await hidden('GET', expensePath, undefined, deleteWrites[0].operationId)
   // Do not reuse A's token across logout; the provider can invalidate it.
-  await button('Sair').click()
+  await signOut(page)
   const freshA = await login(a)
   const preserved = await page.request.get(`${origin}${incomePath}`, { headers: { authorization: freshA } })
   assert.equal(preserved.status(), 200)

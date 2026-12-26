@@ -9,12 +9,21 @@ import { json, serveFetch } from '../../support/http'
 function setup(url = '/') {
   window.history.replaceState(null, '', url)
   const state = { failBudgets: false }
+  const created: ReturnType<typeof spending> = []
   const server = serveFetch(call => {
+    if (call.method === 'POST') {
+      const item = {
+        kind: call.path.endsWith('expenses') ? 'expense' : 'income',
+        ...(call.body as object),
+      } as ReturnType<typeof spending>[number]
+      created.push(item)
+      return json(201, item)
+    }
     const query = new URLSearchParams(call.path.split('?')[1])
     const month = query.get('month') ?? ''
     if (call.path.startsWith('/v1/budgets')) return state.failBudgets ? json(503, {}) : json(200, { month, limits })
     const category = query.get('categoryId')
-    const items = spending(month, usualSpending)
+    const items = [...spending(month, usualSpending), ...created.filter(item => item.occurredOn.startsWith(month))]
     return json(200, monthly(category ? items.filter(item => item.categoryId === category) : items, month))
   })
   render(
@@ -39,18 +48,30 @@ describe('Planejamento na navegação', () => {
   beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: new Date(budgetNow) }))
   afterEach(() => void vi.useRealTimers())
 
-  it('vem depois de Carteira, grava só a área na URL, foca o título e não oferece "Registrar"', async () => {
-    const { user } = setup()
+  it('vem depois de Carteira, grava só a área na URL, foca o título e oferece "Registrar" com releitura do orçamento', async () => {
+    const { user, calls } = setup()
     expect(
       nav()
         .getAllByRole('button')
         .map(button => button.textContent),
-    ).toEqual(['Carteira', 'Planejamento', 'Análises', 'Lançamentos', 'Configurações'])
+    ).toEqual(['Carteira', 'Planejamento', 'Análises', 'Lançamentos', 'Registrar', 'Configurações'])
     await user.click(go('Planejamento'))
     expect(document.activeElement).toBe(title('Planejamento'))
     expect(window.location.search).toBe('?area=planejamento')
-    expect(screen.queryByRole('button', { name: 'Registrar' })).toBeNull()
     await budgetTotal('Restam R$ 321,70')
+    const register = screen.getByRole('button', { name: 'Registrar' })
+    await user.click(register)
+    const dialog = screen.getByRole('dialog', { name: 'Nova transação' })
+    await user.type(within(dialog).getByLabelText('Descrição'), 'Café')
+    await user.type(within(dialog).getByLabelText('Valor (R$)'), '2000')
+    await user.selectOptions(within(dialog).getByLabelText('Categoria'), 'expense-food')
+    const readsBefore = calls.filter(call => call.path.startsWith('/v1/budgets')).length
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar despesa' }))
+    await screen.findByText('Despesa salva.')
+    await budgetTotal('Restam R$ 301,70')
+    expect(calls.filter(call => call.method === 'POST')).toHaveLength(1)
+    expect(calls.filter(call => call.path.startsWith('/v1/budgets')).length).toBeGreaterThan(readsBefore)
+    expect(document.activeElement).toBe(register)
     expect(window.location.search).toBe('?area=planejamento')
   })
 
@@ -62,7 +83,7 @@ describe('Planejamento na navegação', () => {
 
   it('?area=cartoes abre a Carteira', () => {
     setup('/?area=cartoes')
-    expect(title('Resumo mensal')).toBeTruthy()
+    expect(title('Carteira')).toBeTruthy()
   })
 
   it('usa o mês das outras áreas e ignora a categoria escolhida na Carteira', async () => {

@@ -37,3 +37,13 @@ export const comparisonSettled = page =>
 
 export const entrySelector = id => `#entry-${id}`
 export const categorySelector = id => `#category-${id}`
+
+// "Sair" fica no cartão da conta em Configurações.
+export async function signOut(page) {
+  const exit = page.getByRole('button', { name: 'Sair', ...exact })
+  if (!(await exit.isVisible())) {
+    await page.getByRole('button', { name: 'Configurações', ...exact }).click()
+    await exit.waitFor()
+  }
+  await exit.click()
+}

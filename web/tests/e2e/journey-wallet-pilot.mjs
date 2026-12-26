@@ -9,9 +9,11 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
   const button = name => role('button', name)
   const focus = locator => locator.evaluate(node => node === document.activeElement)
   const nav = async (name, title) => {
-    const menu = button('Abrir navegação')
-    if (await menu.isVisible()) await menu.press('Enter')
-    await role('navigation', 'Navegação financeira').getByRole('button', { name, exact: true }).press('Enter')
+    const control =
+      name === 'Configurações'
+        ? button(name)
+        : role('navigation', 'Navegação financeira').getByRole('button', { name, exact: true })
+    await control.press('Enter')
     assert(await focus(role('heading', title)), `Foco no título: ${title}`)
   }
   const snap = async (name, top = true) => {
@@ -287,10 +289,12 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
         contained && lines > 0 && (width !== 320 || lines > 1),
         `Descrição longa recortada ou sem quebra em ${suffix}`,
       )
-      await button('Próximo mês').focus()
-      // A jornada está num mês passado, então "Mês atual" aparece entre o seletor e a categoria.
+      await button('Mês anterior').focus()
+      // A jornada está num mês passado, então "Mês atual" aparece na pílula entre as setas.
       await page.keyboard.press('Tab')
-      assert(await focus(button('Mês atual')), `Carteira ${suffix}: Tab do seletor de mês deve chegar a Mês atual`)
+      assert(await focus(button('Mês atual')), `Carteira ${suffix}: Tab de Mês anterior deve chegar a Mês atual`)
+      await page.keyboard.press('Tab')
+      assert(await focus(button('Próximo mês')), `Carteira ${suffix}: Tab seguinte deve chegar a Próximo mês`)
       await page.keyboard.press('Tab')
       assert(await focus(category), `Carteira ${suffix}: Tab seguinte deve chegar à categoria, antes da lista`)
       const outline = await category.evaluate(node => {
@@ -370,7 +374,7 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       await role('heading', 'Minha conta').waitFor()
       assert.equal(await role('link', 'Diagnóstico local').getAttribute('href'), '/diagnostico')
       await snap(`configuracoes-${suffix}`)
-      await nav('Carteira', 'Resumo mensal')
+      await nav('Carteira', 'Carteira')
     }
   } finally {
     assert.equal(await zoom(1), 1)
