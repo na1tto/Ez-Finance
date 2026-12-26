@@ -18,7 +18,7 @@ export function useRetryFocus({
   reading: Reading
   view: string
   retryButton: RefObject<HTMLButtonElement | null>
-  scope: RefObject<HTMLDivElement | null>
+  scope: RefObject<HTMLElement | null>
 }) {
   const { query } = reading
   const retryFocus = useRef<{ query: typeof query; listener: AbortController } | null>(null)

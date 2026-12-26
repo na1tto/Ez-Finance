@@ -54,7 +54,7 @@ describe('Planejamento na navegação', () => {
     expect(window.location.search).toBe('?area=planejamento')
   })
 
-  it('abre pela URL; o endereço antigo de Cartões abre a Carteira', async () => {
+  it('?area=planejamento abre o Planejamento e lê o orçamento', async () => {
     setup('/?area=planejamento')
     expect(title('Planejamento')).toBeTruthy()
     await budgetTotal('Restam R$ 321,70')

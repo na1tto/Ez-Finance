@@ -7,7 +7,8 @@ import { BudgetBar } from './BudgetBar'
 
 const situations = { within: '', near: 'Perto do limite', reached: 'Limite atingido', over: '' }
 
-// No celular a situação desce para a linha de apoio; a ordem de leitura não muda.
+// No celular a situação aparece depois da barra e do gasto, mas no DOM continua logo após o nome: ali a ordem
+// visual difere da ordem de leitura.
 const layout =
   'flex w-full min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 px-2 py-3 text-left tabular-nums [overflow-wrap:anywhere]'
 

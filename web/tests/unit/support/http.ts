@@ -21,7 +21,8 @@ export const limited = (retryAfter?: string) =>
 export const lost = () => new TypeError('Failed to fetch')
 
 // Substitui o fetch global por um servidor falso: cada chamada é registrada e respondida pelo handler.
-export function serveFetch(handler: (call: Call) => Response | Error) {
+// Um handler que devolve Promise segura a resposta até o teste resolvê-la.
+export function serveFetch(handler: (call: Call) => Response | Error | Promise<Response>) {
   const { calls } = stubFetch()
   const queue = vi.mocked(globalThis.fetch)
   queue.mockImplementation((input: RequestInfo | URL, init: RequestInit = {}) => {

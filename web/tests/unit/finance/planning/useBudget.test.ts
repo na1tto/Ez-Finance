@@ -13,7 +13,7 @@ const answer = (path: string) =>
     : json(200, monthly(spending(asked(path), { 'expense-food': 1000 }), asked(path)))
 const echo = (call: Call) => answer(call.path)
 
-function setup(handler: (call: Call) => Response | Error = echo, initial = { month, enabled: true }) {
+function setup(handler: Parameters<typeof serveFetch>[0] = echo, initial = { month, enabled: true }) {
   const server = serveFetch(handler)
   const expire = vi.fn()
   const lifetime = new AbortController()
@@ -21,7 +21,29 @@ function setup(handler: (call: Call) => Response | Error = echo, initial = { mon
     (props: typeof initial) => useBudget({ ...props, token: 'token-a', lifetime: lifetime.signal, expire }),
     { initialProps: initial },
   )
-  return { ...server, expire, lifetime, rerender: hook.rerender, budget: () => hook.result.current }
+  return {
+    ...server,
+    expire,
+    lifetime,
+    rerender: hook.rerender,
+    unmount: hook.unmount,
+    budget: () => hook.result.current,
+  }
+}
+
+// Segura as duas respostas até `release(rota)`, para o teste escolher a ordem de chegada.
+function held() {
+  const waiting: { path: string; resolve: (reply: Response) => void }[] = []
+  const context = setup(({ path }) => new Promise(resolve => waiting.push({ path, resolve })))
+  const release = (route: string, reply?: Response) =>
+    act(async () => {
+      const index = waiting.findIndex(({ path }) => path.startsWith(route))
+      const [read] = index < 0 ? [] : waiting.splice(index, 1)
+      if (!read) throw new Error(`Leitura não iniciada: ${route}`)
+      read.resolve(reply ?? answer(read.path))
+      await new Promise(resolve => setTimeout(resolve))
+    })
+  return { ...context, release }
 }
 
 describe('useBudget', () => {
@@ -86,28 +108,101 @@ describe('useBudget', () => {
     expect(expire).toHaveBeenCalledExactlyOnceWith('token-a')
   })
 
-  it('a troca rápida de mês aborta a leitura anterior e ignora a resposta atrasada', async () => {
-    const { budget, rerender, calls } = setup()
-    const late: (() => void)[] = []
-    vi.mocked(globalThis.fetch).mockImplementation((input, init = {}) => {
-      const path = input as string
-      calls.push({ method: 'GET', path, headers: {}, body: undefined, init })
-      if (asked(path) !== '2026-11') return Promise.resolve(answer(path))
-      return new Promise(resolve => late.push(() => resolve(answer(path))))
-    })
+  it.each([
+    ['/v1/monthly', '/v1/budgets'],
+    ['/v1/budgets', '/v1/monthly'],
+  ])('401 em %s expira a sessão mesmo se a falha de %s chegou antes', async (unauthorized, broken) => {
+    const { budget, expire, release } = held()
+    await release(broken, json(503, {}))
+    expect(budget().failed).toBe(true)
+    expect(expire).not.toHaveBeenCalled()
+    await release(unauthorized, json(401, {}))
+    expect(expire).toHaveBeenCalledExactlyOnceWith('token-a')
+  })
+
+  it('a troca de mês aborta a leitura anterior e ignora a resposta atrasada', async () => {
+    const { budget, rerender, calls, release } = held()
     rerender({ month: '2026-11', enabled: true })
-    await waitFor(() => expect(late).toHaveLength(2))
-    rerender({ month: '2026-10', enabled: true })
-    await waitFor(() => expect(budget().month).toBe('2026-10'))
-    expect(calls.filter(call => asked(call.path) === '2026-11').map(call => call.init.signal?.aborted)).toEqual([
-      true,
-      true,
-    ])
-    await act(async () => {
-      late.forEach(release => release())
-      await Promise.resolve()
+    expect(calls.map(call => call.init.signal?.aborted)).toEqual([true, true])
+    await release('/v1/monthly')
+    await release('/v1/budgets')
+    expect(budget()).toMatchObject({ loading: true, view: undefined })
+    await waitFor(() => expect(calls).toHaveLength(4))
+    await release('/v1/monthly')
+    await release('/v1/budgets')
+    expect(budget()).toMatchObject({ month: '2026-11', loading: false, failed: false })
+  })
+
+  it('fechar a área com a leitura em andamento a aborta e ignora a resposta atrasada', async () => {
+    const { budget, rerender, calls, release, expire } = held()
+    rerender({ month, enabled: false })
+    expect(calls.map(call => call.init.signal?.aborted)).toEqual([true, true])
+    await release('/v1/monthly')
+    await release('/v1/budgets', json(401, {}))
+    expect(budget()).toMatchObject({ loading: false, failed: false, view: undefined })
+    expect(expire).not.toHaveBeenCalled()
+  })
+
+  it('desmontar com a leitura em andamento a aborta e ignora a resposta atrasada', async () => {
+    const { unmount, calls, release, expire } = held()
+    unmount()
+    expect(calls.map(call => call.init.signal?.aborted)).toEqual([true, true])
+    await release('/v1/monthly')
+    await release('/v1/budgets', json(401, {}))
+    expect(expire).not.toHaveBeenCalled()
+  })
+
+  describe('pausa ao folhear os meses', () => {
+    beforeEach(
+      () => void vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'], now: new Date(budgetNow) }),
+    )
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+    const months = (calls: Call[]) => calls.map(call => asked(call.path))
+
+    it('só o mês em que a pessoa parou é lido, 400 ms depois, com o aviso de carregamento', async () => {
+      const { budget, rerender, calls } = setup()
+      expect(calls).toHaveLength(2)
+      await wait(0)
+      expect(budget().month).toBe(month)
+      rerender({ month: '2026-11', enabled: true })
+      expect(budget()).toMatchObject({ loading: true, view: undefined })
+      await wait(399)
+      rerender({ month: '2026-10', enabled: true })
+      await wait(399)
+      expect(budget()).toMatchObject({ loading: true, view: undefined })
+      expect(calls).toHaveLength(2)
+      await wait(1)
+      expect(months(calls)).toEqual([month, month, '2026-10', '2026-10'])
+      expect(budget()).toMatchObject({ month: '2026-10', loading: false })
     })
-    expect(budget()).toMatchObject({ month: '2026-10', failed: false, loading: false })
+
+    it('recarregar durante a pausa lê na hora, uma vez', async () => {
+      const { budget, rerender, calls } = setup()
+      await wait(0)
+      rerender({ month: '2026-11', enabled: true })
+      act(() => budget().reload())
+      expect(months(calls)).toEqual([month, month, '2026-11', '2026-11'])
+      await wait(400)
+      expect(calls).toHaveLength(4)
+    })
+
+    it('reabrir a área em outro mês lê na hora', async () => {
+      const { rerender, calls } = setup()
+      await wait(0)
+      rerender({ month, enabled: false })
+      rerender({ month: '2026-11', enabled: false })
+      rerender({ month: '2026-11', enabled: true })
+      expect(months(calls)).toEqual([month, month, '2026-11', '2026-11'])
+    })
+
+    it('fechar a área durante a pausa cancela a leitura', async () => {
+      const { rerender, calls } = setup()
+      await wait(0)
+      rerender({ month: '2026-11', enabled: true })
+      rerender({ month: '2026-11', enabled: false })
+      await wait(400)
+      expect(calls).toHaveLength(2)
+    })
   })
 
   it('para de atualizar quando a sessão acaba', async () => {
