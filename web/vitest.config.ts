@@ -4,6 +4,9 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     environment: 'jsdom',
+    // Com um processo por núcleo, os testes de tela ficam até 4x mais lentos e chegam ao prazo de 5 s.
+    // Com metade, a suíte leva o mesmo tempo.
+    maxWorkers: '50%',
     include: ['tests/unit/**/*.test.{ts,tsx}'],
     setupFiles: ['tests/unit/setup.ts'],
     // Desde o Vitest 4, restoreMocks só restaura spies; mockReset zera também os vi.fn() entre os testes.
