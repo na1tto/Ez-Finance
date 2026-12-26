@@ -150,13 +150,12 @@ export function browseFinanceCspJourney(browser, origin) {
     const checkBars = async (area, minimum) => {
       // As barras da Carteira crescem ao aparecer: mede a largura final.
       await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished)))
-      const bars = await page
-        .locator('[style*="%"]')
-        .evaluateAll(nodes =>
-          nodes
-            .filter(node => !/: 0%/.test(node.getAttribute('style')))
-            .map(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height })),
-        )
+      const bars = await page.locator('[style*="%"]').evaluateAll(nodes =>
+        nodes
+          // Variável, como a largura de partida da animação, não é o tamanho da barra.
+          .filter(node => !/(?:^|;\s*)(?!--)[\w-]+: 0%/.test(node.getAttribute('style')))
+          .map(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height })),
+      )
       assert(bars.length >= minimum, `${area}: ${bars.length} barras com valor, esperadas ao menos ${minimum}.`)
       assert(
         bars.every(bar => bar.width > 0 && bar.height > 0),
