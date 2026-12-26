@@ -299,10 +299,11 @@ describe('FinanceScreen', () => {
     await user.click(within(dialog).getByRole('radio', { name: 'Importar extrato' }))
     expect(within(dialog).queryByLabelText('Descrição')).toBeNull()
     expect(within(dialog).getByLabelText('Arquivo OFX')).toBeTruthy()
-    expect(dialog.className).toContain('sm:max-w-3xl')
+    expect(dialog.className).toContain('sm:min-w-[min(48rem,100%)]')
     await user.click(within(dialog).getByRole('radio', { name: 'Manual' }))
     expect(within(dialog).getByLabelText<HTMLInputElement>('Descrição').value).toBe('Rascunho')
-    expect(dialog.className).toContain('sm:max-w-lg')
+    expect(dialog.className).toContain('sm:w-[28.75rem]')
+    expect(dialog.className).not.toContain('sm:min-w-')
   })
 
   it('importa extrato pelo diálogo Registrar', async () => {

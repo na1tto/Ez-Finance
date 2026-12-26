@@ -170,7 +170,7 @@ export function AccessScreen({
         type="button"
         disabled
         aria-describedby="google-availability"
-        className="mt-4 min-h-11 w-full cursor-not-allowed rounded-xs bg-(--surface-disabled) px-2 py-2 type-ui font-bold text-(--text-muted)"
+        className="mt-4 min-h-11 w-full cursor-not-allowed rounded-full bg-(--surface-disabled) px-2 py-2 type-ui font-bold text-(--text-muted)"
       >
         <span className="me-2" aria-hidden="true">
           G

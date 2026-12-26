@@ -1,9 +1,7 @@
-import { panel, panelEdge } from '../../ui/classes'
+import { panel } from '../../ui/classes'
 import { Icon } from '../../ui/Icon'
 import { money } from '../model/money'
 import { ComparisonNote } from './ComparisonNote'
-
-const metric = `min-w-0 rounded-lg p-4 [overflow-wrap:anywhere] sm:p-6 ${panelEdge}`
 
 export function Metric({
   name,
@@ -37,7 +35,7 @@ export function Metric({
       </div>
     )
   return (
-    <div className={`${metric} bg-(--surface-raised)`}>
+    <div className={`min-w-0 p-4 [overflow-wrap:anywhere] sm:p-6 ${panel}`}>
       <dt className="flex items-center gap-3 type-ui font-bold text-(--text-muted)">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-(--surface-tint) text-(--icon-accent)">
           <Icon name={name === 'Receitas' ? 'arrowUp' : 'arrowDown'} className="size-4" />

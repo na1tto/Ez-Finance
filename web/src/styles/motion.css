@@ -1,0 +1,72 @@
+/*
+ * Movimento das peças de web/src/ui: o painel lateral (SheetDialog) e o destaque (goTo).
+ * As cores vêm dos papéis de theme.css.
+ */
+.stage {
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* O painel entra pela borda em que fica: a de baixo no celular, a da direita a partir de 640 px. */
+.stage .sheet {
+  --sheet-from: translateY(100%);
+}
+@media (min-width: 40rem) {
+  .stage .sheet {
+    --sheet-from: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage .sheet[open] {
+    animation: sheet-in 280ms var(--ease-standard);
+  }
+  .stage .sheet[open]::backdrop {
+    animation: sheet-backdrop-in 280ms var(--ease-standard);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: var(--sheet-from);
+  }
+}
+@keyframes sheet-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* O anel se soma à sombra que o destino já tiver. */
+.stage .go-to-target {
+  --highlight-ring: max(3px, 0.24vmax);
+  animation:
+    highlight-ring 1.8s var(--ease-standard),
+    highlight-tint 1.8s var(--ease-standard);
+  animation-composition: add, replace;
+}
+/* `content-visibility: auto`, nas linhas longe do topo do extrato, recortaria o anel. */
+.stage :has(> .go-to-target) {
+  content-visibility: visible;
+}
+/* Parado: aparece inteiro e some de uma vez no fim, sem crescer nem se espalhar. */
+@media (prefers-reduced-motion: reduce) {
+  .stage .go-to-target {
+    animation-timing-function: step-end;
+  }
+}
+@keyframes highlight-ring {
+  from {
+    box-shadow: 0 0 0 0 var(--border-selected);
+  }
+  14%,
+  52% {
+    box-shadow: 0 0 0 var(--highlight-ring) var(--border-selected);
+  }
+  to {
+    box-shadow: 0 0 0 calc(var(--highlight-ring) * 1.4) transparent;
+  }
+}
+@keyframes highlight-tint {
+  14%,
+  52% {
+    background-color: var(--surface-selected);
+  }
+}

@@ -1,12 +1,12 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import { playOnce } from '../ui/motion'
+import { goTo, playOnce } from '../ui/motion'
 import type { Saved } from './editor/mutation'
 import type { useMonthly } from './useMonthly'
 
 type Monthly = ReturnType<typeof useMonthly>
 
 // Movimentos do relatório confirmado: revela um recorte novo, a menos que o saldo
-// já esteja contando para ele, e destaca a linha recém-salva quando ela está visível.
+// já esteja contando para ele, e leva à linha recém-salva quando ela está no recorte.
 export function useReportMotion({
   monthly,
   view,
@@ -38,7 +38,7 @@ export function useReportMotion({
     animatedSave.current = saved
     const row = showEditor && document.getElementById(`entry-${saved.highlightId}`)?.closest('button')
     if (!row || !report.current?.contains(row)) return
-    return playOnce(row, 'saved-row', 'editorial-saved')
+    return goTo(row)
   }, [view, showEditor, monthly.loading, monthly.failed, monthly.display, saved])
 
   return report

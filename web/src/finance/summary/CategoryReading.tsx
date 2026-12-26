@@ -24,10 +24,7 @@ export function CategoryReading({
       ? 'Há um empate no maior total de despesas.'
       : 'Maior total de despesas deste recorte.'
   return (
-    <section
-      className="min-w-0 rounded-lg border-s-3 border-(--border-accent) bg-(--surface-success) p-4 sm:p-6"
-      aria-labelledby="period-reading-title"
-    >
+    <section className="min-w-0 rounded-lg bg-(--surface-info) p-4 sm:p-6" aria-labelledby="period-reading-title">
       <h2 id="period-reading-title" tabIndex={-1} className={subtitle}>
         Leitura do período
       </h2>
