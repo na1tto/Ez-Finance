@@ -32,7 +32,7 @@ export function Navigation({
         type="button"
         aria-current={view === id ? 'page' : undefined}
         onClick={() => select(id)}
-        className="control-motion shell-nav-item group flex min-h-11 w-full items-center gap-3 rounded-sm px-3 text-left type-ui font-normal text-(--text-muted) hover:text-(--text-strong) aria-[current=page]:font-semibold aria-[current=page]:text-(--text-strong)"
+        className="control-motion shell-nav-item group flex min-h-11 w-full items-center gap-3 rounded-sm px-3 text-left type-ui font-normal text-(--text-muted) hover:text-(--text-strong) aria-[current=page]:bg-(--surface-raised) aria-[current=page]:font-semibold aria-[current=page]:text-(--text-strong)"
       >
         <Icon name={id} className="size-5 group-aria-[current=page]:text-(--icon-accent)" />
         <span>{destinations[id].label}</span>
@@ -50,14 +50,17 @@ export function Navigation({
         className="control-motion group flex min-h-[3.375rem] flex-col items-center justify-center gap-1 rounded-lg px-0 text-(--text-muted) hover:text-(--text-strong) aria-[current=page]:font-semibold aria-[current=page]:text-(--text-strong)"
       >
         <Icon name={id} className="size-5 group-aria-[current=page]:text-(--icon-accent)" />
-        <span className="shell-dock-label">{destinations[id].label}</span>
+        <span className="shell-dock-label max-[376px]:sr-only">{destinations[id].label}</span>
       </button>
     )
   }
 
   if (compact) {
     return (
-      <nav aria-label="Navegação financeira" className="shell-dock">
+      <nav
+        aria-label="Navegação financeira"
+        className="shell-dock fixed inset-x-3 bottom-3 z-20 mx-auto grid max-w-[34rem] grid-cols-[1fr_1fr_3.875rem_1fr_1fr] items-center rounded-xl border border-(--border-subtle) bg-(--surface-raised) p-2"
+      >
         {leadingViews.map(dockItem)}
         <button
           type="button"

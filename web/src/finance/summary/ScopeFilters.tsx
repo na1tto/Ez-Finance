@@ -10,7 +10,6 @@ export function ScopeFilters({
   monthOnly = false,
 }: {
   query: { month: string; category: Category | '' }
-  selectMonth?: (month: string) => void
   selectCategory: (category: Category | '') => void
   categoryRef: Ref<HTMLSelectElement>
   /** Esconde a categoria nas áreas que sempre mostram o mês inteiro. */

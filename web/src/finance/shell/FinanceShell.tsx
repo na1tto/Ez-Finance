@@ -63,34 +63,34 @@ export function FinanceShell({
         Pular para o conteúdo
       </a>
       {compact ? (
-        <header className="shell-bar flex items-center justify-between gap-3 px-4 pt-4 pb-2">
+        <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
           <Brand />
           <button
             type="button"
             aria-current={view === 'settings' ? 'page' : undefined}
             onClick={() => select('settings')}
-            className="control-motion shell-nav-item grid size-11 shrink-0 place-items-center rounded-sm text-(--text-muted) hover:text-(--text-strong) aria-[current=page]:text-(--icon-accent)"
+            className="control-motion shell-nav-item grid size-11 shrink-0 place-items-center rounded-sm text-(--text-muted) hover:text-(--text-strong) aria-[current=page]:bg-(--surface-raised) aria-[current=page]:text-(--icon-accent)"
           >
             <Icon name="settings" className="size-5" />
             <span className="sr-only">Configurações</span>
           </button>
         </header>
       ) : (
-        <aside className="shell-rail sticky top-0 flex h-screen flex-col overflow-y-auto">
+        <aside className="sticky top-0 flex h-screen flex-col overflow-y-auto py-6 ps-4 pe-2">
           <div className="px-2 pb-6">
             <Brand />
           </div>
           <Navigation view={view} compact={false} select={select} onRegister={onRegister} />
         </aside>
       )}
-      <div className="shell-main min-w-0">
+      <div className="shell-main min-w-0 px-3 pt-2 lg:px-6 lg:pt-6 lg:pb-8">
         {compact ? (
-          <div className="shell-top flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3 px-1 max-[376px]:flex-col max-[376px]:items-start">
             {heading}
             {month}
           </div>
         ) : (
-          <header className="shell-top flex flex-wrap items-center justify-between gap-3">
+          <header className="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-3">
             {heading}
             {month}
           </header>

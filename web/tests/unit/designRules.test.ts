@@ -155,7 +155,7 @@ const handmade = [
   },
   {
     piece: 'diálogo',
-    owners: ['ui/SheetDialog.tsx', 'finance/editor/ConfirmDialog.tsx', 'finance/shell/FinanceShell.tsx'],
+    owners: ['ui/SheetDialog.tsx', 'finance/editor/ConfirmDialog.tsx'],
     refused: ['() => <dialog open />', '() => <dialog aria-label="Menu"><p>Texto</p></dialog>'],
     accepted: ['() => <div role="group" />'],
   },
@@ -196,7 +196,7 @@ it(
     const both = ["'shadow-lg'", '() => <dialog open />']
     for (const file of ['ui/SheetDialog.tsx', 'finance/editor/ConfirmDialog.tsx'])
       expect(await rejectedCode(both, undefined, file)).toEqual([])
-    expect(await rejectedCode(both, undefined, 'finance/shell/FinanceShell.tsx')).toEqual(["'shadow-lg'"])
+    expect(await rejectedCode(both, undefined, 'ui/Toast.tsx')).toEqual(['() => <dialog open />'])
   },
   lintTimeout,
 )

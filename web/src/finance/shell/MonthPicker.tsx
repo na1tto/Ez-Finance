@@ -20,7 +20,7 @@ export function MonthPicker({ month, selectMonth }: { month: string; selectMonth
     <div
       role="group"
       aria-label="Mês da consulta"
-      className="month-pill inline-flex shrink-0 items-center rounded-full bg-(--surface-raised)"
+      className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-(--surface-raised)"
     >
       <button
         type="button"
@@ -31,17 +31,21 @@ export function MonthPicker({ month, selectMonth }: { month: string; selectMonth
       >
         <Icon name="chevronLeft" className="size-4.5" />
       </button>
-      <div className={`month-pill-center ${isCurrent ? '' : 'month-pill-with-reset'}`}>
+      <div
+        className={`relative flex min-h-11 min-w-[9.25rem] flex-col items-center px-1 text-center ${
+          isCurrent ? 'justify-center' : 'justify-start'
+        }`}
+      >
         <span
           aria-live="polite"
-          className="month-pill-label pointer-events-none relative z-10 font-semibold text-(--text-strong)"
+          className="pointer-events-none relative z-10 type-ui font-semibold text-(--text-strong)"
         >
           {monthLabel(month)}
         </span>
         {isCurrent ? null : (
           <button
             type="button"
-            className="control-motion month-pill-reset absolute inset-0 z-0 flex min-h-11 items-end justify-center rounded-full pb-1 font-semibold text-(--text-accent) underline underline-offset-2 hover:bg-(--surface-tint)"
+            className="control-motion absolute inset-0 z-0 flex min-h-11 items-end justify-center rounded-full pb-px type-micro font-semibold text-(--text-accent) underline underline-offset-2 hover:bg-(--surface-tint)"
             onClick={backToCurrent}
           >
             Mês atual

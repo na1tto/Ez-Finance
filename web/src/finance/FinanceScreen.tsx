@@ -158,7 +158,6 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
         view === 'settings' ? undefined : (
           <ScopeFilters
             query={monthly.query}
-            selectMonth={monthly.selectMonth}
             selectCategory={monthly.selectCategory}
             categoryRef={categoryFilter}
             monthOnly={view === 'planning'}
