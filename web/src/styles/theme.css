@@ -1,116 +1,92 @@
-@property --balance-fill-start {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: transparent;
-}
-@property --balance-fill-end {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: transparent;
-}
-@property --balance-label {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: transparent;
-}
-
 /*
  * Camada 1: valores crus. Só esta regra tem cor literal, e só a camada 2 lê `--raw-*`.
  * Antes de acrescentar um valor aqui, procure um papel que já resolva a intenção.
  */
 .stage {
-  --raw-green-600: #008254;
-  --raw-green-700: #006642;
-  --raw-green-900: #00482f;
-  --raw-mint-50: #effcf8;
-  --raw-mint-100: #e3faf2;
-  --raw-mint-200: #b7ecda;
-  --raw-lime-200: #e8fdac;
-  --raw-lime-500: #9ae600;
+  --raw-green-600: #0b6b43;
+  --raw-green-900: #0c3826;
+  --raw-ink-500: #56645c;
+  --raw-ink-700: #2f4d45;
+  --raw-ink-900: #12291e;
+  --raw-lilac-50: #f3f0fb;
+  --raw-lilac-100: #ece8f6;
+  --raw-lilac-200: #e4dcfb;
+  --raw-lilac-300: #d5c8ff;
+  --raw-lilac-500: #8f73ea;
+  --raw-lilac-700: #6f6396;
   --raw-neutral-0: #fff;
-  --raw-neutral-50: #f7f7f7;
-  --raw-neutral-100: #ebebec;
-  --raw-neutral-200: #d8d9da;
-  --raw-neutral-500: #767b7b;
-  --raw-neutral-600: #64666a;
-  --raw-neutral-700: #4b5159;
-  --raw-neutral-800: #3d4045;
-  --raw-neutral-900: #30343a;
-  --raw-neutral-1000: #000;
-  --raw-blue-50: #eaf4ff;
-  --raw-blue-600: #005fb9;
   --raw-red-50: #fff8f7;
-  --raw-red-100: #ffe5df;
-  --raw-red-600: #a42611;
-  --raw-red-700: #87200f;
-  --raw-red-900: #571c17;
+  --raw-red-600: #b3231c;
+  --raw-red-700: #9c1420;
+  --raw-veil: #1c0a2e66;
   --raw-shade-near: #0000000a;
   --raw-shade-far: #0000000d;
+
+  /* Logo e tela de entrada: cores próprias, que não acompanham a paleta do app. */
+  --raw-jade-600: #008254;
+  --raw-jade-900: #00482f;
+  --raw-mint-50: #effcf8;
+  --raw-mint-200: #b7ecda;
+  --raw-lime-500: #9ae600;
 }
 
 /* Camada 2: papéis. O nome diz a intenção; é o único vocabulário dos componentes. */
 .stage {
-  --surface-page: var(--raw-neutral-50);
+  --surface-page: var(--raw-lilac-50);
   --surface-raised: var(--raw-neutral-0);
-  --surface-sunken: var(--raw-neutral-50);
-  --surface-control: var(--raw-neutral-50);
-  --surface-disabled: var(--raw-neutral-100);
-  --surface-tint: var(--raw-mint-50);
-  --surface-hover: var(--raw-mint-100);
-  --surface-selected: var(--raw-mint-100);
+  --surface-sunken: var(--raw-lilac-50);
+  --surface-control: var(--raw-lilac-200);
+  --surface-control-hover: color-mix(in srgb, var(--raw-lilac-200) 95%, var(--raw-ink-900));
+  --surface-disabled: var(--raw-lilac-100);
+  --surface-tint: var(--raw-lilac-50);
+  --surface-hover: var(--raw-lilac-200);
+  --surface-selected: var(--raw-lilac-200);
   --surface-accent: var(--raw-green-600);
-  --surface-accent-hover: var(--raw-green-700);
-  --surface-brand: var(--raw-green-900);
-  --surface-info: var(--raw-blue-50);
-  --surface-success: var(--raw-lime-200);
+  --surface-accent-hover: var(--raw-green-900);
+  --surface-hero: var(--raw-lilac-300);
+  --surface-info: var(--raw-lilac-200);
+  --surface-success: var(--raw-green-900);
   --surface-danger: var(--raw-red-50);
   --surface-danger-strong: var(--raw-red-600);
   --surface-danger-strong-hover: var(--raw-red-700);
-  --surface-backdrop: color-mix(in srgb, var(--raw-green-900) 53%, transparent);
+  --surface-backdrop: var(--raw-veil);
+  --surface-brand: var(--raw-jade-900);
+  --surface-auth: var(--raw-mint-50);
 
-  --border-subtle: var(--raw-neutral-100);
-  --border-panel: var(--raw-neutral-200);
-  --border-control: var(--raw-neutral-500);
-  --border-accent: var(--raw-green-700);
+  --border-subtle: var(--raw-lilac-100);
+  --border-panel: var(--raw-lilac-100);
+  --border-control: var(--raw-lilac-700);
+  --border-accent: var(--raw-green-600);
   --border-selected: var(--raw-green-600);
   --border-danger: var(--raw-red-600);
 
-  --text-strong: var(--raw-neutral-1000);
-  --text-body: var(--raw-neutral-800);
-  --text-muted: var(--raw-neutral-600);
-  --text-accent: var(--raw-green-700);
-  --text-brand: var(--raw-green-900);
-  --text-link: var(--raw-blue-600);
+  --text-strong: var(--raw-ink-900);
+  --text-body: var(--raw-ink-900);
+  --text-muted: var(--raw-ink-500);
+  --text-accent: var(--raw-green-600);
+  --text-link: var(--raw-green-600);
   --text-danger: var(--raw-red-600);
   --text-on-fill: var(--raw-neutral-0);
+  --text-hero: var(--raw-green-900);
+  --text-hero-muted: var(--raw-ink-700);
+  --text-hero-danger: var(--raw-red-700);
+  --text-brand: var(--raw-jade-900);
   --text-logo: var(--raw-lime-500);
   --icon-accent: var(--raw-green-600);
-  --focus: var(--raw-blue-600);
-
-  --balance-ink: var(--raw-neutral-0);
-  --balance-ring: var(--raw-mint-100);
-  --balance-positive-start: var(--raw-green-900);
-  --balance-positive-end: var(--raw-green-700);
-  --balance-positive-label: var(--raw-lime-200);
-  --balance-negative-start: var(--raw-red-900);
-  --balance-negative-end: var(--raw-red-700);
-  --balance-negative-label: var(--raw-red-100);
-  --balance-zero-start: var(--raw-neutral-900);
-  --balance-zero-end: var(--raw-neutral-700);
-  --balance-zero-label: var(--raw-neutral-100);
+  --focus: var(--raw-ink-900);
 
   --flow-income: var(--raw-green-600);
-  --flow-expense: var(--raw-mint-200);
-  --flow-expense-stroke: var(--raw-green-700);
+  --flow-expense: var(--raw-lilac-500);
+  --flow-expense-stroke: var(--raw-lilac-700);
 
-  --budget-track: var(--raw-neutral-100);
-  --budget-used: var(--raw-mint-200);
-  --budget-used-stroke: var(--raw-green-700);
-  --budget-over: var(--raw-green-700);
-  --budget-limit: var(--raw-neutral-1000);
+  --budget-track: var(--raw-lilac-100);
+  --budget-used: var(--raw-lilac-300);
+  --budget-used-stroke: var(--raw-lilac-700);
+  --budget-over: var(--raw-red-600);
+  --budget-limit: var(--raw-ink-900);
 
-  --art-accent: var(--raw-green-600);
-  --art-strong: var(--raw-green-900);
+  --art-accent: var(--raw-jade-600);
+  --art-strong: var(--raw-jade-900);
   --art-highlight: var(--raw-lime-500);
   --art-soft: var(--raw-mint-200);
 
@@ -161,21 +137,12 @@
 .stage a:hover {
   text-decoration-thickness: 0.15em;
 }
+/* O fundo do saldo vem de `hero`; aqui só a cor do valor, pelo sinal que está na tela. */
 .stage .balance-surface {
-  --balance-fill-start: var(--balance-positive-start);
-  --balance-fill-end: var(--balance-positive-end);
-  --balance-label: var(--balance-positive-label);
-  background: linear-gradient(112deg, var(--balance-fill-start), var(--balance-fill-end));
+  --balance-ink: var(--text-hero);
 }
 .stage .balance-surface:is([data-balance='negative']:not([data-balance-tone]), [data-balance-tone='negative']) {
-  --balance-fill-start: var(--balance-negative-start);
-  --balance-fill-end: var(--balance-negative-end);
-  --balance-label: var(--balance-negative-label);
-}
-.stage .balance-surface:is([data-balance='zero']:not([data-balance-tone]), [data-balance-tone='zero']) {
-  --balance-fill-start: var(--balance-zero-start);
-  --balance-fill-end: var(--balance-zero-end);
-  --balance-label: var(--balance-zero-label);
+  --balance-ink: var(--text-hero-danger);
 }
 /* O logo não muda junto com a escala de cantos. */
 .stage .brand-mark {
@@ -192,22 +159,8 @@
   .stage {
     --ease-editorial: cubic-bezier(0.2, 0.65, 0.3, 1);
   }
-  .stage .balance-surface {
-    --balance-tone-duration: 140ms;
-  }
-  .stage .balance-surface:not([data-balance-tone], [data-balance-crossing]) {
-    transition:
-      --balance-fill-start var(--balance-tone-duration) ease-out,
-      --balance-fill-end var(--balance-tone-duration) ease-out,
-      --balance-label var(--balance-tone-duration) ease-out;
-  }
-  .stage .balance-surface[data-balance-crossing] {
-    animation: balance-crossing var(--balance-tone-duration) ease-out;
-  }
-  .stage .balance-surface[data-balance-crossing='negative'] {
-    --balance-from-start: var(--balance-negative-start);
-    --balance-from-end: var(--balance-negative-end);
-    --balance-from-label: var(--balance-negative-label);
+  .stage .balance-surface dd {
+    transition: color 140ms ease-out;
   }
   .stage :is(.control-motion, .ledger button, details > summary) {
     transition:
@@ -268,18 +221,6 @@
   from {
     opacity: 0.9;
     transform: translateY(4px);
-  }
-}
-@keyframes balance-crossing {
-  from {
-    --balance-fill-start: var(--balance-from-start, var(--balance-positive-start));
-    --balance-fill-end: var(--balance-from-end, var(--balance-positive-end));
-    --balance-label: var(--balance-from-label, var(--balance-positive-label));
-  }
-  50% {
-    --balance-fill-start: var(--balance-zero-start);
-    --balance-fill-end: var(--balance-zero-end);
-    --balance-label: var(--balance-zero-label);
   }
 }
 @keyframes transaction-in {

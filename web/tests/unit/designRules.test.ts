@@ -1,7 +1,7 @@
 // @vitest-environment node
 // As regras negativas do sistema visual precisam falhar de verdade: aqui o ESLint do projeto
 // roda sobre classes proibidas e permitidas, e o tema é conferido por camada.
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { ESLint } from 'eslint'
 import { expect, it } from 'vitest'
@@ -50,6 +50,8 @@ const forbidden = [
   'shadow-lg',
   'sm:drop-shadow-md',
   'shadow-(--shadow-card)',
+  'bg-(--surface-hero)',
+  'hover:bg-(--surface-hero)',
   'bg-(--surface-accent)',
   'bg-(--surface-danger-strong)',
   'text-(--text-logo)',
@@ -62,6 +64,7 @@ const allowed = [
   'mx-auto mt-auto',
   'rounded-lg rounded-t-sm rounded-b-none',
   'rounded-xl sm:rounded-t-xl',
+  'text-(--text-hero-muted)',
   'Lançamentos do período',
   'group-aria-[current=page]:bg-(--surface-accent)',
 ]
@@ -102,6 +105,7 @@ it(
       ['shadow-lg', 'ui/Toast.tsx'],
       ['bg-(--surface-accent)', 'ui/classes.ts'],
       ['shadow-(--shadow-card)', 'ui/classes.ts'],
+      ['bg-(--surface-hero)', 'ui/classes.ts'],
       ['text-(--text-logo)', 'ui/Brand.tsx'],
     ] as const
     for (const [name, file] of owners) {
@@ -135,11 +139,11 @@ it(
   lintTimeout,
 )
 
-it('o tema tem um só gradiente, o do saldo', async () => {
-  const css = await readFile(`${root}src/styles/theme.css`, 'utf8')
-  expect(css.match(/gradient\([^;]*/g)).toEqual([
-    'gradient(112deg, var(--balance-fill-start), var(--balance-fill-end))',
-  ])
+it('nenhum estilo tem gradiente', async () => {
+  const folder = `${root}src/styles/`
+  const files = (await readdir(folder)).filter(name => name.endsWith('.css'))
+  expect(files).toContain('theme.css')
+  for (const name of files) expect(await readFile(folder + name, 'utf8'), name).not.toMatch(/gradient\(/)
 })
 
 it('o Tailwind varre todo TS e TSX de web/src', async () => {
@@ -149,14 +153,12 @@ it('o Tailwind varre todo TS e TSX de web/src', async () => {
 
 // Papel novo entra em um par de tests/e2e/visual-contrast.mjs ou aqui, com o motivo de não precisar.
 const withoutContrastPair = [
-  '--surface-disabled', // controle indisponível é isento na WCAG 1.4.3
   '--surface-backdrop', // véu atrás do diálogo, sem conteúdo
   '--border-subtle', // filete decorativo
   '--border-panel', // filete decorativo
   '--border-accent', // mesmo valor cru de text-accent, já testado a 4,5:1
   '--border-selected', // reforço de aria-pressed e do rótulo
   '--border-danger', // o texto do erro carrega a informação
-  '--balance-ring', // decorativo
 ]
 it('todo papel de cor tem par de contraste ou isenção explicada', async () => {
   const css = await readFile(`${root}src/styles/theme.css`, 'utf8')

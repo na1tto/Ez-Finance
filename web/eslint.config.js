@@ -51,7 +51,7 @@ const never = [
   ],
   [
     /(?<![\w-])bg-(gradient|linear|radial|conic)(?![\w])|(linear|radial|conic)-gradient\(/,
-    'O único gradiente é o do saldo (balance-surface, em styles/theme.css).',
+    'Sem gradiente: use uma superfície cheia (surface-*, em styles/theme.css).',
   ],
   [
     /(?<![\w-])(truncate|text-ellipsis|line-clamp-[\w[(]+)(?![\w-])/,
@@ -77,6 +77,10 @@ const owned = [
   {
     files: ['src/ui/classes.ts'],
     rules: classRules([/(?<![\w-])shadow-\(--shadow-card\)/, 'A sombra de cartão vem de ui/classes.ts: use panel.']),
+  },
+  {
+    files: ['src/ui/classes.ts'],
+    rules: classRules([/(?<![\w-])bg-\(--surface-hero\)/, 'O bloco lilás vem de ui/classes.ts: use hero.']),
   },
   {
     files: ['src/ui/classes.ts'],

@@ -22,15 +22,15 @@ export function Toast({
       {toast && (
         <div
           key={toast.id}
-          className="overflow-hidden rounded-lg border border-(--border-accent) bg-(--surface-success) text-(--text-accent) shadow-lg"
+          className="overflow-hidden rounded-lg bg-(--surface-success) text-(--text-on-fill) shadow-lg"
         >
-          <div aria-hidden="true" className="h-1 bg-current/20">
+          <div aria-hidden="true" className="mx-4 mt-3 h-1 overflow-hidden rounded-full bg-current/20">
             <div
               className="toast-countdown h-full origin-left bg-current"
               style={{ animationDuration: `${duration}ms` }}
             />
           </div>
-          <p className="px-4 py-3 type-ui font-semibold [overflow-wrap:anywhere]">{toast.message}</p>
+          <p className="px-4 pt-2 pb-3 type-ui font-semibold [overflow-wrap:anywhere]">{toast.message}</p>
         </div>
       )}
     </div>

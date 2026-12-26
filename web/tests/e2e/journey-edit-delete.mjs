@@ -186,7 +186,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const register = button('Registrar')
   const newTransaction = field('Descrição')
   const editorPanel = page.getByRole('dialog', { name: 'Nova transação', exact: true })
-  const jade = 'rgb(227, 250, 242)'
+  const lilac = 'rgb(228, 220, 251)'
   await register.press('Enter')
   await page.waitForFunction(() => document.activeElement.name === 'description')
   assert.equal(await editorPanel.evaluate(el => getComputedStyle(el).animationDuration), '0.18s')
@@ -287,7 +287,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   assert.deepEqual(writeAttempts, ['POST'])
   await page.waitForFunction(() => window.editorialMotion.some(event => event.name === 'editorial-saved'))
   assert.deepEqual(await motions('editorial-reveal'), [motionEvent('editorial-reveal', '0.15s')])
-  assert.deepEqual(await motions('editorial-saved'), [motionEvent('editorial-saved', '0.8s', 'ease-out', jade)])
+  assert.deepEqual(await motions('editorial-saved'), [motionEvent('editorial-saved', '0.8s', 'ease-out', lilac)])
   const recoveredMotion = await page.evaluate(() => window.editorialMotion)
   const animatedBalance = page.locator('[data-balance] dd > span[aria-hidden]')
   async function recordBalanceCount() {
@@ -434,46 +434,50 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await newTransaction.waitFor()
   await recordBalanceCount()
   const balanceCard = page.locator('[data-balance]')
+  // O bloco lilás é o mesmo nos três sinais; só o valor muda de cor.
+  const hero = 'rgb(213, 200, 255)'
+  const balanceInk = { positive: 'rgb(12, 56, 38)', zero: 'rgb(12, 56, 38)', negative: 'rgb(156, 20, 32)' }
+  const balanceStyle = () =>
+    balanceCard.evaluate(card => ({
+      ink: getComputedStyle(card.querySelector('dd > span[aria-hidden]')).color,
+      surface: getComputedStyle(card).backgroundColor,
+      image: getComputedStyle(card).backgroundImage,
+    }))
   async function recordBalanceColors(destination) {
     await balanceCard.evaluate((card, sign) => {
       const current = () => document.querySelector('[data-balance]')
-      const before = getComputedStyle(card).backgroundImage
-      const colors = new Set()
-      const pixel = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-      const rgb = color => {
-        pixel.fillStyle = color
-        pixel.fillRect(0, 0, 1, 1)
-        return [...pixel.getImageData(0, 0, 1, 1).data.slice(0, 3)]
-      }
-      const gray = rgb(getComputedStyle(card).getPropertyValue('--balance-zero-start').trim())
-      let nearestGray = Infinity
+      const inkOf = card => getComputedStyle(card.querySelector('dd > span[aria-hidden]')).color
+      const before = inkOf(card)
+      const inks = new Set()
+      const surfaces = new Set()
       let frame
       function sample() {
         const balance = current()
         if (balance?.dataset.balance === sign) {
-          const style = getComputedStyle(balance)
-          colors.add(style.backgroundImage)
-          const stop = rgb(style.getPropertyValue('--balance-fill-start').trim())
-          nearestGray = Math.min(nearestGray, Math.max(...stop.map((channel, i) => Math.abs(channel - gray[i]))))
+          inks.add(inkOf(balance))
+          surfaces.add(getComputedStyle(balance).backgroundColor)
         }
         frame = requestAnimationFrame(sample)
       }
       frame = requestAnimationFrame(sample)
       window.readBalanceColors = () => {
         cancelAnimationFrame(frame)
-        return { before, after: getComputedStyle(current()).backgroundImage, colors: [...colors], nearestGray }
+        return { before, after: inkOf(current()), inks: [...inks], surfaces: [...surfaces] }
       }
     }, destination)
   }
-  async function expectBalanceColors() {
-    await balanceCard.evaluate(card => Promise.all(card.getAnimations().map(animation => animation.finished)))
-    const palette = await page.evaluate(() => window.readBalanceColors())
-    assert.notEqual(palette.before, palette.after)
-    assert(
-      palette.colors.some(color => color !== palette.before && color !== palette.after),
-      'Cruzar zero deve interpolar as cores do fundo do saldo.',
+  async function expectBalanceColors(from, to) {
+    await balanceCard.evaluate(card =>
+      Promise.all(card.getAnimations({ subtree: true }).map(animation => animation.finished)),
     )
-    assert(palette.nearestGray <= 16, `A passagem pela paleta neutra deve aparecer nos quadros: ${palette.nearestGray}`)
+    const palette = await page.evaluate(() => window.readBalanceColors())
+    assert.equal(palette.before, balanceInk[from])
+    assert.equal(palette.after, balanceInk[to])
+    assert(
+      palette.inks.some(color => color !== palette.before && color !== palette.after),
+      'Cruzar zero deve interpolar a cor do valor do saldo.',
+    )
+    assert.deepEqual(palette.surfaces, [hero], 'O fundo do saldo não deve mudar com o sinal.')
   }
   await recordBalanceColors('positive')
   const income = (
@@ -511,7 +515,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     ['toast-countdown', '2s', 'linear'],
   )
   await expectBalanceCount('-R$ 35,90', 'R$ 84,60')
-  await expectBalanceColors()
+  await expectBalanceColors('negative', 'positive')
   console.log('OK E2 editorial: nova transação conta do saldo anterior ao confirmado e interpola a cor ao cruzar zero.')
   await button('Planejamento').press('Enter')
   assert(await incomeToast.isVisible(), 'Trocar de tela não deve desmontar o aviso antes do prazo.')
@@ -576,7 +580,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await recordBalanceColors('negative')
   await waitMonthly(() => button('Salvar alterações').press('Enter'))
   await expectBalanceCount('R$ 84,60', '-R$ 30,00')
-  await expectBalanceColors()
+  await expectBalanceColors('positive', 'negative')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   try {
     await openEntry(expenseName)
@@ -584,8 +588,11 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     await waitMonthly(() => button('Salvar alterações').press('Enter'))
     await totals('R$ 0,00', 'R$ 120,50', 'R$ 120,50')
     assert.equal(await balanceCard.getAttribute('data-balance'), 'zero')
-    assert.match(await balanceCard.evaluate(card => getComputedStyle(card).backgroundImage), /rgb\(48, 52, 58\)/)
-    assert.deepEqual(await balanceCard.evaluate(card => card.getAnimations().map(animation => animation.playState)), [])
+    assert.deepEqual(await balanceStyle(), { ink: balanceInk.zero, surface: hero, image: 'none' })
+    assert.deepEqual(
+      await balanceCard.evaluate(card => card.getAnimations({ subtree: true }).map(animation => animation.playState)),
+      [],
+    )
     assert.equal(await page.locator('[data-counting]').count(), 0)
     await openEntry(expenseName)
     await field('Valor (R$)').fill('35,90')
@@ -595,7 +602,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     await page.emulateMedia({ reducedMotion: null })
   }
   console.log(
-    'OK E2 editorial: verde → cinza → vermelho na contagem; com movimento reduzido, zero fica cinza imediatamente.',
+    'OK E2 editorial: o valor passa de verde a vermelho na contagem, sobre o mesmo lilás; com movimento reduzido, muda na hora.',
   )
 
   await waitMonthly(() => field('Categoria do resumo').selectOption('expense-food'))

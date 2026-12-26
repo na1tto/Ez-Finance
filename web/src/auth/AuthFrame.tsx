@@ -4,7 +4,7 @@ import { AuthBackdrop } from './AuthBackdrop'
 
 export function AuthFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="auth-frame relative isolate grid min-h-dvh grid-rows-[1fr_auto_1fr] gap-4 bg-(--surface-tint) p-4">
+    <div className="auth-frame relative isolate grid min-h-dvh grid-rows-[1fr_auto_1fr] gap-4 bg-(--surface-auth) p-4">
       <AuthBackdrop />
       <div className="row-start-2 mx-auto grid w-full max-w-[25rem] grid-cols-[minmax(0,1fr)] gap-4">
         <div className="auth-brand justify-self-center">
