@@ -246,6 +246,8 @@ try {
     ]
     for (const [width, height, scrolls] of [
       [1280, 900, false],
+      [1536, 730, false],
+      [1366, 650, false],
       [390, 844, false],
       [320, 568, true],
     ]) {
