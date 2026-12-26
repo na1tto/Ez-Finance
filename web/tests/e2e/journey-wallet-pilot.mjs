@@ -255,12 +255,21 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       await page.waitForFunction(() => document.activeElement.name === 'description')
       const geometry = await editor.evaluate(async node => {
         await Promise.all(node.getAnimations().map(animation => animation.finished))
-        const { x, y, width, height, bottom } = node.getBoundingClientRect()
-        return { x, y, width, height, bottom, viewport: innerHeight, wide: matchMedia('(min-width: 40rem)').matches }
+        const { x, y, width, height, right, bottom } = node.getBoundingClientRect()
+        const { clientWidth } = document.documentElement
+        const wide = matchMedia('(min-width: 40rem)').matches
+        return { x, y, width, height, right, bottom, viewport: innerHeight, clientWidth, wide }
       })
+      const near = (value, expected) => Math.abs(value - expected) < 1
       assert(geometry.x >= 0 && geometry.y >= 0 && geometry.bottom <= geometry.viewport)
-      if (!geometry.wide) assert.equal(geometry.bottom, geometry.viewport)
-      else assert(Math.abs(geometry.y + geometry.height / 2 - geometry.viewport / 2) < 2)
+      assert.equal(geometry.bottom, geometry.viewport)
+      // A partir de 640 px, encostado à direita na altura toda; no celular, na base, com até 88% da altura.
+      if (geometry.wide)
+        assert(
+          geometry.y === 0 && near(geometry.right, geometry.clientWidth) && near(geometry.width, 460),
+          `Painel fora do lugar: ${JSON.stringify(geometry)}`,
+        )
+      else assert(near(geometry.width, geometry.clientWidth) && geometry.height <= geometry.viewport * 0.88 + 1)
       await snap(`registro-${suffix}`, false)
       await page.keyboard.press('Escape')
       await editor.waitFor({ state: 'hidden' })
@@ -328,6 +337,10 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       const row = button(item.description)
       await row.press('Enter')
       await page.waitForFunction(() => document.activeElement.name === 'description')
+      // O painel desliza da borda: o print espera ele chegar.
+      await role('dialog', 'Editar lançamento').evaluate(async node => {
+        await Promise.all(node.getAnimations().map(animation => animation.finished))
+      })
       await snap(`edicao-${suffix}`, false)
       assert(await page.getByText(`Editando: ${item.description}`, { exact: true }).isVisible())
       const remove = button('Excluir lançamento')

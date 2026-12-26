@@ -187,9 +187,21 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const newTransaction = field('Descrição')
   const editorPanel = page.getByRole('dialog', { name: 'Nova transação', exact: true })
   const lilac = 'rgb(228, 220, 251)'
+  const standard = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
   await register.press('Enter')
   await page.waitForFunction(() => document.activeElement.name === 'description')
-  assert.equal(await editorPanel.evaluate(el => getComputedStyle(el).animationDuration), '0.18s')
+  assert.deepEqual(
+    await editorPanel.evaluate(el =>
+      [null, '::backdrop'].map(part => {
+        const { animationName, animationDuration, animationTimingFunction } = getComputedStyle(el, part)
+        return [animationName, animationDuration, animationTimingFunction]
+      }),
+    ),
+    [
+      ['sheet-in', '0.28s', standard],
+      ['sheet-backdrop-in', '0.28s', standard],
+    ],
+  )
   await button('Fechar').focus()
   await page.keyboard.press('Shift+Tab')
   assert(await button('Salvar despesa').evaluate(el => el === document.activeElement))

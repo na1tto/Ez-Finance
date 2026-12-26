@@ -36,7 +36,7 @@ export function LimitDialog({
   }
 
   return (
-    <SheetDialog open labelledBy="limit-title" locked={sending} dismiss={cancel} className="sm:max-w-md">
+    <SheetDialog open labelledBy="limit-title" locked={sending} dismiss={cancel}>
       <div className="flex items-center gap-3">
         <CategoryIcon category={categoryId} />
         <h2 id="limit-title" ref={title} tabIndex={-1} className={`min-w-0 ${subtitle}`}>

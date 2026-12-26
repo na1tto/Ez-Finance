@@ -209,10 +209,6 @@
   .stage dialog[open] {
     animation: editor-dialog-in 180ms var(--ease-editorial);
   }
-  .stage .expense[open] {
-    animation-name: transaction-in;
-    --transaction-offset: 8px;
-  }
   .stage #finance-menu[open] {
     animation: editor-menu-in 180ms var(--ease-editorial);
   }
@@ -247,21 +243,10 @@
   }
 }
 
-@media (min-width: 40rem) {
-  .stage .expense[open] {
-    --transaction-offset: 4px;
-  }
-}
-
 @keyframes editor-dialog-in {
   from {
     opacity: 0.9;
     transform: translateY(4px);
-  }
-}
-@keyframes transaction-in {
-  from {
-    transform: translateY(var(--transaction-offset));
   }
 }
 @keyframes editor-menu-in {

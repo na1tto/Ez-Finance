@@ -1,0 +1,35 @@
+/*
+ * Movimento das peças de web/src/ui: o painel lateral (SheetDialog).
+ * As cores vêm dos papéis de theme.css.
+ */
+.stage {
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* O painel entra pela borda em que fica: a de baixo no celular, a da direita a partir de 640 px. */
+.stage .sheet {
+  --sheet-from: translateY(100%);
+}
+@media (min-width: 40rem) {
+  .stage .sheet {
+    --sheet-from: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage .sheet[open] {
+    animation: sheet-in 280ms var(--ease-standard);
+  }
+  .stage .sheet[open]::backdrop {
+    animation: sheet-backdrop-in 280ms var(--ease-standard);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: var(--sheet-from);
+  }
+}
+@keyframes sheet-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}

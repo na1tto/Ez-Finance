@@ -30,7 +30,7 @@ export function TransactionEditor({ controller, importer }: Props) {
         dismiss={() => {
           if (!importer.saving) choose({ action: 'reset' })
         }}
-        className={`expense ${importing ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
+        className={`expense ${importing ? 'sm:min-w-[min(48rem,100%)]' : ''}`}
       >
         <div className="flex items-center justify-between gap-2">
           <p className={eyebrow}>Carteira / Lançamentos</p>
