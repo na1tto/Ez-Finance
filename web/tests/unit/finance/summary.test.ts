@@ -1,5 +1,7 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { compareMonths, rankCategories } from '../../../src/finance/model/summary'
+import { categories, type Category } from '../../../src/finance/model/categories'
+import { compareMonths, cropMonth, rankCategories } from '../../../src/finance/model/summary'
 import type { Item } from '../../../src/finance/model/transaction'
 import { expense, income, monthly } from '../support/fixtures'
 
@@ -18,24 +20,58 @@ describe('compareMonths', () => {
   )
 
   it('compara o mês em curso só com os mesmos dias do anterior', () => {
-    const { balance, income, expense } = compareMonths(current, previous, '2026-12-21')
-    expect(plain(balance)).toBe('R$ 700,00 a mais que de 1 a 21 de novembro')
-    expect(plain(income)).toBe('R$ 400,00 a mais que de 1 a 21 de novembro')
-    expect(plain(expense)).toBe('R$ 300,00 a menos que de 1 a 21 de novembro')
+    expect(plain(compareMonths(current, previous, '2026-12-21'))).toBe('R$ 700,00 acima de novembro até aqui')
   })
 
   it('compara um mês encerrado com o anterior inteiro', () => {
-    expect(plain(compareMonths(current, previous, '2027-01-02').expense)).toBe('R$ 10.299,99 a menos que em novembro')
+    expect(plain(compareMonths(current, previous, '2027-01-02'))).toBe('R$ 10.699,99 acima de novembro')
+    expect(plain(compareMonths(monthly([]), monthly([income], '2026-11'), '2027-01-02'))).toBe(
+      'R$ 5.000,00 abaixo de novembro',
+    )
   })
 
-  it('no primeiro dia nomeia só esse dia; valor igual não vira variação', () => {
-    const before = monthly([on(income, '2026-11-01', 600000)], '2026-11')
-    expect(compareMonths(current, before, '2026-12-01').income).toBe('O mesmo que em 1º de novembro')
+  it('valor igual não vira variação', () => {
+    const before = monthly([on(income, '2026-11-01', 400000)], '2026-11')
+    expect(compareMonths(current, before, '2026-12-01')).toBe('Igual a novembro até aqui')
   })
 
   it('sem lançamentos no período anterior, diz isso em vez de comparar com zero', () => {
     const later = monthly([on(expense, '2026-11-22')], '2026-11')
-    expect(compareMonths(current, later, '2026-12-21').balance).toBe('Sem lançamentos de 1 a 21 de novembro')
+    expect(compareMonths(current, later, '2026-12-21')).toBe('Sem lançamentos em novembro até aqui')
+  })
+})
+
+describe('cropMonth', () => {
+  const ids = Object.keys(categories) as Category[]
+  const entry = fc.record({
+    categoryId: fc.constantFrom(...ids),
+    amountCents: fc.integer({ min: 1, max: 99_999_999 }),
+  })
+
+  // A API filtra por categoria e soma por tipo (api/internal/db/monthly.go); BigInt é a conta exata, sem ponto flutuante.
+  it('dá os mesmos itens e totais, em centavos inteiros, que a API daria para a categoria', () => {
+    fc.assert(
+      fc.property(fc.array(entry, { maxLength: 300 }), fc.constantFrom(...ids), (entries, category) => {
+        const items = entries.map((fields, index): Item => {
+          const base = fields.categoryId.startsWith('income-') ? income : expense
+          return { ...base, ...fields, id: String(index) }
+        })
+        const cropped = cropMonth(monthly(items), category)
+        const kept = items.filter(item => item.categoryId === category)
+        const exact = (kind: Item['kind']) =>
+          kept.reduce((total, item) => total + (item.kind === kind ? BigInt(item.amountCents) : 0n), 0n)
+        expect(cropped.items).toEqual(kept)
+        expect(Object.values(cropped.totals).every(Number.isSafeInteger)).toBe(true)
+        expect(BigInt(cropped.totals.incomeCents)).toBe(exact('income'))
+        expect(BigInt(cropped.totals.expenseCents)).toBe(exact('expense'))
+        expect(BigInt(cropped.totals.balanceCents)).toBe(exact('income') - exact('expense'))
+      }),
+    )
+  })
+
+  it('sem categoria devolve o próprio mês da API', () => {
+    const month = monthly()
+    expect(cropMonth(month, '')).toBe(month)
   })
 })
 

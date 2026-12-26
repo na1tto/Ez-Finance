@@ -26,3 +26,11 @@ export function balanceSign(cents: number) {
 export function money(cents: number) {
   return `${cents < 0 ? '-' : ''}R$\u00a0${amountText(Math.abs(cents))}`
 }
+
+/** O mesmo texto de `money`, em três partes: moeda, inteiro e centavos. */
+export function moneyParts(cents: number): [string, string, string] {
+  const text = money(cents)
+  const start = text.indexOf('\u00a0') + 1
+  const decimal = text.lastIndexOf(',')
+  return [text.slice(0, start), text.slice(start, decimal), text.slice(decimal)]
+}

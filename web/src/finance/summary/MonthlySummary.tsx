@@ -1,24 +1,24 @@
 import { useRef, useState, type Ref, type RefObject } from 'react'
 import { categories, type Category } from '../model/categories'
 import { monthLabel } from '../model/dates'
-import type { Comparison } from '../model/summary'
 import { MonthlyChart } from '../chart/MonthlyChart'
 import type { useMonthly } from '../useMonthly'
 import { useRetryFocus } from '../useRetryFocus'
+import { Icon } from '../../ui/Icon'
 import { feedback, info, notice, panel, secondary, summaryAction } from '../../ui/classes'
 import { BalanceCard } from './BalanceCard'
 import { BalanceHelp } from './BalanceHelp'
 import { CategoryReading } from './CategoryReading'
 import { Ledger } from './Ledger'
+import { LedgerEmpty } from './LedgerEmpty'
 import { Metric } from './Metric'
-import { TopExpenses } from './TopExpenses'
 
+// Análises e Lançamentos. A Carteira tem a própria tela, em Wallet.tsx.
 export function MonthlySummary({
   monthly,
   open,
   locked,
   view,
-  comparison,
   categoryFilter,
   openCategory,
   register,
@@ -28,8 +28,7 @@ export function MonthlySummary({
   monthly: ReturnType<typeof useMonthly>
   open: (id: string) => void
   locked: boolean
-  view: 'wallet' | 'analytics' | 'transactions'
-  comparison: Comparison | null | undefined
+  view: 'analytics' | 'transactions'
   categoryFilter: RefObject<HTMLSelectElement | null>
   openCategory: (category: Category) => void
   register: (trigger: HTMLButtonElement) => void
@@ -38,28 +37,16 @@ export function MonthlySummary({
 }) {
   const { query, display } = monthly
   const data = display?.data
-  const wallet = view === 'wallet'
   const scope = useRef<HTMLDivElement>(null)
   const [balanceHelpOpen, setBalanceHelpOpen] = useState(false)
   const retryButton = useRef<HTMLButtonElement>(null)
   const retry = useRetryFocus({ reading: monthly, view, retryButton, scope })
   const filtered = Boolean(display?.query.category)
-  // Trocar o recorte desmonta o relatório: o foco vai antes para o filtro, que permanece.
-  function filterBy(category: Category | '') {
+  // O botão some ao limpar: o foco passa antes para o filtro.
+  function clearCategory() {
     categoryFilter.current?.focus()
-    monthly.selectCategory(category)
+    monthly.selectCategory('')
   }
-  const ledger = data && view !== 'analytics' && (
-    <Ledger
-      items={data.items}
-      category={display.query.category}
-      wallet={wallet}
-      failed={monthly.failed}
-      open={open}
-      locked={locked}
-      register={register}
-    />
-  )
   return (
     <section aria-labelledby="monthly-title" className="min-w-0">
       {query.outsideWrite && (
@@ -120,68 +107,50 @@ export function MonthlySummary({
               .
             </p>
             {!monthly.failed && filtered && (
-              <button type="button" className={summaryAction} onClick={() => filterBy('')}>
+              <button type="button" className={summaryAction} onClick={clearCategory}>
                 Limpar categoria
               </button>
             )}
           </div>
-          {view !== 'transactions' ? (
+          {view === 'transactions' ? (
+            <Ledger
+              title="Histórico do período"
+              actions={
+                <div className="flex flex-wrap items-center gap-3">
+                  {data.items.length ? (
+                    <p className="type-ui text-(--text-muted)">
+                      {data.items.length === 1 ? '1 lançamento' : `${data.items.length} lançamentos`}
+                    </p>
+                  ) : null}
+                  <span className="inline-flex items-center gap-2 rounded-lg border border-(--border-subtle) px-3 py-2 type-micro font-bold text-(--text-muted)">
+                    <Icon name="export" className="size-4" /> Exportação em breve
+                  </span>
+                </div>
+              }
+              items={data.items}
+              empty={<LedgerEmpty filtered={filtered} register={monthly.failed ? undefined : register} />}
+              stale={monthly.failed}
+              open={open}
+              locked={locked}
+            />
+          ) : (
             <>
-              <dl
-                className={
-                  wallet
-                    ? 'totals grid min-w-0 grid-cols-2 gap-3 tabular-nums sm:gap-4 md:grid-cols-[minmax(0,1.35fr)_repeat(2,minmax(0,1fr))]'
-                    : 'totals grid gap-3 tabular-nums sm:grid-cols-2 lg:grid-cols-[minmax(0,1.35fr)_repeat(2,minmax(0,1fr))]'
-                }
-              >
-                <BalanceCard
-                  cents={data.totals.balanceCents}
-                  wallet={wallet}
-                  visual={balanceVisual}
-                  comparison={comparison && comparison.balance}
-                />
-                <Metric
-                  name="Receitas"
-                  cents={data.totals.incomeCents}
-                  wallet={wallet}
-                  comparison={comparison && comparison.income}
-                />
-                <Metric
-                  name="Despesas"
-                  cents={data.totals.expenseCents}
-                  wallet={wallet}
-                  comparison={comparison && comparison.expense}
-                />
+              <dl className="totals grid gap-3 tabular-nums sm:grid-cols-2 lg:grid-cols-[minmax(0,1.35fr)_repeat(2,minmax(0,1fr))]">
+                <BalanceCard cents={data.totals.balanceCents} visual={balanceVisual} />
+                <Metric name="Receitas" cents={data.totals.incomeCents} />
+                <Metric name="Despesas" cents={data.totals.expenseCents} />
               </dl>
               <BalanceHelp open={balanceHelpOpen} onOpenChange={setBalanceHelpOpen} />
-            </>
-          ) : null}
-          {wallet ? (
-            <div className="mt-2 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18.75rem]">
-              {ledger}
-              <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 xl:grid-cols-1">
-                <TopExpenses
+              <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+                <MonthlyChart data={data} />
+                <CategoryReading
                   items={data.items}
                   category={display.query.category}
-                  disabled={monthly.failed}
-                  select={filterBy}
+                  openCategory={monthly.failed ? undefined : openCategory}
                 />
-                <MonthlyChart data={data} wallet />
               </div>
-            </div>
-          ) : (
-            ledger
+            </>
           )}
-          {view === 'analytics' ? (
-            <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-              <MonthlyChart data={data} wallet={false} />
-              <CategoryReading
-                items={data.items}
-                category={display.query.category}
-                openCategory={monthly.failed ? undefined : openCategory}
-              />
-            </div>
-          ) : null}
         </div>
       ) : null}
     </section>

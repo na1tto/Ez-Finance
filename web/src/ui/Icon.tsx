@@ -20,6 +20,9 @@ const iconPaths = {
     'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Zm9.5 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM4.5 4.5l15 15',
   trash: 'M4.5 7.5h15M9.5 7V4.5h5V7M6.2 7.5l1 12.5h9.6l1-12.5M10.3 11v5.5m3.4-5.5v5.5',
   mail: 'M3.5 6h17v12.5h-17zM4 6.5l8 6.5 8-6.5',
+  arrowIn: 'M17 7 7 17m0-8v8h8',
+  list: 'M5 4h14v16H5zM8.5 9h7m-7 3.5h7m-7 3.5h4',
+  offline: 'M7 18.5h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 10a4.3 4.3 0 0 0 1 8.5zM5 21 19 4',
 } as const
 
 const iconFills: Partial<Record<keyof typeof iconPaths, string>> = {

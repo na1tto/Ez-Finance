@@ -100,6 +100,37 @@
   }
 }
 
+/* Carteira: a barra cresce de `--bar-from` até o valor novo e o menu abre a partir do botão. */
+.stage [aria-expanded='true'] > .menu-chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage .category-bar {
+    animation: category-bar-in 560ms var(--ease-standard) backwards;
+  }
+  .stage .category-menu {
+    animation: category-menu-in 160ms var(--ease-standard);
+    transform-origin: top right;
+  }
+  .stage .category-menu-up {
+    transform-origin: bottom right;
+  }
+  .stage .menu-chevron {
+    transition: transform 180ms var(--ease-standard);
+  }
+}
+@keyframes category-bar-in {
+  from {
+    width: var(--bar-from);
+  }
+}
+@keyframes category-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
 /*
  * Entrada. Ao trocar de aba, a tela nova nasce com `auth-switched` (auth/useAccessMode.ts) e cada peça parte de onde a
  * outra aba a deixou. `--from-side` é o lado de onde vem o conteúdo novo: 1, da direita, ao criar conta; -1 ao entrar.

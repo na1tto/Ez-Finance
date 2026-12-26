@@ -106,7 +106,7 @@ async function openImport(user: ReturnType<typeof userEvent.setup>) {
 
 // A pergunta do rodapé, no próprio painel.
 const question = () => screen.getByRole('group', { name: /^(Descartar|A prévia|O que não foi)/ })
-const ledger = () => screen.getByRole('heading', { name: /Lançamentos do período|Histórico do período/ })
+const ledger = () => screen.getByRole('heading', { name: /^(Lançamentos|Histórico do período)$/, level: 2 })
 const entry = (description: string) => screen.getByRole('button', { name: new RegExp(description) })
 
 describe('FinanceScreen', () => {
@@ -122,14 +122,14 @@ describe('FinanceScreen', () => {
     const totals = document.querySelector('.totals')
     expect(totals?.textContent).toContain('R$ 5.000,00')
     expect(totals?.textContent).toContain('R$ 35,90')
-    expect(document.getElementById('confirmed-scope')?.textContent).toContain('Todas as categorias')
+    expect(screen.getByRole('button', { name: 'Filtrar lançamentos: Categorias' })).toBeTruthy()
   })
 
   it('registra uma despesa pelo formulário e atualiza o resumo', async () => {
     const user = userEvent.setup()
     const { calls } = api([])
     renderScreen()
-    await screen.findByText('Nenhum lançamento neste mês.')
+    await screen.findByText(/^Nada em .+ ainda$/)
     await user.click(screen.getByRole('button', { name: 'Registrar' }))
     const dialog = screen.getByRole('dialog', { name: 'Novo lançamento' })
     await user.type(within(dialog).getByLabelText('Descrição'), 'Mercado')
@@ -142,11 +142,58 @@ describe('FinanceScreen', () => {
     expect(calls.filter(call => call.method === 'POST')).toHaveLength(1)
   })
 
+  async function saveFromEmptyMonth(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Registrar lançamento' }))
+    const dialog = screen.getByRole('dialog', { name: 'Novo lançamento' })
+    await user.type(within(dialog).getByLabelText('Descrição'), 'Mercado')
+    await user.type(within(dialog).getByLabelText('Quanto foi?'), '4250')
+    await user.click(within(dialog).getByRole('radio', { name: 'Alimentação' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar despesa' }))
+  }
+
+  it('salvar pelo botão do mês vazio, que some, leva o foco à linha nova', async () => {
+    api([])
+    renderScreen()
+    await saveFromEmptyMonth(userEvent.setup())
+    await waitFor(() => expect(document.activeElement).toBe(entry('Mercado')))
+  })
+
+  it('importar pelo botão do mês vazio, que some, leva o foco ao título da lista', async () => {
+    const user = userEvent.setup()
+    api([])
+    renderScreen()
+    await user.click(await screen.findByRole('button', { name: 'Importar extrato' }))
+    const dialog = screen.getByRole('dialog', { name: 'Novo lançamento' })
+    await user.upload(within(dialog).getByLabelText('Arquivo OFX'), statement())
+    await within(dialog).findByRole('checkbox', { name: 'Farmácia Bem' })
+    await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
+    await waitFor(() => expect(entry('Farmácia Bem')).toBeTruthy())
+    expect(document.activeElement).toBe(ledger())
+  })
+
+  it('sem conseguir reler depois de salvar no mês vazio, o foco vai a "Tentar de novo" e não repete a gravação', async () => {
+    const user = userEvent.setup()
+    const server = api([])
+    renderScreen()
+    await screen.findByRole('button', { name: 'Registrar lançamento' })
+    // A comparação com o mês anterior já saiu: a próxima leitura é a de depois de salvar.
+    await waitFor(() => expect(document.querySelector('[data-comparison="ready"]')).toBeTruthy())
+    server.failNextMonthly()
+    await saveFromEmptyMonth(user)
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toMatch(/^Despesa salva\. Não deu para atualizar a tela.*não é preciso salvar outra vez/)
+    const again = screen.getByRole('button', { name: 'Tentar de novo' })
+    await waitFor(() => expect(document.activeElement).toBe(again))
+    await user.click(again)
+    await waitFor(() => expect(entry('Mercado')).toBeTruthy())
+    expect(server.calls.filter(call => call.method === 'POST')).toHaveLength(1)
+  })
+
   it('aponta os campos inválidos, sem chamar a API', async () => {
     const user = userEvent.setup()
     const { calls } = api([])
     renderScreen()
-    await screen.findByText('Nenhum lançamento neste mês.')
+    await screen.findByText(/^Nada em .+ ainda$/)
     await user.click(screen.getByRole('button', { name: 'Registrar' }))
     await user.click(screen.getByRole('button', { name: 'Salvar despesa' }))
     const alerts = () => screen.queryAllByRole('alert').map(alert => alert.textContent)
@@ -237,10 +284,15 @@ describe('FinanceScreen', () => {
     await screen.findByRole('button', { name: /Almoço/ })
     server.failNextMonthly()
     await user.click(screen.getByRole('button', { name: 'Próximo mês' }))
-    await screen.findByText('Não foi possível carregar o resumo.')
-    expect(document.getElementById('confirmed-scope')?.textContent).toContain('Exibindo dados anteriores')
-    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-    await waitFor(() => expect(screen.queryByText('Não foi possível carregar o resumo.')).toBeNull())
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toMatch(/^Não deu para carregar .+Esta é a última versão de .+ que chegou\.$/)
+    // A lista anterior continua à vista, mas não abre lançamento.
+    expect(screen.getByText('Almoço')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Almoço/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    await screen.findByText(/^Nada em .+ ainda$/)
+    expect(document.activeElement?.id).toBe('confirmed-scope')
   })
 
   it('navega por Análises, Lançamentos filtrados, Planejamento e Configurações', async () => {
@@ -324,7 +376,7 @@ describe('FinanceScreen', () => {
     const user = userEvent.setup()
     const { calls } = api([])
     renderScreen()
-    await screen.findByText('Nenhum lançamento neste mês.')
+    await screen.findByText(/^Nada em .+ ainda$/)
     const dialog = await openImport(user)
     await user.selectOptions(within(dialog).getByLabelText('Categoria de Farmácia Bem'), 'expense-health')
     await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
@@ -342,7 +394,7 @@ describe('FinanceScreen', () => {
     const user = userEvent.setup()
     const { calls } = api([])
     renderScreen()
-    await screen.findByText('Nenhum lançamento neste mês.')
+    await screen.findByText(/^Nada em .+ ainda$/)
     await user.click(within(await openImport(user)).getByRole('button', { name: 'Importar 2 lançamentos' }))
     await screen.findByText('2 lançamentos importados.')
     await waitFor(() => expect(entry('Farmácia Bem')).toBeTruthy())
@@ -359,7 +411,7 @@ describe('FinanceScreen', () => {
     const user = userEvent.setup()
     const { calls } = api([])
     renderScreen()
-    await screen.findByText('Nenhum lançamento neste mês.')
+    await screen.findByText(/^Nada em .+ ainda$/)
     const dialog = await openImport(user)
     await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
     const confirm = question()
@@ -398,7 +450,7 @@ describe('FinanceScreen', () => {
     const user = userEvent.setup()
     const { calls } = api([])
     renderScreen()
-    await screen.findByText('Nenhum lançamento neste mês.')
+    await screen.findByText(/^Nada em .+ ainda$/)
     const dialog = await openImport(user)
     const { fetch, serve } = servedFetch()
     fetch.mockImplementation((input, init) =>
@@ -418,7 +470,7 @@ describe('FinanceScreen', () => {
     const user = userEvent.setup()
     const { calls } = api([])
     const { signOut } = renderScreen()
-    await screen.findByText('Nenhum lançamento neste mês.')
+    await screen.findByText(/^Nada em .+ ainda$/)
     const dialog = await openImport(user)
     await user.click(within(dialog).getByRole('button', { name: 'Digitar lançamento' }))
     await user.type(within(dialog).getByLabelText('Descrição'), 'Mercado')
@@ -449,7 +501,7 @@ describe('FinanceScreen', () => {
     const user = userEvent.setup()
     api([])
     renderScreen()
-    await screen.findByText('Nenhum lançamento neste mês.')
+    await screen.findByText(/^Nada em .+ ainda$/)
     const dialog = await openImport(user)
     const { fetch, serve } = servedFetch()
     let posts = 0
@@ -472,7 +524,7 @@ describe('FinanceScreen', () => {
     const user = userEvent.setup()
     api([])
     renderScreen()
-    await screen.findByText('Nenhum lançamento neste mês.')
+    await screen.findByText(/^Nada em .+ ainda$/)
     const dialog = await openImport(user)
     const { fetch, serve } = servedFetch()
     let posts = 0
@@ -493,7 +545,7 @@ describe('FinanceScreen', () => {
     const user = userEvent.setup()
     const { calls } = api([])
     renderScreen()
-    await screen.findByText('Nenhum lançamento neste mês.')
+    await screen.findByText(/^Nada em .+ ainda$/)
     const dialog = await openImport(user)
     // A comparação sai 400 ms depois do resumo e não pode cair no meio da contagem. Espera-se por ela,
     // e não por um total de chamadas: a prévia também lê o mês do extrato.
@@ -512,7 +564,7 @@ describe('FinanceScreen', () => {
     const user = userEvent.setup()
     api([])
     renderScreen()
-    await screen.findByText('Nenhum lançamento neste mês.')
+    await screen.findByText(/^Nada em .+ ainda$/)
     await user.click(screen.getByRole('button', { name: 'Registrar' }))
     await user.type(screen.getByLabelText('Descrição'), 'Rascunho')
     await user.click(screen.getByRole('button', { name: 'Fechar' }))

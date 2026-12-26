@@ -43,6 +43,31 @@
   line-height: 1.15;
   letter-spacing: -0.04em;
 }
+/* Saldo da Carteira: maior que `type-display` em bloco estreito. A partir de um milhão, use `type-display`. */
+@utility type-balance {
+  font-family: var(--font-display);
+  font-size: clamp(1.625rem, 14.5cqi, 3.8125rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+/* Moeda e centavos ao lado de um valor em destaque: acompanham o tamanho dele. */
+@utility type-fraction {
+  font-size: max(0.52em, 0.8125rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+/* Mensagem no lugar do número, no bloco lilás. */
+@utility type-headline {
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  @media (width >= 64rem) {
+    font-size: 2rem;
+  }
+}
 @utility type-title {
   font-family: var(--font-display);
   font-size: 1.4375rem;

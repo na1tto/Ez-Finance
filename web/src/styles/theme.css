@@ -49,9 +49,13 @@
   --surface-accent: var(--raw-green-600);
   --surface-accent-hover: var(--raw-green-900);
   --surface-hero: var(--raw-lilac-300);
+  --surface-hero-raised: color-mix(in srgb, var(--raw-neutral-0) 55%, var(--raw-lilac-300));
+  --surface-hero-control: color-mix(in srgb, var(--raw-neutral-0) 80%, var(--raw-lilac-300));
   --surface-info: var(--raw-lilac-200);
   --surface-success: var(--raw-green-900);
+  --surface-income: color-mix(in srgb, var(--raw-green-600) 13%, var(--raw-neutral-0));
   --surface-danger: var(--raw-red-50);
+  --surface-danger-tint: color-mix(in srgb, var(--raw-red-600) 14%, var(--raw-neutral-0));
   --surface-danger-strong: var(--raw-red-600);
   --surface-danger-strong-hover: var(--raw-red-700);
   --surface-backdrop: var(--raw-veil);
@@ -250,6 +254,21 @@
 }
 .stage .balance-surface:is([data-balance='negative']:not([data-balance-tone]), [data-balance-tone='negative']) {
   --balance-ink: var(--text-hero-danger);
+}
+/*
+ * Bloco lilás da Carteira: a altura do conteúdo comum (cinco maiores gastos) fica reservada, para a leitura que
+ * chega não empurrar a lista.
+ */
+@media (width >= 64rem) {
+  .stage .wallet-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26.875rem);
+    min-height: 21rem;
+  }
+}
+@media (width < 64rem) {
+  .stage .wallet-hero-loading {
+    min-height: 31rem;
+  }
 }
 /* O logo tem medidas próprias, fora da escala do restante da interface. */
 .stage .brand {

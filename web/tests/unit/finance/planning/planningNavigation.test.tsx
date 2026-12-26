@@ -88,14 +88,15 @@ describe('Planejamento na navegação', () => {
 
   it('usa o mês das outras áreas e ignora a categoria escolhida na Carteira', async () => {
     const { user, calls } = setup()
-    await user.selectOptions(screen.getByLabelText('Categoria do resumo'), 'expense-food')
+    await user.click(await screen.findByRole('button', { name: 'Filtrar lançamentos: Categorias' }))
+    await user.click(screen.getByRole('menuitemradio', { name: 'Alimentação' }))
     await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
     await user.click(go('Planejamento'))
     expect(screen.queryByLabelText('Categoria do resumo')).toBeNull()
     await budgetTotal('Sobraram R$ 321,70')
     expect(calls.slice(-2).map(call => call.path)).toEqual(['/v1/monthly?month=2026-11', '/v1/budgets?month=2026-11'])
     await user.click(go('Carteira'))
-    expect(screen.getByLabelText<HTMLSelectElement>('Categoria do resumo').value).toBe('expense-food')
+    expect(await screen.findByRole('button', { name: 'Filtrar lançamentos: Alimentação' })).toBeTruthy()
   })
 
   it('não lê os limites fora da área', async () => {

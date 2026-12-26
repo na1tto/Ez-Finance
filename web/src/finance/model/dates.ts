@@ -13,11 +13,11 @@ const monthFormatter = new Intl.DateTimeFormat('pt-BR', {
 })
 const dayFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' })
 export const monthLabel = (month: string) => monthFormatter.format(new Date(`${month}-01T00:00:00Z`))
+/** Só o nome do mês, sem o ano. */
+export const monthName = (month: string) => monthLabel(month).split(' ')[0] ?? ''
 const shortMonthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 export const shortMonthLabel = (month: string) =>
   shortMonthFormatter.format(new Date(`${month}-01T00:00:00Z`)).replace('. de ', ' ')
-// Dia e mês: o ano já está no recorte exibido.
-export const shortDayLabel = (day: string) => `${day.slice(8)}/${day.slice(5, 7)}`
 export function dayBefore(day: string) {
   const date = new Date(`${day}T00:00:00Z`)
   date.setUTCDate(date.getUTCDate() - 1)
@@ -29,6 +29,20 @@ export function pickedDayLabel(day: string, now: string) {
   return `${Number(day.slice(8))} ${month}${day.slice(0, 4) === now.slice(0, 4) ? '' : ` ${year}`}`
 }
 export const dayLabel = (day: string) => dayFormatter.format(new Date(`${day}T00:00:00Z`))
+
+const longDayFormatter = new Intl.DateTimeFormat('pt-BR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+})
+/** Cabeçalho de um dia na lista: "Hoje", "Ontem" ou o dia por extenso. */
+export function dayHeading(day: string, now = today()) {
+  if (day === now) return 'Hoje'
+  if (day === dayBefore(now)) return 'Ontem'
+  const label = longDayFormatter.format(new Date(`${day}T00:00:00Z`))
+  return label.charAt(0).toUpperCase() + label.slice(1)
+}
 
 export function moveMonth(month: string, offset: -1 | 1) {
   const index = Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1 + offset

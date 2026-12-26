@@ -8,8 +8,10 @@ import { useBudget } from './planning/useBudget'
 import { useLimitEditor } from './planning/useLimitEditor'
 import { FinanceShell, type FinanceView } from './shell/FinanceShell'
 import { MonthPicker } from './shell/MonthPicker'
+import { AnalyticsReturn } from './summary/AnalyticsReturn'
 import { ScopeFilters } from './summary/ScopeFilters'
 import { MonthlySummary } from './summary/MonthlySummary'
+import { Wallet } from './summary/Wallet'
 import { SettingsPanel } from './settings/SettingsPanel'
 import { useComparison } from './useComparison'
 import { useMonthly } from './useMonthly'
@@ -53,7 +55,13 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     },
     onFinished: () => controller.closeAfterImport(),
   })
-  const comparison = useComparison({ display: monthly.display, enabled: view === 'wallet', token, lifetime, expire })
+  const comparison = useComparison({
+    data: monthly.display?.whole,
+    enabled: view === 'wallet',
+    token,
+    lifetime,
+    expire,
+  })
   const budget = useBudget({ month: monthly.query.month, enabled: view === 'planning', token, lifetime, expire })
   const limitEditor = useLimitEditor({ budget, view, token, lifetime, expire, onSaved: notify })
   const categoryFilter = useRef<HTMLSelectElement>(null)
@@ -105,6 +113,11 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     controller.openCreate(trigger)
   }
 
+  function importStatement(trigger: HTMLButtonElement) {
+    register(trigger)
+    importer.setMode('import')
+  }
+
   function showView(next: FinanceView) {
     replaceArea(next)
     setView(next)
@@ -148,6 +161,16 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
   const exit = () => controller.choose({ action: 'exit' })
   const month =
     view === 'settings' ? undefined : <MonthPicker month={monthly.query.month} selectMonth={monthly.selectMonth} />
+
+  const summary = {
+    monthly,
+    open: (id: string) => controller.choose({ action: 'open', id }),
+    locked: Boolean(controller.busy),
+    register,
+    report,
+    balanceVisual,
+  }
+
   return (
     <FinanceShell
       view={view}
@@ -160,7 +183,7 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
             query={monthly.query}
             selectCategory={monthly.selectCategory}
             categoryRef={categoryFilter}
-            monthOnly={view === 'planning'}
+            monthOnly={view === 'planning' || view === 'wallet'}
           />
         )
       }
@@ -172,35 +195,18 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
         </>
       ) : view === 'settings' ? (
         <SettingsPanel email={email} busy={Boolean(controller.busy)} signOut={exit} />
+      ) : view === 'wallet' ? (
+        <Wallet {...summary} comparison={comparison} saved={controller.saved} importStatement={importStatement} />
       ) : (
         <>
           {view === 'transactions' && analyticsOrigin ? (
-            <div>
-              <button
-                type="button"
-                className="min-h-11 font-bold text-(--text-accent) underline disabled:opacity-60"
-                disabled={Boolean(controller.busy || controller.pendingAction)}
-                onClick={returnToAnalytics}
-              >
-                Voltar a Análises
-              </button>
-              {controller.pendingAction ? (
-                <p className="type-ui text-(--text-muted)">Resolva a operação antes de voltar a Análises.</p>
-              ) : null}
-            </div>
+            <AnalyticsReturn
+              busy={Boolean(controller.busy)}
+              pending={Boolean(controller.pendingAction)}
+              back={returnToAnalytics}
+            />
           ) : null}
-          <MonthlySummary
-            monthly={monthly}
-            open={id => controller.choose({ action: 'open', id })}
-            locked={Boolean(controller.busy)}
-            view={view}
-            comparison={comparison}
-            categoryFilter={categoryFilter}
-            openCategory={openCategory}
-            register={register}
-            report={report}
-            balanceVisual={balanceVisual}
-          />
+          <MonthlySummary {...summary} view={view} categoryFilter={categoryFilter} openCategory={openCategory} />
         </>
       )}
       <TransactionEditor controller={controller} importer={importer} />

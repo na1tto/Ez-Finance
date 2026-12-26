@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { goTo, playOnce } from '../ui/motion'
 import type { Saved } from './editor/mutation'
+import type { Monthly as MonthData } from './model/transaction'
 import type { useMonthly } from './useMonthly'
 
 type Monthly = ReturnType<typeof useMonthly>
@@ -18,20 +19,22 @@ export function useReportMotion({
   view: string
   showEditor: boolean
   saved: Saved | null
-  countedResult: RefObject<Monthly['display']>
+  countedResult: RefObject<MonthData | undefined>
 }) {
   const report = useRef<HTMLDivElement>(null)
-  const revealed = useRef<Monthly['display']>(undefined)
+  const revealed = useRef(new WeakSet<MonthData>())
   const animatedSave = useRef<Saved | null>(null)
 
+  // Na Carteira o relatório é o do mês inteiro: escolher categoria não o revela de novo.
+  const shown = view === 'wallet' ? monthly.display?.whole : monthly.display?.data
+
   useEffect(() => {
-    const result = monthly.display
-    if (!result?.data || monthly.failed || revealed.current === result) return
-    revealed.current = result
+    if (!shown || monthly.failed || revealed.current.has(shown)) return
+    revealed.current.add(shown)
     const node = report.current
-    if (node && countedResult.current !== result) return playOnce(node, 'confirmed-report', 'editorial-reveal')
+    if (node && countedResult.current !== shown) return playOnce(node, 'confirmed-report', 'editorial-reveal')
     return undefined
-  }, [monthly.display, monthly.failed, view, countedResult])
+  }, [shown, monthly.failed, countedResult])
 
   useEffect(() => {
     if (monthly.loading || monthly.failed || !saved?.highlightId || animatedSave.current === saved) return

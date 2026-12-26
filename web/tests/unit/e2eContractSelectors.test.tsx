@@ -8,7 +8,10 @@ import { expense, monthly } from './support/fixtures'
 
 // As jornadas são .mjs sem tipos (fora do tsc): o módulo é carregado por caminho e tipado aqui.
 type Contract = {
-  ids: Record<'monthlyTitle' | 'ledgerTitle' | 'periodReadingTitle' | 'confirmedScope' | 'summaryCategory', string>
+  ids: Record<
+    'monthlyTitle' | 'ledgerTitle' | 'periodReadingTitle' | 'confirmedScope' | 'summaryCategory' | 'walletCategory',
+    string
+  >
   selectors: Record<
     | 'stage'
     | 'ledger'
@@ -86,7 +89,7 @@ describe('contrato de seletores das jornadas E2E', () => {
     render(<App />)
     await waitFor(() => found(entrySelector(item.id)))
     found(selectors.stage)
-    for (const id of [ids.monthlyTitle, ids.ledgerTitle, ids.confirmedScope, ids.summaryCategory]) found(`#${id}`)
+    for (const id of [ids.monthlyTitle, ids.ledgerTitle, ids.confirmedScope, ids.walletCategory]) found(`#${id}`)
     for (const selector of [
       selectors.ledger,
       selectors.ledgerRows,
@@ -101,7 +104,8 @@ describe('contrato de seletores das jornadas E2E', () => {
     // A leitura do período e o atalho por categoria ficam em Análises.
     const nav = within(screen.getAllByRole('navigation', { name: 'Navegação financeira' })[0] as HTMLElement)
     await userEvent.setup().click(nav.getByRole('button', { name: 'Análises' }))
-    for (const selector of [`#${ids.periodReadingTitle}`, categorySelector(item.categoryId)]) found(selector)
+    for (const selector of [`#${ids.periodReadingTitle}`, `#${ids.summaryCategory}`, categorySelector(item.categoryId)])
+      found(selector)
   })
 
   it('o editor abre com #transaction-dialog e os campos que as jornadas medem e preenchem', async () => {
