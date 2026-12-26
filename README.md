@@ -162,5 +162,5 @@ Com a stack local já iniciada, as provas explícitas são `make test-sql`, `mak
 
 - [Deploy, rollback e adoção de base existente](docs/contexto/CI.md)
 - [Identidade visual](docs/contexto/DESIGN.md)
-- [Telas desenhadas e ainda não implementadas](docs/propostas/telas.md)
+- [Telas desenhadas e ainda não implementadas](docs/contexto/DESIGN.md#propostas-futuras-fora-do-código-atual)
 - [Regras de segurança](docs/contexto/SEGURANCA.md)
