@@ -21,7 +21,7 @@ export function BudgetTotal({
   const categories = count(limited.length, 'categoria', 'categorias')
   const ending = daysLeft === undefined ? 'mês encerrado' : `${count(daysLeft, 'dia', 'dias')} até o fim do mês`
   return (
-    <section className={`min-w-0 p-4 sm:p-6 ${panel}`} aria-labelledby="budget-title">
+    <section className={`@container min-w-0 p-4 sm:p-6 ${panel}`} aria-labelledby="budget-title">
       <h2
         ref={titleRef}
         id="budget-title"

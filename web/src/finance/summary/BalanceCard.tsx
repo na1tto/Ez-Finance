@@ -18,11 +18,11 @@ export function BalanceCard({
   return (
     <div
       data-balance={sign}
-      className={`balance-surface grid min-w-0 overflow-hidden rounded-lg p-4 text-(--balance-ink) ${wallet ? 'col-span-2 grid-cols-[1fr_auto] gap-x-2 gap-y-1 md:col-span-1' : 'gap-2 sm:col-span-full lg:col-span-1'}`}
+      className={`balance-surface @container grid min-w-0 overflow-hidden rounded-lg p-4 text-(--balance-ink) ${wallet ? 'col-span-2 grid-cols-[1fr_auto] gap-x-2 gap-y-1 md:col-span-1' : 'gap-2 sm:col-span-full lg:col-span-1'}`}
     >
       <dt className="type-ui font-semibold text-(--balance-label)">Saldo do período</dt>
       <dd
-        className={`min-w-0 [overflow-wrap:anywhere] ${wallet ? 'col-span-2 row-start-2 type-title' : 'type-display'}`}
+        className={`min-w-0 type-display [overflow-wrap:anywhere] ${wallet ? 'col-span-2 row-start-2' : ''}`}
       >
         <span className="sr-only" data-balance-final>
           {money(cents)}
