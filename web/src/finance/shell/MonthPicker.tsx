@@ -33,7 +33,7 @@ export function MonthPicker({ month, selectMonth }: { month: string; selectMonth
       </button>
       <div
         className={`relative flex min-h-11 min-w-[9.25rem] flex-col items-center px-1 text-center ${
-          isCurrent ? 'justify-center' : 'justify-start'
+          isCurrent ? 'justify-center' : 'justify-start pt-1'
         }`}
       >
         <span
