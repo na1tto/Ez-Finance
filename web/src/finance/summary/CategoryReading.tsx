@@ -25,7 +25,7 @@ export function CategoryReading({
       : 'Maior total de despesas deste recorte.'
   return (
     <section
-      className="min-w-0 rounded-lg border-s-3 border-(--border-accent) bg-(--surface-success) p-4 sm:p-6"
+      className="min-w-0 rounded-lg bg-(--surface-success) p-4 sm:p-6"
       aria-labelledby="period-reading-title"
     >
       <h2 id="period-reading-title" tabIndex={-1} className={subtitle}>

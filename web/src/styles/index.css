@@ -3,11 +3,25 @@
 @source "../**/*.tsx";
 @source "../**/*.ts";
 
+/* Cantos: campo (xs), ícone (sm), cartão (lg) e topo da tela (xl). Botão usa rounded-full. */
+@theme {
+  --radius-xs: 1rem;
+  --radius-sm: 0.875rem;
+  --radius-lg: 1.375rem;
+  --radius-xl: 1.625rem;
+}
+
 @theme inline {
   --font-display: Poppins, Figtree, system-ui, sans-serif;
 }
 
 @layer base {
+  @media (width >= 40rem) {
+    :root {
+      --radius-lg: 1.5rem;
+      --radius-xl: 1.875rem;
+    }
+  }
   /* Retain the v3 pointer affordance on enabled native buttons. */
   button:enabled {
     cursor: pointer;

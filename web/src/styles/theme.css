@@ -44,6 +44,8 @@
   --raw-red-600: #a42611;
   --raw-red-700: #87200f;
   --raw-red-900: #571c17;
+  --raw-shade-near: #0000000a;
+  --raw-shade-far: #0000000d;
 }
 
 /* Camada 2: papéis. O nome diz a intenção; é o único vocabulário dos componentes. */
@@ -112,6 +114,7 @@
   --art-highlight: var(--raw-lime-500);
   --art-soft: var(--raw-mint-200);
 
+  --shadow-card: 0 1px 2px var(--raw-shade-near), 0 10px 30px var(--raw-shade-far);
   --page-gutter: clamp(1rem, 3.3vw, 2rem);
 }
 
@@ -173,6 +176,10 @@
   --balance-fill-start: var(--balance-zero-start);
   --balance-fill-end: var(--balance-zero-end);
   --balance-label: var(--balance-zero-label);
+}
+/* O logo não muda junto com a escala de cantos. */
+.stage .brand-mark {
+  border-radius: 0.25rem;
 }
 .stage :is(.balance-help[open] .balance-chevron, .chart-values[open] .chart-chevron) {
   transform: rotate(180deg);

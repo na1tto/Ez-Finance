@@ -39,7 +39,7 @@ const forbidden = [
   'sm:p-10',
   'gap-1.5',
   'px-[13px]',
-  'rounded-xl',
+  'rounded-2xl',
   'rounded-t-2xl',
   'rounded-[6px]',
   'bg-linear-to-r',
@@ -49,6 +49,7 @@ const forbidden = [
   'uppercase',
   'shadow-lg',
   'sm:drop-shadow-md',
+  'shadow-(--shadow-card)',
   'bg-(--surface-accent)',
   'bg-(--surface-danger-strong)',
   'text-(--text-logo)',
@@ -60,6 +61,7 @@ const allowed = [
   'mt-6 gap-2 px-(--page-gutter) sm:p-8',
   'mx-auto mt-auto',
   'rounded-lg rounded-t-sm rounded-b-none',
+  'rounded-xl sm:rounded-t-xl',
   'Lançamentos do período',
   'group-aria-[current=page]:bg-(--surface-accent)',
 ]
@@ -99,11 +101,16 @@ it(
     const owners = [
       ['shadow-lg', 'ui/Toast.tsx'],
       ['bg-(--surface-accent)', 'ui/classes.ts'],
+      ['shadow-(--shadow-card)', 'ui/classes.ts'],
       ['text-(--text-logo)', 'ui/Brand.tsx'],
     ] as const
     for (const [name, file] of owners) {
       expect(await rejectedCode([name, 'text-sm'], [`'${name}'`, "'text-sm'"], file)).toEqual(['text-sm'])
     }
+    // Ser dono de uma classe não libera as dos outros: ui/classes.ts só tem a sombra de cartão.
+    const others = ['shadow-lg', 'text-(--text-logo)', 'location.hash']
+    const code = ["'shadow-lg'", "'text-(--text-logo)'", 'location.hash']
+    expect(await rejectedCode(others, code, 'ui/classes.ts')).toEqual(others)
   },
   lintTimeout,
 )

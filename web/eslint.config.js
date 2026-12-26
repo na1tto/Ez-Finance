@@ -46,8 +46,8 @@ const never = [
     'Nunca espaçamento fora da escala: 1, 2, 3, 4, 6 ou 8 (4, 8, 12, 16, 24 e 32 px).',
   ],
   [
-    /(?<![\w-])rounded-(?!([trblse]{1,2}-)?(none|xs|sm|lg|full)(?![\w-]))[\w[(]/,
-    'Nunca raio fora da escala: xs (controle), sm (marca), lg (painel) ou full.',
+    /(?<![\w-])rounded-(?!([trblse]{1,2}-)?(none|xs|sm|lg|xl|full)(?![\w-]))[\w[(]/,
+    'Nunca raio fora da escala: xs (campo), sm (ícone), lg (cartão), xl (topo da tela) ou full (botão).',
   ],
   [
     /(?<![\w-])bg-(gradient|linear|radial|conic)(?![\w])|(linear|radial|conic)-gradient\(/,
@@ -65,14 +65,18 @@ const classRules = ([pattern, message]) => [
 ]
 const designRules = never.flatMap(classRules)
 
-// Classes com dono: só os arquivos listados podem escrevê-las.
+// Classes com dono: só os arquivos listados podem escrevê-las. Um arquivo pode aparecer em mais de uma entrada.
 const owned = [
   {
     files: ['src/ui/Toast.tsx', 'src/finance/editor/ConfirmDialog.tsx', 'src/ui/SheetDialog.tsx'],
     rules: classRules([
-      /(?<![\w-])(drop-|inset-)?shadow(-[\w[(]|(?![\w-]))/,
-      'Sombra só em diálogo e toast; separe painéis e listas por filete ou preenchimento.',
+      /(?<![\w-])(drop-|inset-)?shadow(?!-\(--shadow-card\))(-[\w[(]|(?![\w-]))/,
+      'Sombra só em diálogo, toast e cartão: cartão usa panel, de ui/classes.ts.',
     ]),
+  },
+  {
+    files: ['src/ui/classes.ts'],
+    rules: classRules([/(?<![\w-])shadow-\(--shadow-card\)/, 'A sombra de cartão vem de ui/classes.ts: use panel.']),
   },
   {
     files: ['src/ui/classes.ts'],
@@ -131,6 +135,13 @@ const urlRules = [
 
 const commonRules = [...colorRules, ...designRules, ...controlRules, ...splitClassRules, ...schemaRules]
 const sourceRules = [...commonRules, ...owned.flatMap(({ rules }) => rules)]
+// Um bloco por arquivo, porque o último bloco que casa substitui os anteriores: cada um libera tudo
+// que aquele arquivo possui e mantém o resto.
+const ownerBlocks = [...new Set(owned.flatMap(({ files }) => files))].map(file => {
+  const released = owned.filter(({ files }) => files.includes(file)).flatMap(({ rules }) => rules)
+  const kept = sourceRules.filter(rule => !released.includes(rule))
+  return { files: [file], rules: { 'no-restricted-syntax': ['error', ...kept, ...urlRules] } }
+})
 
 export default tseslint.config(
   {
@@ -178,10 +189,7 @@ export default tseslint.config(
     files: ['src/routes.ts'],
     rules: { 'no-restricted-syntax': ['error', ...sourceRules] },
   },
-  ...owned.map(({ files, rules }) => ({
-    files,
-    rules: { 'no-restricted-syntax': ['error', ...sourceRules.filter(rule => !rules.includes(rule)), ...urlRules] },
-  })),
+  ...ownerBlocks,
   {
     files: ['src/ui/**/*.{ts,tsx}'],
     rules: { 'no-restricted-imports': ['error', areaImports] },

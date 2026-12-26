@@ -32,7 +32,7 @@ export function Navigation({
         type="button"
         aria-current={view === id ? 'page' : undefined}
         onClick={() => select(id)}
-        className="control-motion group flex min-h-11 w-full items-center gap-3 rounded-xs border-s-3 border-transparent px-3 text-left type-ui font-bold hover:bg-(--surface-hover) aria-[current=page]:border-(--border-selected) aria-[current=page]:bg-(--surface-selected) aria-[current=page]:text-(--text-accent)"
+        className="control-motion group flex min-h-11 w-full items-center gap-3 rounded-xs px-3 text-left type-ui font-bold hover:bg-(--surface-hover) aria-[current=page]:bg-(--surface-selected) aria-[current=page]:text-(--text-accent)"
       >
         <Icon
           name={id}
