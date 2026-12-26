@@ -103,7 +103,7 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
   const signedIn = page.waitForRequest(request => request.url().includes('/v1/monthly?'))
   await field('Senha').press('Enter')
   const { authorization } = (await signedIn).headers()
-  await page.locator('[data-balance-final]').waitFor({ state: 'attached' })
+  await page.getByRole('heading', { name: /^Nada em .+ ainda$/ }).waitFor()
   for (const [description, amountCents, categoryId] of [
     ['Mercado do orçamento', 71240, 'expense-food'],
     ['Cinema do orçamento', 4600, 'expense-leisure'],

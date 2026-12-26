@@ -230,6 +230,8 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const register = button('Registrar')
   const newTransaction = amountField
   const editorPanel = page.getByRole('dialog', { name: 'Novo lançamento', exact: true })
+  // O mês vazio tem um botão com o mesmo nome atrás do painel.
+  const importLink = editorPanel.getByRole('button', { name: 'Importar extrato', exact: true })
   const lilac = 'rgb(228, 220, 251)'
   const standard = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
   // O destaque da linha salva toca o anel e o fundo juntos; o anel se espalha só até 1,4 vez a largura.
@@ -256,11 +258,11 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
       ['sheet-backdrop-in', '0.28s', standard],
     ],
   )
-  await button('Importar extrato').focus()
+  await importLink.focus()
   await page.keyboard.press('Shift+Tab')
   assert(await button('Salvar despesa').evaluate(el => el === document.activeElement))
   await page.keyboard.press('Tab')
-  assert(await button('Importar extrato').evaluate(el => el === document.activeElement))
+  assert(await importLink.evaluate(el => el === document.activeElement))
   await page.mouse.click(1, 1)
   assert(await editorPanel.isVisible())
   await page.keyboard.press('Escape')
@@ -353,6 +355,8 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const recoveredMotion = await page.evaluate(() => window.editorialMotion)
   const animatedBalance = page.locator('[data-balance] dd > span[aria-hidden]')
   async function recordBalanceCount() {
+    // Uma contagem anterior ainda em curso entraria na gravação desta.
+    await page.locator('[data-counting]').waitFor({ state: 'hidden' })
     await page.evaluate(() => {
       const samples = []
       const observer = new MutationObserver(() => {
@@ -370,7 +374,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     await animatedBalance.waitFor()
     await page.locator('[data-counting]').waitFor({ state: 'hidden' })
     const samples = (await page.evaluate(() => window.readBalanceCount())).map(clean)
-    assert.equal(samples[0], from)
+    assert.equal(samples[0], from, `O saldo deve partir de ${from}: ${samples.slice(0, 5).join(' → ')}`)
     assert(samples.length > 1, 'O saldo precisa exibir valores intermediários.')
     assert.equal(clean(await animatedBalance.textContent()), to)
   }
