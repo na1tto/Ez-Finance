@@ -7,7 +7,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
     <div className="auth-frame relative isolate grid min-h-dvh grid-rows-[1fr_auto_1fr] gap-4 bg-(--surface-auth) px-3 py-4 min-[481px]:px-4 [@media(height<=45rem)]:gap-2 [@media(height<=45rem)]:py-2">
       <AuthBackdrop />
       <div className="row-start-2 mx-auto grid w-full max-w-[26.25rem] grid-cols-[minmax(0,1fr)] gap-4 [@media(height<=45rem)]:gap-2">
-        <div className="justify-self-center">
+        <div className="auth-brand justify-self-center">
           <Brand />
         </div>
         <div className="auth-card rounded-xl bg-(--surface-raised)">
