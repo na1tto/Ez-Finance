@@ -24,7 +24,7 @@
   --raw-dusk-near: #1c0a2e14;
   --raw-dusk-far: #1c0a2e24;
 
-  /* Logo e tela de entrada: cores próprias, que não acompanham a paleta do app. */
+  /* Tela de entrada: cores próprias, que não acompanham a paleta do app. */
   --raw-jade-600: #008254;
   --raw-jade-900: #00482f;
   --raw-mint-50: #effcf8;
@@ -52,7 +52,7 @@
   --surface-danger-strong: var(--raw-red-600);
   --surface-danger-strong-hover: var(--raw-red-700);
   --surface-backdrop: var(--raw-veil);
-  --surface-brand: var(--raw-jade-900);
+  --surface-brand: var(--raw-green-600);
   --surface-auth: var(--raw-mint-50);
 
   --border-subtle: var(--raw-lilac-100);
@@ -72,8 +72,8 @@
   --text-hero: var(--raw-green-900);
   --text-hero-muted: var(--raw-ink-700);
   --text-hero-danger: var(--raw-red-700);
-  --text-brand: var(--raw-jade-900);
-  --text-logo: var(--raw-lime-500);
+  --text-brand: var(--raw-green-900);
+  --text-logo: var(--raw-neutral-0);
   --icon-accent: var(--raw-green-600);
   --focus: var(--raw-ink-900);
 
@@ -234,9 +234,25 @@
 .stage .balance-surface:is([data-balance='negative']:not([data-balance-tone]), [data-balance-tone='negative']) {
   --balance-ink: var(--text-hero-danger);
 }
-/* O logo não muda junto com a escala de cantos. */
+/* O logo tem medidas próprias, fora da escala do restante da interface. */
+.stage .brand {
+  gap: 0.625rem;
+  font-size: 1.125rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
 .stage .brand-mark {
-  border-radius: 0.25rem;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 0.6875rem;
+  font-size: 0.875rem;
+}
+@media (max-height: 600px) {
+  .stage .auth-brand .brand-mark {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.5625rem;
+  }
 }
 .stage :is(.balance-help[open] .balance-chevron, .chart-values[open] .chart-chevron) {
   transform: rotate(180deg);
