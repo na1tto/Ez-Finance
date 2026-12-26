@@ -30,24 +30,21 @@ export function UnlimitedCategories({
             <span className="flex-1 font-semibold">{categories[categoryId]}</span>
             <strong className="tabular-nums [overflow-wrap:anywhere]">{money(spentCents)}</strong>
             {openLimit || openCategory ? (
-              <span className="flex basis-full flex-wrap items-center gap-2 @lg:basis-auto">
+              // O recuo desfaz o respiro interno de "Ver lançamentos", que assim começa na margem também quando quebra.
+              <span className="-ms-2 flex grow basis-full flex-wrap items-center gap-2 @lg:ms-0 @lg:grow-0 @lg:basis-auto">
                 {openLimit ? (
                   <button
                     type="button"
                     id={`define-limit-${categoryId}`}
                     aria-haspopup="dialog"
                     onClick={event => openLimit(categoryId, event.currentTarget)}
-                    className={`border-(--border-accent)! ${secondary}`}
+                    className={`ms-2 border-(--border-accent)! @lg:ms-0 ${secondary}`}
                   >
                     Definir limite <span className="sr-only">de {categories[categoryId]}</span>
                   </button>
                 ) : null}
                 {openCategory ? (
-                  <button
-                    type="button"
-                    onClick={() => openCategory(categoryId)}
-                    className={`px-2! ${openLimit ? '' : '-ms-2 @lg:ms-0'} ${summaryAction}`}
-                  >
+                  <button type="button" onClick={() => openCategory(categoryId)} className={`px-2! ${summaryAction}`}>
                     Ver lançamentos <span className="sr-only">de {categories[categoryId]}</span>
                   </button>
                 ) : null}

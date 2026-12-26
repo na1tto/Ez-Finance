@@ -312,6 +312,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     assert(samples.length > 1, 'O saldo precisa exibir valores intermediários.')
     assert.equal(clean(await animatedBalance.textContent()), to)
   }
+  assert.equal((await motions('editorial-reveal')).length, 1, 'Só o resumo recuperado deve ter animado até aqui.')
   await button('Planejamento').press('Enter')
   await noLimits.waitFor()
   // Planejamento anima a própria entrada: conta aqui, para provar que voltar à Carteira não anima mais nada.

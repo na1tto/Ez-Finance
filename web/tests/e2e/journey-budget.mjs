@@ -40,8 +40,8 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
   }
   page.on('request', onRequest)
 
-  const [year, month, day] = civilClock.format(new Date()).split('-').map(Number)
   const today = civilClock.format(new Date())
+  const [year, month, day] = today.split('-').map(Number)
   const currentMonth = today.slice(0, 7)
   const monthAt = offset => new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 7)
   // Hoje ainda conta.
