@@ -12,6 +12,7 @@ import {
   startBrowserTrace,
   stopLocalBrowserProcess,
 } from '../../../scripts/browser-local.mjs'
+import { browseBudgetJourney } from '../e2e/journey-budget.mjs'
 import { browseCoreJourney, checkDiagnostics } from '../e2e/journey-core.mjs'
 import { browseEditDeleteJourney } from '../e2e/journey-edit-delete.mjs'
 import { browseImportJourney } from '../e2e/journey-import.mjs'
@@ -23,10 +24,10 @@ assert(
   'Endpoints locais ausentes; execute via PowerShell.',
 )
 const smokeOnly = process.env.EZ_WEB_TEST_SMOKE === '1'
-// EZ_E2E_JOURNEY seleciona as jornadas: all (padrão), core, edit-delete ou import (separadas por vírgula).
-// edit-delete e import só rodam com EZ_WEB_TEST_STAGE2=1 (como em `all`). A jornada `import` assume uma
-// conta logada: sem `core`/`edit-delete` antes, ela própria entra com a conta A.
-const journeyNames = ['core', 'edit-delete', 'import']
+// EZ_E2E_JOURNEY seleciona as jornadas: all (padrão), core, edit-delete, import ou budget (separadas por vírgula).
+// As três últimas só rodam com EZ_WEB_TEST_STAGE2=1 (como em `all`). A jornada `import` assume uma
+// conta logada: sem `core`/`edit-delete` antes, ela própria entra com a conta A. A `budget` entra com a B.
+const journeyNames = ['core', 'edit-delete', 'import', 'budget']
 const requested = (process.env.EZ_E2E_JOURNEY ?? 'all')
   .split(',')
   .map(name => name.trim())
@@ -219,10 +220,12 @@ async function cleanup() {
           assert(response.ok, `Não foi possível remover uma conta fictícia: HTTP ${response.status}.`)
           assert.equal((await auth('GET', `/${id}`)).status, 404)
         }
+        // O login da API não apaga limites: eles saem em cascata com a conta.
+        assert.equal(sql(`SELECT count(*) FROM public.budget_limits WHERE user_id IN (${ids});`), '0')
       }
       assert.equal(sql(`SELECT shobj_description(to_regrole('${role}'), 'pg_authid');`), run)
       assert.equal(sql(`DROP ROLE ${role}; SELECT count(*) FROM pg_roles WHERE rolname = '${role}';`), '0')
-      console.log(`Limpeza: ${verified.length} contas (404), lançamentos e papel efêmero ausentes.`)
+      console.log(`Limpeza: ${verified.length} contas (404), lançamentos, limites e papel efêmero ausentes.`)
     }
   }
   if (stopped.some(result => result.status === 'rejected')) throw new Error('Falha ao encerrar um processo local.')
@@ -375,6 +378,7 @@ try {
         if (!journeys.has('core') && !journeys.has('edit-delete')) await browser.pages()[0].goto(origin(webPort))
         await browseImportJourney(browser, users)
       }
+      if (journeys.has('budget')) await browseBudgetJourney(browser, users, screenshots, origin(webPort))
     }
   }
 } catch (error) {

@@ -25,7 +25,7 @@ async function browse(origin) {
     await browseCspJourney(browser, origin)
     console.log('OK CSP: acesso, cadastro e callback sem violações.')
     await browseFinanceCspJourney(browser, origin)
-    console.log('OK CSP: Carteira, Análises, editor e Toast sem violações.')
+    console.log('OK CSP: Carteira, Análises, Planejamento, limite, editor e Toast sem violações.')
   } finally {
     await browser.close()
   }
