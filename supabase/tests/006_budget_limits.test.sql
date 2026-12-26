@@ -5,6 +5,7 @@ set local search_path = public, extensions;
 select no_plan();
 
 -- A ends in 61 and B in 62. Months are computed with the same clock rule as the policies.
+-- The month is captured once: a run crossing midnight of its last day in Sao Paulo may fail.
 insert into auth.users (id) values
   ('00000000-0000-4000-8000-000000000061'),
   ('00000000-0000-4000-8000-000000000062');
@@ -88,6 +89,9 @@ select throws_ok($$insert into public.budget_limits(user_id,category_id,effectiv
   on conflict (user_id,category_id,effective_month) do update set amount_cents=excluded.amount_cents$$,'42501',null,'I03: A cannot upsert over a row of B');
 with changed as (update public.budget_limits set amount_cents=1 where user_id='00000000-0000-4000-8000-000000000062' returning 1)
 select is((select count(*)::integer from changed),0,'I04: A cannot update a row of B');
+-- No WHERE or RETURNING: the SELECT policy does not apply, so only the UPDATE policy protects B (see I06).
+select lives_ok($$update public.budget_limits set amount_cents=2$$,'I04: unfiltered update runs');
+select is((select amount_cents from public.budget_limits where effective_month=current_setting('test.month')::date),2,'I04: it changes the own current row');
 select throws_ok($$delete from public.budget_limits where user_id='00000000-0000-4000-8000-000000000062'$$,'42501',null,'I05: A cannot delete a row of B');
 
 -- D: Data API lockout. PostgREST always sets request.method.
