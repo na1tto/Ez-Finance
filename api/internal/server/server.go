@@ -45,6 +45,8 @@ func DependenciesWithConfig(
 		GetOperationReceipt: store.GetOperationReceipt,
 		ReplaceTransaction:  store.ReplaceTransaction,
 		DeleteTransaction:   store.DeleteTransaction,
+		GetBudget:           store.GetBudget,
+		SetBudgetLimit:      store.SetBudgetLimit,
 		RateLimits:          rateLimits(limits, time.Now),
 	}
 }

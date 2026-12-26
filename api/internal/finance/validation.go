@@ -19,6 +19,15 @@ func validTransactionDate(date string, now time.Time) bool {
 	if civil.Year() < 1 || civil.Format(time.DateOnly) != date {
 		return false
 	}
+	today, err := civilToday(now)
+	return err == nil && date <= today
+}
+
+// civilToday returns the date of now in America/Sao_Paulo, the product's time zone.
+func civilToday(now time.Time) (string, error) {
 	saoPaulo, err := time.LoadLocation("America/Sao_Paulo")
-	return err == nil && date <= now.In(saoPaulo).Format(time.DateOnly)
+	if err != nil {
+		return "", err
+	}
+	return now.In(saoPaulo).Format(time.DateOnly), nil
 }

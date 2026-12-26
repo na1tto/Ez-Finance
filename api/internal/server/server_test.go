@@ -13,6 +13,7 @@ import (
 
 	"ez-finance/api/internal/auth"
 	"ez-finance/api/internal/db"
+	"ez-finance/api/internal/finance"
 )
 
 func TestConfiguredComposition(t *testing.T) {
@@ -41,6 +42,10 @@ func TestConfiguredComposition(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := Routes(slog.New(slog.NewTextHandler(io.Discard, nil)), sessions, db.NewStore(pool))
+	month, err := finance.CurrentMonth(time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
 	// Every operation reaches the closed pool except receipt lookup, which is process-local.
 	for _, tc := range []struct {
 		method, path, body, op string
@@ -48,6 +53,9 @@ func TestConfiguredComposition(t *testing.T) {
 	}{
 		{"POST", "/v1/expenses", expense, "", 503}, {"POST", "/v1/incomes", `{"id":"` + id + `",` + fields + `}`, "", 503},
 		{"GET", "/v1/monthly?month=2000-01", "", "", 503}, {"GET", path, "", "", 503},
+		{"GET", "/v1/budgets?month=2000-01", "", "", 503},
+		{"PUT", "/v1/budgets/expense-food", `{"month":"` + month + `","limitCents":1}`, "", 503},
+		{"DELETE", "/v1/budgets/expense-food?month=" + month, "", "", 503},
 		{"GET", path, "", id, 404}, {"PUT", path, `{` + fields + `}`, id, 503},
 		{"DELETE", path, "", "569f0829-97da-4ada-863a-49acc091a8cc", 503},
 	} {
@@ -88,6 +96,7 @@ func TestDegradedComposition(t *testing.T) {
 	}{
 		{"GET", "/v1/health", 200}, {"GET", "/v1/ready", 503},
 		{"GET", "/v1/monthly", 0}, {"POST", "/v1/expenses", 0}, {"POST", "/v1/incomes", 0},
+		{"GET", "/v1/budgets", 0}, {"PUT", "/v1/budgets/invalid", 0}, {"DELETE", "/v1/budgets/invalid", 0},
 		{"GET", "/v1/transactions/invalid", 0}, {"PUT", "/v1/transactions/invalid", 0}, {"DELETE", "/v1/transactions/invalid", 0},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {

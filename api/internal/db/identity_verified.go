@@ -28,10 +28,10 @@ func verifyRuntimeRole(ctx context.Context, tx *sql.Tx, subject string) error {
    AND (SELECT NOT rolinherit FROM pg_roles WHERE rolname = session_user)
    AND (SELECT count(*) = 1 AND bool_and(roleid = current_user::regrole AND NOT admin_option)
         FROM pg_auth_members WHERE member = session_user::regrole)
-   AND (SELECT count(*) = 2 AND bool_and(row_security_active(oid) AND relowner <> session_user::regrole
+   AND (SELECT count(*) = 3 AND bool_and(row_security_active(oid) AND relowner <> session_user::regrole
         AND NOT has_any_column_privilege(session_user, oid, 'SELECT, INSERT, UPDATE, REFERENCES')
         AND NOT has_table_privilege(session_user, oid, 'DELETE, TRUNCATE, TRIGGER'))
-        FROM pg_class WHERE oid IN ('public.transactions'::regclass, 'public.categories'::regclass))`
+        FROM pg_class WHERE oid IN ('public.transactions'::regclass, 'public.categories'::regclass, 'public.budget_limits'::regclass))`
 	var safe bool
 	if err := tx.QueryRowContext(ctx, query, subject).Scan(&safe); err != nil {
 		return fmt.Errorf("checking transaction database role: %w", err)

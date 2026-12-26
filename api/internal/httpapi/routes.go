@@ -24,6 +24,8 @@ type Dependencies struct {
 	GetOperationReceipt func(context.Context, string, finance.Operation) (finance.OperationReceipt, error)
 	ReplaceTransaction  func(context.Context, string, finance.Replacement) (finance.OperationReceipt, error)
 	DeleteTransaction   func(context.Context, string, finance.Operation) (finance.OperationReceipt, error)
+	GetBudget           func(context.Context, string, string) (finance.Budget, error)
+	SetBudgetLimit      func(context.Context, string, finance.BudgetChange) error
 	// RateLimits throttles the financial routes; nil leaves them unlimited.
 	RateLimits *RateLimits
 }
@@ -52,6 +54,9 @@ func (h *Handler) Routes() http.Handler {
 		r.Put("/transactions/{id}", h.replaceTransactionHandler)
 		r.Delete("/transactions/{id}", h.deleteTransactionHandler)
 		r.Get("/monthly", h.getMonthHandler)
+		r.Get("/budgets", h.getBudgetHandler)
+		r.Put("/budgets/{categoryId}", h.setBudgetHandler)
+		r.Delete("/budgets/{categoryId}", h.removeBudgetHandler)
 	})
 
 	return r

@@ -123,7 +123,7 @@ func (c *fakeConn) BeginTx(_ context.Context, opts driver.TxOptions) (driver.Tx,
 	return fakeTx{backend: c.backend}, nil
 }
 
-func (c *fakeConn) ExecContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Result, error) {
+func (c *fakeConn) ExecContext(_ context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
 	c.backend.record(query)
 	switch {
 	case strings.Contains(query, "SET LOCAL ROLE"):
@@ -132,6 +132,9 @@ func (c *fakeConn) ExecContext(_ context.Context, query string, _ []driver.Named
 		return driver.RowsAffected(0), c.backend.claimsErr
 	case strings.Contains(query, "pg_advisory_xact_lock"):
 		return driver.RowsAffected(0), c.backend.lockErr
+	}
+	if c.backend.respond != nil && strings.HasPrefix(query, "INSERT") {
+		return driver.RowsAffected(1), c.backend.respond(query, args).err
 	}
 	return nil, errors.New("unexpected exec: " + query)
 }
