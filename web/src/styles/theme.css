@@ -12,6 +12,9 @@
   --raw-lilac-100: #ece8f6;
   --raw-lilac-200: #e4dcfb;
   --raw-lilac-300: #d5c8ff;
+  --raw-lilac-350: #c4b3fb;
+  --raw-lilac-400: #b9a4fb;
+  --raw-lilac-450: #a68df3;
   --raw-lilac-500: #8f73ea;
   --raw-lilac-700: #6f6396;
   --raw-neutral-0: #fff;
@@ -91,6 +94,10 @@
   --art-strong: var(--raw-jade-900);
   --art-highlight: var(--raw-lime-500);
   --art-soft: var(--raw-mint-200);
+  --art-lilac: var(--raw-lilac-450);
+  --art-lilac-strong: var(--raw-lilac-500);
+  --art-lilac-band: var(--raw-lilac-400);
+  --art-lilac-soft: var(--raw-lilac-350);
 
   --shadow-card: 0 1px 2px var(--raw-shade-near), 0 10px 30px var(--raw-shade-far);
   --shadow-auth: 0 1px 2px var(--raw-dusk-near), 0 24px 60px var(--raw-dusk-far);
