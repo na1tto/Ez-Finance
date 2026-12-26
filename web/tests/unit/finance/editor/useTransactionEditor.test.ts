@@ -64,7 +64,10 @@ describe('useTransactionEditor', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalledOnce())
     expect(onSaved.mock.calls[0]?.[0]).toMatchObject({ message: 'Despesa salva.' })
     expect(calls[0]).toMatchObject({ method: 'POST', path: '/v1/expenses' })
-    expect(editor()).toMatchObject({ visible: false, busy: '', pendingAction: undefined, dirty: false })
+    // O aviso sai na mesma passada que fecha o editor: o React ainda pode estar aplicando o estado.
+    await waitFor(() =>
+      expect(editor()).toMatchObject({ visible: false, busy: '', pendingAction: undefined, dirty: false }),
+    )
   })
 
   it('perdida a resposta da criação, repete com o mesmo UUID e corpo, sem gerar outro lançamento', async () => {
