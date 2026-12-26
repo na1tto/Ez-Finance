@@ -9,8 +9,8 @@ import {
   type Mutation,
   type Saved,
 } from './mutation'
-import type { Confirmation, Editor } from './editorState'
-import { decide, deletion, isInvalid, prepareSubmission, readEditor } from './submission'
+import { inPanel, type Confirmation, type Editor } from './editorState'
+import { decide, deletion, prepareSubmission, readEditor } from './submission'
 import { useEditorDraft } from './useEditorDraft'
 import { useEditorFocus, type FocusTarget } from './useEditorFocus'
 import { useUnloadGuard } from './useUnloadGuard'
@@ -38,8 +38,8 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
   const { draft, dirty, setError, setSaved } = form
   const protectedDraft = dirty || Boolean(pending) || Boolean(busy) || guarded
   useUnloadGuard(protectedDraft)
-  const focus = useEditorFocus({ busy, editor, pending })
-  const { descriptionInput, verifyButton, nextFocus, createTrigger, originId } = focus
+  const focus = useEditorFocus({ busy, editor, pending, confirmation })
+  const { nextFocus, createTrigger, originId } = focus
 
   function resetEditor(focus: FocusTarget) {
     reading.current?.abort()
@@ -78,10 +78,12 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     if (flight.current || lifetime.aborted) return
     const decision = decide(action, editor, Boolean(pending), protectedDraft)
     if (decision === 'ignore') return
-    if (decision === 'focus-verify') verifyButton.current?.focus()
-    else if (decision === 'focus-form') descriptionInput.current?.focus()
-    else if (decision === 'confirm') setConfirmation(action)
-    else proceed(action)
+    if (decision === 'focus-verify') focus.elements.verifyButton.current?.focus()
+    else if (decision === 'focus-form') focus.elements.amountInput.current?.focus()
+    else if (decision === 'confirm') {
+      focus.beforeQuestion.current = document.activeElement
+      setConfirmation(action)
+    } else proceed(action)
   }
 
   function proceed(action: Confirmation) {
@@ -109,16 +111,16 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
   }
 
   function save(): keyof Draft | undefined {
-    if (flight.current || lifetime.aborted) return
+    if (flight.current || lifetime.aborted || confirmation) return
     if (pending) {
       if (pending.action === 'create') void run(pending)
       return
     }
     const result = prepareSubmission(editor, draft)
     if (!result) return
-    if (isInvalid(result)) {
-      setError(result)
-      return result.field
+    if (Array.isArray(result)) {
+      form.setInvalid(result)
+      return result[0]?.field
     }
     void run(result)
     return undefined
@@ -169,6 +171,7 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     dirty,
     saved: form.saved,
     error: form.error,
+    invalid: form.invalid,
     busy,
     visible,
     pendingAction: pending?.action,
@@ -190,9 +193,12 @@ export function useTransactionEditor({ token, lifetime, expire, signOut, onSaved
     verify: () => {
       if (pending && pending.action !== 'create') void run(pending, true)
     },
-    focus: { descriptionInput, formTitle: focus.formTitle, submitButton: focus.submitButton, verifyButton },
+    focus: focus.elements,
     confirmation,
-    cancelConfirmation: () => setConfirmation(null),
+    cancelConfirmation: () => {
+      if (inPanel(confirmation)) nextFocus.current = 'back'
+      setConfirmation(null)
+    },
     confirm: () => {
       if (!confirmation) return
       setConfirmation(null)

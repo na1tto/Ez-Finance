@@ -115,7 +115,7 @@ const pieces = [
     ],
   },
   {
-    files: ['src/ui/SheetDialog.tsx', 'src/finance/editor/ConfirmDialog.tsx', 'src/finance/shell/FinanceShell.tsx'],
+    files: ['src/ui/SheetDialog.tsx', 'src/finance/editor/ConfirmDialog.tsx'],
     rules: [
       {
         selector: "JSXOpeningElement[name.name='dialog']",

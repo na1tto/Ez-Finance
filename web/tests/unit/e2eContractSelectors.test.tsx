@@ -8,7 +8,10 @@ import { expense, monthly } from './support/fixtures'
 
 // As jornadas são .mjs sem tipos (fora do tsc): o módulo é carregado por caminho e tipado aqui.
 type Contract = {
-  ids: Record<'monthlyTitle' | 'ledgerTitle' | 'periodReadingTitle' | 'confirmedScope' | 'summaryCategory', string>
+  ids: Record<
+    'monthlyTitle' | 'ledgerTitle' | 'periodReadingTitle' | 'confirmedScope' | 'summaryCategory' | 'walletCategory',
+    string
+  >
   selectors: Record<
     | 'stage'
     | 'ledger'
@@ -25,9 +28,10 @@ type Contract = {
   >
   entrySelector: (id: string) => string
   categorySelector: (id: string) => string
+  categoryTile: (id: string) => string
 }
 const contractPath = '../e2e/selectors.mjs'
-const { ids, selectors, entrySelector, categorySelector } = (await import(contractPath)) as Contract
+const { ids, selectors, entrySelector, categorySelector, categoryTile } = (await import(contractPath)) as Contract
 
 // Contrato offline com as jornadas Playwright: se a UI perder um destes seletores,
 // o `make check` falha sem precisar de Docker nem do Supabase local.
@@ -85,7 +89,7 @@ describe('contrato de seletores das jornadas E2E', () => {
     render(<App />)
     await waitFor(() => found(entrySelector(item.id)))
     found(selectors.stage)
-    for (const id of [ids.monthlyTitle, ids.ledgerTitle, ids.confirmedScope, ids.summaryCategory]) found(`#${id}`)
+    for (const id of [ids.monthlyTitle, ids.ledgerTitle, ids.confirmedScope, ids.walletCategory]) found(`#${id}`)
     for (const selector of [
       selectors.ledger,
       selectors.ledgerRows,
@@ -100,14 +104,25 @@ describe('contrato de seletores das jornadas E2E', () => {
     // A leitura do período e o atalho por categoria ficam em Análises.
     const nav = within(screen.getAllByRole('navigation', { name: 'Navegação financeira' })[0] as HTMLElement)
     await userEvent.setup().click(nav.getByRole('button', { name: 'Análises' }))
-    for (const selector of [`#${ids.periodReadingTitle}`, categorySelector(item.categoryId)]) found(selector)
+    for (const selector of [`#${ids.periodReadingTitle}`, `#${ids.summaryCategory}`, categorySelector(item.categoryId)])
+      found(selector)
   })
 
-  it('o editor abre com #transaction-dialog', async () => {
+  it('o editor abre com #transaction-dialog e os campos que as jornadas medem e preenchem', async () => {
     session.signedIn = true
     serveFetch(call => (call.path.startsWith('/v1/monthly') ? json(200, monthly([])) : json(404, {})))
     render(<App />)
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Registrar' }))
     found(selectors.transactionDialog)
+    found(categoryTile('expense-food'))
+    for (const place of [
+      '#expense-amount',
+      '#expense-description',
+      '#expense-category',
+      '#expense-day',
+      '#expense-date',
+    ])
+      found(`${selectors.transactionDialog} [data-sheet-body] ${place}`)
+    found(`${selectors.transactionDialog} [name="date"]`)
   })
 })

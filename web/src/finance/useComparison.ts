@@ -1,31 +1,35 @@
 import { useEffect, useState } from 'react'
 import { ApiError, getMonthly } from './api'
 import { moveMonth, today } from './model/dates'
-import { compareMonths, type Comparison } from './model/summary'
+import { compareMonths } from './model/summary'
 import type { Monthly } from './model/transaction'
-import type { useMonthly } from './useMonthly'
+
+export type Comparison = {
+  /** Saldo do mês contra o do anterior, em uma frase. */
+  text: string
+  /** Quanto saiu no mês anterior inteiro. */
+  previousExpenseCents: number
+}
 
 // Quem folheia os meses não gasta uma segunda leitura por mês: a API limita leituras por pessoa.
 const pauseMs = 400
 
-// Lê o mês anterior depois que o recorte foi confirmado. É um complemento: uma falha aqui não vira erro
+// Lê o mês anterior depois que o mês foi confirmado. É um complemento: uma falha aqui não vira erro
 // da tela nem atrasa os totais. `undefined` = lendo; `null` = sem comparação.
 export function useComparison({
-  display,
+  data,
   enabled,
   token,
   lifetime,
   expire,
 }: {
-  display: ReturnType<typeof useMonthly>['display']
+  data: Monthly | undefined
   enabled: boolean
   token: string
   lifetime: AbortSignal
   expire: (token: string) => void
 }): Comparison | null | undefined {
   const [result, setResult] = useState<{ data: Monthly; comparison: Comparison | null }>()
-  const data = display?.data
-  const category = display?.query.category ?? ''
   const previous = data && data.month <= today().slice(0, 7) ? moveMonth(data.month, -1) : undefined
   const comparable = data !== undefined && previous !== undefined && previous !== data.month
   const settled = result !== undefined && result.data === data
@@ -35,9 +39,11 @@ export function useComparison({
     const controller = new AbortController()
     const signal = AbortSignal.any([lifetime, controller.signal])
     const pause = setTimeout(() => {
-      void getMonthly({ token, signal }, previous, category)
+      void getMonthly({ token, signal }, previous, '')
         .then(before => {
-          if (!signal.aborted) setResult({ data, comparison: compareMonths(data, before) })
+          if (signal.aborted) return
+          const previousExpenseCents = before.totals.expenseCents
+          setResult({ data, comparison: { text: compareMonths(data, before), previousExpenseCents } })
         })
         .catch((error: unknown) => {
           if (signal.aborted) return
@@ -49,7 +55,7 @@ export function useComparison({
       clearTimeout(pause)
       controller.abort()
     }
-  }, [enabled, comparable, settled, data, previous, category, token, lifetime, expire])
+  }, [enabled, comparable, settled, data, previous, token, lifetime, expire])
 
   if (!comparable) return null
   return settled ? result.comparison : undefined

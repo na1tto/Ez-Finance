@@ -130,7 +130,7 @@ export function useSession() {
       const { error } = await client.auth.signInWithPassword({ email: email.trim(), password })
       if (!error) return ''
       return error.code === 'invalid_credentials' || error.code === 'email_not_confirmed'
-        ? 'Não foi possível entrar. Confira o email e a senha da conta de teste.'
+        ? 'Não foi possível entrar. Confira o e-mail e a senha.'
         : 'O serviço de entrada está indisponível. Tente novamente.'
     },
     signUp,

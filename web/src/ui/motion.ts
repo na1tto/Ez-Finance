@@ -31,7 +31,11 @@ let stopHighlight = () => {}
 export function goTo(node: HTMLElement) {
   stopHighlight()
   const { top, height } = node.getBoundingClientRect()
-  const frame = node.closest('dialog')?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight, height: innerHeight }
+  // No painel de três partes só o meio rola, e na página a barra fixa do celular cobre o fim (`scroll-padding`):
+  // o que está atrás do cabeçalho, do rodapé ou da barra não conta como visível.
+  const area = node.closest('[data-sheet-body]') ?? node.closest('dialog')
+  const end = innerHeight - (Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0)
+  const frame = area?.getBoundingClientRect() ?? { top: 0, bottom: end, height: end }
   const visible = top >= frame.top && top + Math.min(height, enoughToSee) <= frame.bottom
   const smooth = !visible && matchMedia(motionAllowed).matches
 

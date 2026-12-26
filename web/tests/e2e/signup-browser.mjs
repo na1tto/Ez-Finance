@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
+import { signOut } from './selectors.mjs'
 
 const authOrigin = process.env.EZ_WEB_TEST_AUTH_ORIGIN ?? 'http://127.0.0.1:55321'
 process.env.VITE_SUPABASE_URL = authOrigin
@@ -226,7 +227,7 @@ try {
     // Mensagem nova entra aqui: é o que garante que ela cabe.
     const warnings = ['A revogação remota não foi confirmada.', 'O navegador não permitiu limpar o armazenamento.']
     const entering = [
-      'Não foi possível entrar. Confira o email e a senha da conta de teste.',
+      'Não foi possível entrar. Confira o e-mail e a senha.',
       'O serviço de entrada está indisponível. Tente novamente.',
       'Não foi possível verificar a sessão. Tente novamente.',
       ...['Sua sessão expirou. Entre novamente.', 'Entre novamente para continuar.'].flatMap(reason => [
@@ -466,7 +467,7 @@ try {
   await callback.getByLabel('E-mail', { exact: true }).fill(address)
   await callback.getByLabel('Senha', { exact: true }).fill(validPassword)
   await callback.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await callback.getByRole('heading', { name: 'Resumo mensal' }).waitFor()
+  await callback.getByRole('heading', { name: 'Carteira' }).waitFor()
   loginMode = 'failure'
   await waitForCalls(
     () => log.calls.some(call => call.phase === 'callback' && call.endpoint === 'GET /v1/monthly'),
@@ -571,7 +572,7 @@ try {
     await priorPage.getByLabel('E-mail', { exact: true }).fill('account-b@example.test')
     await priorPage.getByLabel('Senha', { exact: true }).fill('FixtureAccountB9!')
     await priorPage.getByRole('button', { name: 'Entrar', exact: true }).click()
-    await priorPage.getByRole('heading', { name: 'Resumo mensal' }).waitFor()
+    await priorPage.getByRole('heading', { name: 'Carteira' }).waitFor()
     await waitForCalls(
       () =>
         log.calls
@@ -632,7 +633,7 @@ try {
     )
 
     await priorPage.goto(origin)
-    await priorPage.getByRole('heading', { name: 'Resumo mensal' }).waitFor()
+    await priorPage.getByRole('heading', { name: 'Carteira' }).waitFor()
     assert.equal(
       log.calls.filter(call => call.phase === 'prior-session' && call.endpoint === 'POST /auth/v1/verify').length,
       verifiesBeforeCallback,
@@ -657,27 +658,24 @@ try {
       url.searchParams.set('preserve', 'fixture')
       history.replaceState(history.state, '', url)
     })
-    await priorPage.getByRole('button', { name: 'Lançamentos', exact: true }).click()
-    await priorPage.getByRole('heading', { name: 'Lançamentos', level: 1 }).waitFor()
-    assert.equal(new URL(priorPage.url()).searchParams.get('area'), 'lancamentos')
+    await priorPage.getByRole('button', { name: 'Configurações', exact: true }).click()
+    await priorPage.getByRole('heading', { name: 'Configurações', level: 1 }).waitFor()
+    assert.equal(new URL(priorPage.url()).searchParams.get('area'), 'configuracoes')
+    assert.equal(new URL(priorPage.url()).searchParams.get('preserve'), 'fixture')
     await priorPage.getByRole('button', { name: 'Registrar', exact: true }).click()
-    await priorPage.getByRole('heading', { name: 'Nova transação' }).waitFor()
+    await priorPage.getByRole('heading', { name: 'Novo lançamento' }).waitFor()
     await priorPage.getByLabel('Descrição', { exact: true }).fill('Draft only')
     const urlBeforeCancelledExit = priorPage.url()
     await priorPage.getByRole('button', { name: 'Sair', exact: true }).evaluate(button => button.click())
     await priorPage.getByRole('heading', { name: 'Sair da conta?' }).waitFor()
     await priorPage.getByRole('button', { name: 'Continuar editando', exact: true }).click()
     assert.equal(priorPage.url(), urlBeforeCancelledExit, 'Canceling logout must preserve the current URL.')
-    assert.equal(await priorPage.getByRole('heading', { name: 'Nova transação' }).count(), 1)
-    assert.equal(new URL(priorPage.url()).searchParams.get('area'), 'lancamentos')
+    assert.equal(await priorPage.getByRole('heading', { name: 'Novo lançamento' }).count(), 1)
+    assert.equal(new URL(priorPage.url()).searchParams.get('area'), 'configuracoes')
 
     await priorPage.getByRole('button', { name: 'Fechar', exact: true }).click()
-    await priorPage.getByRole('heading', { name: 'Descartar alterações?' }).waitFor()
-    await priorPage.getByRole('button', { name: 'Descartar alterações', exact: true }).click()
-    await priorPage.getByRole('button', { name: 'Configurações', exact: true }).click()
-    await priorPage.getByRole('heading', { name: 'Configurações', level: 1 }).waitFor()
-    assert.equal(new URL(priorPage.url()).searchParams.get('area'), 'configuracoes')
-    assert.equal(new URL(priorPage.url()).searchParams.get('preserve'), 'fixture')
+    await priorPage.getByRole('group', { name: 'Descartar o que você mudou?' }).waitFor()
+    await priorPage.getByRole('button', { name: 'Descartar', exact: true }).click()
     await priorPage.reload()
     await priorPage.getByRole('heading', { name: 'Configurações', level: 1 }).waitFor()
     assert.equal(
@@ -695,7 +693,7 @@ try {
       window.__financeTitleObserver.observe(document.body, { childList: true, characterData: true, subtree: true })
     })
     const appTimeOrigin = await priorPage.evaluate(() => performance.timeOrigin)
-    await priorPage.getByRole('button', { name: 'Sair', exact: true }).click()
+    await signOut(priorPage)
     await priorPage.getByRole('heading', { name: 'Bom te ver de novo' }).waitFor()
     assert.equal(
       new URL(priorPage.url()).searchParams.has('area'),
@@ -712,7 +710,7 @@ try {
     await priorPage.getByLabel('E-mail', { exact: true }).fill('account-b@example.test')
     await priorPage.getByLabel('Senha', { exact: true }).fill('FixtureAccountB9!')
     await priorPage.getByRole('button', { name: 'Entrar', exact: true }).click()
-    await priorPage.getByRole('heading', { name: 'Resumo mensal', level: 1 }).waitFor()
+    await priorPage.getByRole('heading', { name: 'Carteira', level: 1 }).waitFor()
     assert.equal(new URL(priorPage.url()).searchParams.has('area'), false)
     assert.equal(new URL(priorPage.url()).searchParams.get('preserve'), 'fixture')
     assert.equal(await priorPage.getByRole('heading', { name: 'Configurações', level: 1 }).count(), 0)
@@ -755,7 +753,7 @@ try {
     await unexpectedPage.getByLabel('Confirme a senha', { exact: true }).fill(validPassword)
     await unexpectedPage.getByRole('button', { name: 'Criar conta', exact: true }).click()
     await unexpectedPage.getByRole('alert').waitFor()
-    assert.equal(await unexpectedPage.getByRole('heading', { name: 'Resumo mensal' }).count(), 0)
+    assert.equal(await unexpectedPage.getByRole('heading', { name: 'Carteira' }).count(), 0)
     assert.equal(
       await unexpectedPage.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null),
       true,
@@ -766,7 +764,7 @@ try {
       false,
     )
     await unexpectedPage.reload()
-    assert.equal(await unexpectedPage.getByRole('heading', { name: 'Resumo mensal' }).count(), 0)
+    assert.equal(await unexpectedPage.getByRole('heading', { name: 'Carteira' }).count(), 0)
     assert.equal(await unexpectedPage.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null), true)
     assert.equal(
       log.calls.some(call => call.phase === 'unexpected-signup' && call.endpoint === 'GET /v1/monthly'),

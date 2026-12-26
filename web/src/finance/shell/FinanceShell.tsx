@@ -1,131 +1,104 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { primary, secondary, title as titleStyle } from '../../ui/classes'
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { Brand } from '../../ui/Brand'
+import { title as titleStyle } from '../../ui/classes'
 import { Icon } from '../../ui/Icon'
 import { destinations, Navigation, type FinanceView } from './Navigation'
 
 export type { FinanceView }
 
-const rail = 'border-e border-(--border-panel) bg-(--surface-raised) text-(--text-strong)'
+const compactQuery = '(width < 64rem)'
+
+function subscribeCompact(onChange: () => void) {
+  const query = matchMedia(compactQuery)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+
+const isCompact = () => matchMedia(compactQuery).matches
 
 export function FinanceShell({
   view,
-  email,
-  busy,
   select,
-  signOut,
-  editor,
   onRegister,
+  month,
   toolbar,
   children,
 }: {
   view: FinanceView
-  email?: string
-  busy: boolean
   select: (view: FinanceView) => void
-  signOut: () => void
-  editor: boolean
   onRegister: (trigger: HTMLButtonElement) => void
-  /** Controles do recorte, na linha do título (abaixo dela quando não cabem). */
+  /** Seletor de mês, alinhado à direita do título. */
+  month?: ReactNode
+  /** Seletor secundário do recorte (categoria), numa linha abaixo do título. */
   toolbar?: ReactNode
   children: ReactNode
 }) {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const dialog = useRef<HTMLDialogElement>(null)
+  const compact = useSyncExternalStore(subscribeCompact, isCompact, () => false)
   const title = useRef<HTMLHeadingElement>(null)
   const previousView = useRef(view)
 
-  useEffect(() => {
-    const wide = matchMedia('(min-width: 64rem)')
-    const closeWide = () => {
-      if (wide.matches) dialog.current?.close()
-    }
-    wide.addEventListener('change', closeWide)
-    return () => wide.removeEventListener('change', closeWide)
-  }, [])
   useEffect(() => {
     if (previousView.current === view) return
     previousView.current = view
     title.current?.focus()
   }, [view])
 
-  function navigate(next: FinanceView) {
-    dialog.current?.close()
-    select(next)
-  }
-
-  function leave() {
-    dialog.current?.close()
-    signOut()
-  }
+  const heading = (
+    <h1
+      ref={title}
+      id="monthly-title"
+      tabIndex={-1}
+      className={`w-fit max-w-full [overflow-wrap:anywhere] ${titleStyle}`}
+    >
+      {destinations[view].title}
+    </h1>
+  )
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]">
+    <div className="finance-shell mx-auto min-h-screen max-w-[85rem] lg:grid lg:grid-cols-[14.75rem_minmax(0,1fr)]">
       <a
         href="#monthly-title"
-        className="sr-only bg-(--surface-raised) p-3 font-bold text-(--text-link) focus:not-sr-only focus:absolute focus:z-10"
+        className="sr-only rounded-sm bg-(--surface-raised) p-3 font-bold text-(--text-link) focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
       >
         Pular para o conteúdo
       </a>
-      <aside className={`hidden self-start lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto ${rail}`}>
-        <Navigation view={view} email={email} select={navigate} />
-      </aside>
-      <dialog
-        ref={dialog}
-        id="finance-menu"
-        aria-label="Menu financeiro"
-        onClose={() => setMenuOpen(false)}
-        className={`m-0 ms-auto h-dvh max-h-none w-[min(18.75rem,calc(100%-1rem))] max-w-none overflow-y-auto overscroll-contain backdrop:bg-(--surface-backdrop) ${rail}`}
-      >
-        <Navigation view={view} email={email} select={navigate} close={() => dialog.current?.close()} signOut={leave} />
-      </dialog>
-      <div className="min-w-0">
-        <header className="border-b border-(--border-subtle) bg-(--surface-raised)">
-          <div className="mx-auto flex min-h-18 max-w-[75rem] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-(--page-gutter) py-3">
-            <div className="min-w-0 flex-1 basis-32 xl:flex-none xl:basis-auto">
-              <h1
-                ref={title}
-                id="monthly-title"
-                tabIndex={-1}
-                className={`w-fit max-w-full [overflow-wrap:anywhere] ${titleStyle}`}
-              >
-                {destinations[view].title}
-              </h1>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 xl:order-last">
-              {editor && (
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  onClick={event => onRegister(event.currentTarget)}
-                  className={`inline-flex items-center justify-center gap-2 max-sm:w-11 max-sm:px-0! ${primary}`}
-                >
-                  <Icon name="plus" className="size-4" />
-                  <span className="max-sm:sr-only">Registrar</span>
-                </button>
-              )}
-              <button type="button" className={`max-sm:hidden ${secondary}`} disabled={busy} onClick={signOut}>
-                Sair
-              </button>
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                aria-expanded={menuOpen}
-                aria-controls="finance-menu"
-                aria-label="Abrir navegação"
-                onClick={() => {
-                  dialog.current?.showModal()
-                  setMenuOpen(true)
-                }}
-                className={`${secondary} grid w-11 place-items-center px-0! lg:hidden`}
-              >
-                <Icon name="menu" />
-              </button>
-            </div>
-            {toolbar && <div className="min-w-0 basis-full xl:flex-1 xl:basis-0">{toolbar}</div>}
-          </div>
+      {compact ? (
+        <header className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
+          <Brand />
+          <button
+            type="button"
+            aria-current={view === 'settings' ? 'page' : undefined}
+            onClick={() => select('settings')}
+            className="control-motion shell-nav-item grid size-11 shrink-0 place-items-center rounded-sm text-(--text-muted) hover:text-(--text-strong) aria-[current=page]:bg-(--surface-raised) aria-[current=page]:text-(--icon-accent)"
+          >
+            <Icon name="settings" className="size-5" />
+            <span className="sr-only">Configurações</span>
+          </button>
         </header>
-        <div className="mx-auto grid max-w-[75rem] gap-6 px-(--page-gutter) py-6 lg:py-6">{children}</div>
+      ) : (
+        <aside className="sticky top-0 flex h-screen flex-col overflow-y-auto py-6 ps-4 pe-2">
+          <div className="px-2 pb-6">
+            <Brand />
+          </div>
+          <Navigation view={view} compact={false} select={select} onRegister={onRegister} />
+        </aside>
+      )}
+      <div className="shell-main min-w-0 px-3 pt-2 lg:px-6 lg:pt-6 lg:pb-8">
+        {compact ? (
+          <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3 px-1 max-[376px]:flex-col max-[376px]:items-start">
+            {heading}
+            {month}
+          </div>
+        ) : (
+          <header className="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-3">
+            {heading}
+            {month}
+          </header>
+        )}
+        {toolbar ? <div className="mb-4 empty:hidden">{toolbar}</div> : null}
+        <div className="grid gap-6">{children}</div>
       </div>
+      {compact ? <Navigation view={view} compact select={select} onRegister={onRegister} /> : null}
     </div>
   )
 }

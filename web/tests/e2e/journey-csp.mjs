@@ -1,6 +1,6 @@
 // Jornadas de CSP num servidor já no ar, sem stack nem contas: Auth e /v1 são interceptados.
 import assert from 'node:assert/strict'
-import { selectors } from './selectors.mjs'
+import { amountField, chooseCategory, selectors } from './selectors.mjs'
 
 const json = (route, status, body) =>
   route.fulfill({ status, json: body, headers: { 'access-control-allow-origin': '*' } })
@@ -148,13 +148,14 @@ export function browseFinanceCspJourney(browser, origin) {
 
     // Uma faixa sem movimento tem 0% de propósito; as demais precisam aparecer.
     const checkBars = async (area, minimum) => {
-      const bars = await page
-        .locator('[style*="%"]')
-        .evaluateAll(nodes =>
-          nodes
-            .filter(node => !/: 0%/.test(node.getAttribute('style')))
-            .map(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height })),
-        )
+      // As barras da Carteira crescem ao aparecer: mede a largura final.
+      await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished)))
+      const bars = await page.locator('[style*="%"]').evaluateAll(nodes =>
+        nodes
+          // Variável, como a largura de partida da animação, não é o tamanho da barra.
+          .filter(node => !/(?:^|;\s*)(?!--)[\w-]+: 0%/.test(node.getAttribute('style')))
+          .map(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height })),
+      )
       assert(bars.length >= minimum, `${area}: ${bars.length} barras com valor, esperadas ao menos ${minimum}.`)
       assert(
         bars.every(bar => bar.width > 0 && bar.height > 0),
@@ -179,14 +180,14 @@ export function browseFinanceCspJourney(browser, origin) {
       saved.map(item => item.limitCents),
       [50000],
     )
-    await open('/', page.getByRole('heading', { name: 'Maiores despesas' }))
+    await open('/', page.getByRole('heading', { name: 'Maiores gastos' }))
     await checkBars('Carteira', 2)
 
     await button('Registrar').click()
     const dialog = page.locator(selectors.transactionDialog)
     await dialog.getByLabel('Descrição', { exact: true }).fill('Fixture de CSP')
-    await dialog.getByLabel('Valor (R$)', { exact: true }).fill('1234')
-    await dialog.getByLabel('Categoria', { exact: true }).selectOption('expense-food')
+    await amountField(page).fill('1234')
+    await chooseCategory(page, 'expense-food')
     await dialog.getByRole('button', { name: 'Salvar despesa', exact: true }).click()
     const countdown = page.locator('.toast-countdown')
     await countdown.waitFor()

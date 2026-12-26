@@ -9,11 +9,9 @@ import { media } from '../setup'
 type Display = Parameters<typeof useBalanceCount>[0]['display']
 
 const display = (balanceCents: number, category: '' | 'expense-food' = ''): Display => {
-  const data = monthly([])
-  return {
-    query: { month: data.month, category, revision: 0 },
-    data: { ...data, totals: { incomeCents: Math.max(balanceCents, 0), expenseCents: 0, balanceCents } },
-  }
+  const month = monthly([])
+  const data = { ...month, totals: { incomeCents: Math.max(balanceCents, 0), expenseCents: 0, balanceCents } }
+  return { query: { month: month.month, category }, data, whole: data }
 }
 
 let frames: FrameRequestCallback[] = []
@@ -27,6 +25,8 @@ function setup(initial: { display: Display; failed?: boolean; view?: FinanceView
   const surface = document.createElement('div')
   surface.className = 'balance-surface'
   const visual = document.createElement('span')
+  // As três partes de `Amount`: moeda, inteiro e centavos.
+  visual.append(...[1, 2, 3].map(() => document.createElement('span')))
   surface.append(visual)
   const visualRef = { current: visual }
   const hook = renderHook(
@@ -51,7 +51,7 @@ describe('useBalanceCount', () => {
     expect(visual.textContent).toBe(money(0))
     expect(visual.dataset.counting).toBe('true')
     expect(surface.dataset.balanceTone).toBe('zero')
-    expect(hook.result.current.current).toBe(first)
+    expect(hook.result.current.current).toBe(first?.whole)
 
     runFrame(150)
     expect(visual.textContent).not.toBe(money(0))
@@ -70,13 +70,34 @@ describe('useBalanceCount', () => {
     expect(visual.textContent).toBe(money(7000))
   })
 
-  it('em outro recorte, não conta: o valor aparece direto', () => {
-    const { hook } = setup({ display: display(5000) })
+  it('em Análises, outro recorte não conta: o valor aparece direto', () => {
+    const { hook } = setup({ display: display(5000), view: 'analytics' })
     runFrame(10000)
     const other = display(100, 'expense-food')
-    hook.rerender({ display: other, failed: false, view: 'wallet' })
+    hook.rerender({ display: other, failed: false, view: 'analytics' })
     expect(frames).toHaveLength(0)
-    expect(hook.result.current.current).not.toBe(other)
+    expect(hook.result.current.current).not.toBe(other?.data)
+  })
+
+  it('na Carteira, escolher categoria não mexe na contagem e outro mês conta do saldo anterior', () => {
+    const first = display(5000)
+    const { hook, visual } = setup({ display: first })
+    runFrame(100)
+    const midway = visual.textContent
+    const food = first && { ...first, query: { ...first.query, category: 'expense-food' as const }, data: monthly([]) }
+    hook.rerender({ display: food, failed: false, view: 'wallet' })
+    expect(visual.textContent).toBe(midway)
+    expect(visual.dataset.counting).toBe('true')
+    runFrame(10000)
+    const next = display(-700)
+    hook.rerender({
+      display: next && { ...next, query: { ...next.query, month: '2026-11' } },
+      failed: false,
+      view: 'wallet',
+    })
+    expect(visual.textContent).toBe(money(5000))
+    runFrame(10000)
+    expect(visual.textContent).toBe(money(-700))
   })
 
   it('variação de até 10 centavos avança de um em um', () => {

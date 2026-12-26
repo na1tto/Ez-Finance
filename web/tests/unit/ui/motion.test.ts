@@ -127,4 +127,14 @@ describe('rolagem do goTo', () => {
     goTo(node)
     expect(scroll).toHaveBeenCalledOnce()
   })
+
+  it('desconta o scroll-padding inferior para o destino não ficar atrás da barra fixa', () => {
+    document.documentElement.style.scrollPaddingBottom = '104px'
+    try {
+      goTo(place('alvo', 680, 40))
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'center', behavior: 'instant' })
+    } finally {
+      document.documentElement.style.scrollPaddingBottom = ''
+    }
+  })
 })

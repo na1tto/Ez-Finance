@@ -1,93 +1,65 @@
-import type { Category } from '../model/categories'
+import type { ReactNode } from 'react'
+import { dayHeading } from '../model/dates'
 import type { Item } from '../model/transaction'
-import { ledgerColumns, panel, subtitle } from '../../ui/classes'
-import { Icon } from '../../ui/Icon'
-import { ReceiptArt } from '../../ui/ReceiptArt'
+import { panel, subtitle } from '../../ui/classes'
 import { EntryRow } from './EntryRow'
 
-const formLink = 'inline-flex min-h-11 items-center rounded-xs type-ui font-bold text-(--text-accent)'
+// Daqui em diante a linha só é desenhada quando chega perto da tela: a lista pode ter centenas.
+const drawnAtOnce = 24
 
+// Lançamentos por dia, na ordem em que a API manda (do mais novo ao mais antigo).
 export function Ledger({
+  title,
+  actions,
+  notice,
   items,
-  category,
-  wallet,
-  failed,
+  empty,
+  stale,
   open,
   locked,
-  register,
 }: {
+  title: string
+  /** Ao lado do título. */
+  actions?: ReactNode
+  notice?: ReactNode
   items: Item[]
-  category: Category | ''
-  wallet: boolean
-  failed: boolean
+  /** No lugar da lista quando não há lançamento. */
+  empty: ReactNode
+  /** Dado de uma leitura anterior: as linhas não abrem o lançamento. */
+  stale: boolean
   open: (id: string) => void
   locked: boolean
-  register: (trigger: HTMLButtonElement) => void
 }) {
+  const days = new Map<string, { item: Item; far: boolean }[]>()
+  items.forEach((item, index) => {
+    const row = { item, far: index >= drawnAtOnce }
+    const day = days.get(item.occurredOn)
+    if (day) day.push(row)
+    else days.set(item.occurredOn, [row])
+  })
   return (
-    <div className={`ledger min-w-0 p-4 ${panel}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-3">
-          <h2 id="ledger-title" tabIndex={-1} className={subtitle}>
-            {wallet ? 'Lançamentos do período' : 'Histórico do período'}
-          </h2>
-          {items.length ? (
-            <p className="type-ui text-(--text-muted)">
-              {items.length === 1 ? '1 lançamento' : `${items.length} lançamentos`}
-            </p>
-          ) : null}
-        </div>
-        {!wallet ? (
-          <span className="inline-flex items-center gap-2 rounded-lg border border-(--border-subtle) px-3 py-2 type-micro font-bold text-(--text-muted)">
-            <Icon name="export" className="size-4" /> Exportação em breve
-          </span>
-        ) : null}
+    <section aria-labelledby="ledger-title" className={`ledger min-w-0 p-4 lg:px-6 ${panel}`}>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+        <h2 id="ledger-title" tabIndex={-1} className={subtitle}>
+          {title}
+        </h2>
+        {actions}
       </div>
-      {items.length ? (
-        <>
-          <div
-            aria-hidden="true"
-            className={`mt-2 hidden gap-x-3 border-b border-(--border-panel) px-2 py-2 type-micro font-semibold text-(--text-muted) lg:grid ${ledgerColumns}`}
-          >
-            <span>Data</span>
-            <span>Descrição</span>
-            <span>Categoria</span>
-            <span className="text-right">Valor</span>
-          </div>
-          <ul
-            className="mt-3 divide-y divide-(--border-subtle) border-t border-(--border-subtle) lg:mt-0 lg:border-t-0"
-            role="list"
-          >
-            {items.map(item => (
-              <EntryRow key={item.id} item={item} open={open} locked={locked} />
-            ))}
-          </ul>
-        </>
-      ) : (
-        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-(--surface-tint) p-4">
-          {!category && <ReceiptArt className="h-20 w-26 text-(--text-accent)" />}
-          <div>
-            <p className="type-ui font-bold">
-              {category ? 'Nenhum lançamento para este filtro.' : 'Nenhum lançamento neste mês.'}
-            </p>
-            {!failed && !category && (
-              <>
-                <p className="mt-1 type-ui text-(--text-body)">
-                  Registre uma receita ou despesa para começar o extrato.
-                </p>
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  className={formLink}
-                  onClick={event => register(event.currentTarget)}
-                >
-                  Ir para o formulário
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+      {notice}
+      {items.length
+        ? [...days].map(([day, rows]) => (
+            <section key={day} aria-labelledby={`day-${day}`} className="mt-3 first-of-type:mt-1">
+              <h3 id={`day-${day}`} className="type-ui font-semibold text-(--text-muted)">
+                {dayHeading(day)}
+              </h3>
+              <ul role="list" className="mt-1">
+                {rows.map(({ item, far }) => (
+                  <EntryRow key={item.id} item={item} far={far} stale={stale} open={open} locked={locked} />
+                ))}
+              </ul>
+            </section>
+          ))
+        : empty}
+    </section>
   )
 }

@@ -118,7 +118,7 @@ async function submitSignup(context, email, phase) {
   await page.getByLabel('Confirme a senha', { exact: true }).fill('Aa1!bcde')
   await page.getByRole('button', { name: 'Criar conta', exact: true }).click()
   await page.getByRole('heading', { name: 'Verifique seu e-mail' }).waitFor()
-  assert.equal(await page.getByRole('heading', { name: 'Resumo mensal' }).count(), 0)
+  assert.equal(await page.getByRole('heading', { name: 'Carteira' }).count(), 0)
   return page
 }
 
@@ -172,7 +172,7 @@ try {
       await callbackPage.getByLabel('E-mail', { exact: true }).fill(validEmail)
       await callbackPage.getByLabel('Senha', { exact: true }).fill('Aa1!bcde')
       await callbackPage.getByRole('button', { name: 'Entrar', exact: true }).click()
-      await callbackPage.getByRole('heading', { name: 'Resumo mensal' }).waitFor()
+      await callbackPage.getByRole('heading', { name: 'Carteira' }).waitFor()
       const monthlyResponseResult = await monthlyResponse
       assert.equal(monthlyResponseResult.status(), 200)
       assert(
@@ -188,7 +188,7 @@ try {
         await replayPage.getByRole('button', { name: 'Confirmar e-mail' }).click()
         await replayPage.getByRole('alert').waitFor()
         assert.equal(
-          await replayPage.getByRole('heading', { name: 'Resumo mensal' }).count(),
+          await replayPage.getByRole('heading', { name: 'Carteira' }).count(),
           0,
           'A real replayed link must not grant financial access.',
         )
@@ -209,7 +209,7 @@ try {
     await expiredPage.getByRole('button', { name: 'Confirmar e-mail' }).click()
     await expiredPage.getByRole('alert').waitFor()
     assert.equal(
-      await expiredPage.getByRole('heading', { name: 'Resumo mensal' }).count(),
+      await expiredPage.getByRole('heading', { name: 'Carteira' }).count(),
       0,
       'Expired email token must not grant financial access.',
     )

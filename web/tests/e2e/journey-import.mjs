@@ -94,17 +94,10 @@ export async function browseImportJourney(browser, [a]) {
   const openImport = async () => {
     await button('Registrar').click()
     await dialog.waitFor()
-    assert.equal(
-      await dialog.getByRole('radio', { name: 'Manual', exact: true }).isChecked(),
-      true,
-      'Aba "Manual" deve iniciar selecionada ao abrir o diálogo de registro.',
-    )
-    await dialog.locator('label').filter({ hasText: 'Importar extrato' }).click()
-    assert.equal(
-      await dialog.getByRole('radio', { name: 'Importar extrato', exact: true }).isChecked(),
-      true,
-      'Aba "Importar extrato" deve ficar selecionada após o clique.',
-    )
+    await dialog.getByRole('heading', { name: 'Novo lançamento', exact: true }).waitFor()
+    await dialog.getByRole('button', { name: 'Importar extrato', exact: true }).click()
+    await dialog.getByRole('heading', { name: 'Importar extrato', exact: true }).waitFor()
+    await dialog.getByRole('button', { name: 'Digitar lançamento', exact: true }).waitFor()
   }
 
   // 1) Prévia: três linhas, a de amanhã bloqueada e fora da contagem.
@@ -175,9 +168,9 @@ export async function browseImportJourney(browser, [a]) {
   await empty.waitFor()
   assert.equal(await empty.isDisabled(), true, 'Botão "Importar 0 lançamentos" deve ficar desabilitado.')
   await button('Fechar').click()
-  const discard = page.getByRole('dialog', { name: 'Descartar alterações?' })
+  const discard = dialog.getByRole('group', { name: /^A prévia do extrato será descartada\./ })
   await discard.waitFor()
-  await discard.getByRole('button', { name: 'Descartar alterações', exact: true }).click()
+  await discard.getByRole('button', { name: 'Descartar', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
   assert.equal(writes.length, 2, 'Reenviar o mesmo extrato não grava de novo.')
   await totals(income0 + 10000, expense0 + 1234)

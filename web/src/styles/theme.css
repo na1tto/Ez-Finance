@@ -49,9 +49,13 @@
   --surface-accent: var(--raw-green-600);
   --surface-accent-hover: var(--raw-green-900);
   --surface-hero: var(--raw-lilac-300);
+  --surface-hero-raised: color-mix(in srgb, var(--raw-neutral-0) 55%, var(--raw-lilac-300));
+  --surface-hero-control: color-mix(in srgb, var(--raw-neutral-0) 80%, var(--raw-lilac-300));
   --surface-info: var(--raw-lilac-200);
   --surface-success: var(--raw-green-900);
+  --surface-income: color-mix(in srgb, var(--raw-green-600) 13%, var(--raw-neutral-0));
   --surface-danger: var(--raw-red-50);
+  --surface-danger-tint: color-mix(in srgb, var(--raw-red-600) 14%, var(--raw-neutral-0));
   --surface-danger-strong: var(--raw-red-600);
   --surface-danger-strong-hover: var(--raw-red-700);
   --surface-backdrop: var(--raw-veil);
@@ -223,6 +227,16 @@
   box-shadow: var(--shadow-pill);
 }
 
+/* Altura mínima do bloco de categoria no formulário de lançamento; em tela baixa ele encolhe. */
+.stage {
+  --form-tile: 3rem;
+}
+@media (height <= 45rem) {
+  .stage {
+    --form-tile: 2.75rem;
+  }
+}
+
 .stage :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
@@ -240,6 +254,21 @@
 }
 .stage .balance-surface:is([data-balance='negative']:not([data-balance-tone]), [data-balance-tone='negative']) {
   --balance-ink: var(--text-hero-danger);
+}
+/*
+ * Bloco lilás da Carteira: a altura do conteúdo comum (cinco maiores gastos) fica reservada, para a leitura que
+ * chega não empurrar a lista.
+ */
+@media (width >= 64rem) {
+  .stage .wallet-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26.875rem);
+    min-height: 21rem;
+  }
+}
+@media (width < 64rem) {
+  .stage .wallet-hero-loading {
+    min-height: 31rem;
+  }
 }
 /* O logo tem medidas próprias, fora da escala do restante da interface. */
 .stage .brand {
@@ -268,6 +297,27 @@
   box-shadow: inset 0 0 0 2px currentColor;
 }
 
+/* Casca do app: sombras, espaço da barra fixa em telas estreitas e rótulo da barra. */
+.stage .shell-nav-item[aria-current='page'] {
+  box-shadow: var(--shadow-card);
+}
+.stage .shell-dock {
+  box-shadow: var(--shadow-auth);
+}
+/* Em 376 px cada coluna da barra tem ~70 px; type-micro (13 px) quebra "Planejamento" e "Lançamentos". */
+.stage .shell-dock-label {
+  font-size: 0.6875rem;
+  line-height: 1.1;
+}
+@media (width < 64rem) {
+  html:has(.finance-shell) {
+    scroll-padding-bottom: 6.5rem;
+  }
+  .stage .shell-main {
+    padding-bottom: 6.5rem;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .stage {
     --ease-editorial: cubic-bezier(0.2, 0.65, 0.3, 1);
@@ -285,9 +335,6 @@
   }
   .stage dialog[open] {
     animation: editor-dialog-in 180ms var(--ease-editorial);
-  }
-  .stage #finance-menu[open] {
-    animation: editor-menu-in 180ms var(--ease-editorial);
   }
   .stage dialog[open]::backdrop {
     animation: editorial-backdrop 180ms ease-out;
@@ -321,12 +368,6 @@
   from {
     opacity: 0.9;
     transform: translateY(4px);
-  }
-}
-@keyframes editor-menu-in {
-  from {
-    opacity: 0.9;
-    transform: translateX(10px);
   }
 }
 @keyframes editorial-backdrop {
