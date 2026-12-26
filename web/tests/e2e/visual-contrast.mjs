@@ -42,6 +42,17 @@ try {
     // O traço do limite não contrasta com budget-over: ele se destaca por ser mais alto que a barra.
     ['budget-used-stroke budget-over budget-limit', 'surface-raised surface-hover budget-used', 3],
     ['budget-limit', 'budget-track', 3],
+    // Ícone de categoria: cada cor sobre o próprio fundo claro.
+    ['category-food', 'category-food-tint', 3],
+    ['category-transport', 'category-transport-tint', 3],
+    ['category-leisure', 'category-leisure-tint', 3],
+    ['category-health', 'category-health-tint', 3],
+    ['category-education', 'category-education-tint', 3],
+    ['category-other', 'category-other-tint', 3],
+    ['category-salary', 'category-salary-tint', 3],
+    ['category-extra', 'category-extra-tint', 3],
+    ['category-yield', 'category-yield-tint', 3],
+    ['category-income', 'category-income-tint', 3],
   ]
   const rows = await page.evaluate(groups => {
     const sample = document.querySelector('.stage').appendChild(document.createElement('span'))

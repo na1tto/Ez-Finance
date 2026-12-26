@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type SubmitEvent } from 'react'
+import { CategoryIcon } from '../../ui/CategoryIcon'
 import {
   destructiveOutline,
   feedback,
@@ -45,9 +46,12 @@ export function LimitDialog({
 
   return (
     <SheetDialog open labelledBy="limit-title" locked={sending} dismiss={cancel} className="sm:max-w-md">
-      <h2 id="limit-title" ref={title} tabIndex={-1} className={subtitle}>
-        Limite de {categories[categoryId]}
-      </h2>
+      <div className="flex items-center gap-3">
+        <CategoryIcon category={categoryId} />
+        <h2 id="limit-title" ref={title} tabIndex={-1} className={`min-w-0 ${subtitle}`}>
+          Limite de {categories[categoryId]}
+        </h2>
+      </div>
       <form className={`mt-4 ${fields}`} onSubmit={submit} autoComplete="off" noValidate aria-busy={sending}>
         {error && !error.inField ? (
           <p className={feedback} role="alert">

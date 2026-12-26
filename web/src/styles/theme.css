@@ -94,6 +94,42 @@
   --page-gutter: clamp(1rem, 3.3vw, 2rem);
 }
 
+/*
+ * Categorias (ui/CategoryIcon.tsx): valores crus e papéis no mesmo bloco, para uma categoria nova entrar em um
+ * lugar só. `-tint` é o fundo do ícone: 14% da cor sobre branco.
+ */
+.stage {
+  --raw-orange-600: #e1550b;
+  --raw-cobalt-600: #1f55d8;
+  --raw-pink-500: #dc4797;
+  --raw-teal-700: #04756f;
+  --raw-purple-500: #a566f5;
+  --raw-emerald-600: #0c8a55;
+  --raw-olive-600: #5a7d00;
+
+  --category-food: var(--raw-orange-600);
+  --category-transport: var(--raw-cobalt-600);
+  --category-leisure: var(--raw-pink-500);
+  --category-health: var(--raw-teal-700);
+  --category-education: var(--raw-purple-500);
+  --category-other: var(--raw-green-600);
+  --category-salary: var(--raw-emerald-600);
+  --category-extra: var(--raw-olive-600);
+  --category-yield: var(--raw-teal-700);
+  --category-income: var(--raw-emerald-600);
+
+  --category-food-tint: color-mix(in srgb, var(--raw-orange-600) 14%, var(--raw-neutral-0));
+  --category-transport-tint: color-mix(in srgb, var(--raw-cobalt-600) 14%, var(--raw-neutral-0));
+  --category-leisure-tint: color-mix(in srgb, var(--raw-pink-500) 14%, var(--raw-neutral-0));
+  --category-health-tint: color-mix(in srgb, var(--raw-teal-700) 14%, var(--raw-neutral-0));
+  --category-education-tint: color-mix(in srgb, var(--raw-purple-500) 14%, var(--raw-neutral-0));
+  --category-other-tint: color-mix(in srgb, var(--raw-green-600) 14%, var(--raw-neutral-0));
+  --category-salary-tint: color-mix(in srgb, var(--raw-emerald-600) 14%, var(--raw-neutral-0));
+  --category-extra-tint: color-mix(in srgb, var(--raw-olive-600) 14%, var(--raw-neutral-0));
+  --category-yield-tint: color-mix(in srgb, var(--raw-teal-700) 14%, var(--raw-neutral-0));
+  --category-income-tint: color-mix(in srgb, var(--raw-emerald-600) 14%, var(--raw-neutral-0));
+}
+
 .stage .auth-brand {
   view-transition-name: auth-brand;
 }
