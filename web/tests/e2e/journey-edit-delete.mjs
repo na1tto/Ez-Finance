@@ -110,8 +110,8 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   invalidArea.searchParams.set('origem', 'teste')
   await page.goto(invalidArea.href)
   await page.getByRole('heading', { level: 1, name: 'Resumo mensal' }).waitFor()
-  await button('Cartões').press('Enter')
-  assert.equal(new URL(page.url()).searchParams.get('area'), 'cartoes')
+  await button('Planejamento').press('Enter')
+  assert.equal(new URL(page.url()).searchParams.get('area'), 'planejamento')
   await button('Carteira').press('Enter')
   assert.equal(new URL(page.url()).searchParams.get('area'), null)
   assert.equal(new URL(page.url()).searchParams.get('origem'), 'teste')
@@ -150,6 +150,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const scopes = []
   for (let i = 0; i < 3; i++) scopes.push((await waitMonthly(() => button('Mês anterior').click())).month)
   const [, movedMonth, activeMonth] = scopes
+  const noLimits = page.getByRole('heading', { name: 'Nenhum limite neste mês', exact: true })
   await text('Nenhum lançamento neste mês.').waitFor()
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
   assert(await page.locator('.ledger svg[viewBox="0 0 104 80"]').isVisible())
@@ -311,14 +312,19 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     assert(samples.length > 1, 'O saldo precisa exibir valores intermediários.')
     assert.equal(clean(await animatedBalance.textContent()), to)
   }
-  await button('Cartões').press('Enter')
-  await text('Nenhum cartão conectado').waitFor()
+  assert.equal((await motions('editorial-reveal')).length, 1, 'Só o resumo recuperado deve ter animado até aqui.')
+  await button('Planejamento').press('Enter')
+  await noLimits.waitFor()
+  // Planejamento anima a própria entrada: conta aqui, para provar que voltar à Carteira não anima mais nada.
+  await page.waitForFunction(
+    () => window.editorialMotion.filter(event => event.name === 'editorial-reveal').length === 2,
+  )
   await recordBalanceCount()
   await button('Carteira').press('Enter')
   await row(expenseName).waitFor()
   await expectBalanceCount('R$ 0,00', '-R$ 35,90')
   await frames()
-  assert.equal((await motions('editorial-reveal')).length, 1, 'Voltar sem consultar não deve reanimar o resumo.')
+  assert.equal((await motions('editorial-reveal')).length, 2, 'Voltar sem consultar não deve reanimar o resumo.')
   assert.equal((await motions('editorial-saved')).length, 1, 'Voltar não deve reanimar a linha salva.')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   try {
@@ -329,7 +335,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     assert.equal(await chevron.evaluate(el => getComputedStyle(el).transitionDuration), '0s')
     assert(await explanation.evaluate(el => el === document.activeElement))
     await frames()
-    assert.equal((await motions('editorial-reveal')).length, 1)
+    assert.equal((await motions('editorial-reveal')).length, 2)
     assert.equal((await motions('editorial-explanation')).length, 0)
     await explanation.press('Space')
     await waitMonthly(() => field('Categoria do resumo').selectOption(''))
@@ -507,7 +513,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await expectBalanceCount('-R$ 35,90', 'R$ 84,60')
   await expectBalanceColors()
   console.log('OK E2 editorial: nova transação conta do saldo anterior ao confirmado e interpola a cor ao cruzar zero.')
-  await button('Cartões').press('Enter')
+  await button('Planejamento').press('Enter')
   assert(await incomeToast.isVisible(), 'Trocar de tela não deve desmontar o aviso antes do prazo.')
   await page.waitForFunction(() => {
     const bar = document.querySelector('.toast-countdown')
@@ -524,10 +530,10 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   )
 
   await runWalletPilotJourney(page, screenshots, expense, origin)
-  await button('Cartões').press('Enter')
-  await text('Nenhum cartão conectado').waitFor()
+  await button('Planejamento').press('Enter')
+  await noLimits.waitFor()
   await recordBalanceCount()
-  await button('Ver fluxo de caixa').press('Enter')
+  await button('Análises').press('Enter')
   const foodLink = button('Ver lançamentos de Alimentação')
   await foodLink.waitFor()
   assert.equal(new URL(page.url()).searchParams.get('area'), 'analises')
@@ -559,7 +565,9 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await page.waitForFunction(() => document.activeElement.id === 'category-expense-food')
   assert.equal(await field('Categoria do resumo').inputValue(), '')
   await button('Carteira').press('Enter')
-  console.log('OK E2 editorial: Cartões → Análises → Lançamentos, descarte confirmado, recorte e foco restaurados.')
+  console.log(
+    'OK E2 editorial: Planejamento → Análises → Lançamentos, descarte confirmado, recorte e foco restaurados.',
+  )
 
   await page.locator('[data-counting]').waitFor({ state: 'hidden' })
   await openEntry(expenseName)

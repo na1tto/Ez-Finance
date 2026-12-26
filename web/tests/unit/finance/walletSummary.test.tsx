@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FinanceScreen } from '../../../src/finance/FinanceScreen'
 import { moveMonth, today } from '../../../src/finance/model/dates'
 import { expense, income, monthly } from '../support/fixtures'
@@ -42,26 +42,41 @@ const notes = () =>
 describe('Carteira', () => {
   beforeEach(() => window.history.replaceState(null, '', '/'))
 
-  it('mostra os totais sem esperar a comparação e depois a completa', async () => {
-    const { calls } = setup()
-    await screen.findByRole('button', { name: 'Almoço' })
-    await waitFor(() => expect(notes()).toHaveLength(3))
-    expect(notes()[2]).toMatch(/^R\$ 14,10 a menos que /)
-    expect(calls.map(call => call.path)).toEqual([`/v1/monthly?month=${month}`, `/v1/monthly?month=${previous}`])
-  })
+  // A comparação sai 400 ms depois do resumo. O relógio é do teste: com o real, uma máquina lenta passava da pausa.
+  describe('pausa antes da comparação', () => {
+    beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+    afterEach(() => void vi.useRealTimers())
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
-  it('folhear os meses não lê a comparação dos que ficaram para trás', async () => {
-    const user = userEvent.setup()
-    const { calls } = setup()
-    const settled = () => waitFor(() => expect(document.querySelector('[data-comparison="pending"]')).toBeTruthy())
-    await settled()
-    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
-    await settled()
-    await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
-    await waitFor(() => expect(notes()).toHaveLength(3))
-    const before = moveMonth(previous, -1)
-    const months = [month, previous, before, moveMonth(before, -1)]
-    expect(calls.map(call => call.path)).toEqual(months.map(asked => `/v1/monthly?month=${asked}`))
+    it('mostra os totais sem esperar a comparação e depois a completa', async () => {
+      const { calls } = setup()
+      await wait(0)
+      expect(screen.getByRole('button', { name: 'Almoço' })).toBeTruthy()
+      expect(notes()).toHaveLength(0)
+      await wait(400)
+      expect(notes()).toHaveLength(3)
+      expect(notes()[2]).toMatch(/^R\$ 14,10 a menos que /)
+      expect(calls.map(call => call.path)).toEqual([`/v1/monthly?month=${month}`, `/v1/monthly?month=${previous}`])
+    })
+
+    it('folhear os meses não lê a comparação dos que ficaram para trás', async () => {
+      const { calls } = setup()
+      const settled = async () => {
+        await wait(0)
+        await wait(399)
+        expect(document.querySelector('[data-comparison="pending"]')).toBeTruthy()
+      }
+      await settled()
+      fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+      await settled()
+      fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+      await wait(0)
+      await wait(400)
+      expect(notes()).toHaveLength(3)
+      const before = moveMonth(previous, -1)
+      const months = [month, previous, before, moveMonth(before, -1)]
+      expect(calls.map(call => call.path)).toEqual(months.map(asked => `/v1/monthly?month=${asked}`))
+    })
   })
 
   it('falha da comparação não vira erro da tela', async () => {

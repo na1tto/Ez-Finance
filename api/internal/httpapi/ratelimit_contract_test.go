@@ -89,6 +89,8 @@ func TestOpenAPIDeclaresRateLimit(t *testing.T) {
 		{http.MethodPost, "/v1/expenses"}, {http.MethodPost, "/v1/incomes"},
 		{http.MethodGet, "/v1/transactions/{id}"}, {http.MethodPut, "/v1/transactions/{id}"},
 		{http.MethodDelete, "/v1/transactions/{id}"}, {http.MethodGet, "/v1/monthly"},
+		{http.MethodGet, "/v1/budgets"}, {http.MethodPut, "/v1/budgets/{categoryId}"},
+		{http.MethodDelete, "/v1/budgets/{categoryId}"},
 	} {
 		response, ok := doc.responses(t, op[0], op[1])["429"]
 		if !ok {

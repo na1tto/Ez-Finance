@@ -3,7 +3,7 @@ import { categoriesFor } from '../model/categories'
 import { today } from '../model/dates'
 import type { Draft } from '../model/transaction'
 import { feedback, field, fields, label, segmentOption } from '../../ui/classes'
-import { formatAmountInput } from './amountInput'
+import { maskAmount } from './amountInput'
 import { FormActions } from './FormActions'
 import type { useTransactionEditor } from './useTransactionEditor'
 
@@ -40,23 +40,6 @@ export function TransactionForm({ controller }: Props) {
         {error.message}
       </p>
     ) : null
-  }
-
-  function changeAmount(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.currentTarget
-    const native = event.nativeEvent as Partial<InputEvent>
-    const { value, position } = formatAmountInput({
-      raw: input.value,
-      caret: input.selectionStart ?? input.value.length,
-      inputType: native.inputType,
-      data: native.data,
-      previous: draft.amount,
-    })
-    if (position !== null) {
-      input.value = value
-      input.setSelectionRange(position, position)
-    }
-    change('amount', value)
   }
 
   return (
@@ -101,7 +84,7 @@ export function TransactionForm({ controller }: Props) {
           <input
             id="expense-amount"
             {...fieldProps('amount')}
-            onChange={changeAmount}
+            onChange={event => change('amount', maskAmount(event, draft.amount))}
             inputMode="numeric"
             placeholder="0,00"
             aria-describedby={error?.field === 'amount' ? 'expense-error expense-amount-help' : 'expense-amount-help'}

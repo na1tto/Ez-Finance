@@ -109,10 +109,11 @@ function monthOf(month, created) {
   return { month, items, totals: { incomeCents, expenseCents, balanceCents: incomeCents - expenseCents } }
 }
 
-/** Tela financeira: barras da Carteira e das Análises, editor e Toast, com tamanho e tempo vindos de `style`. */
+/** Tela financeira: barras da Carteira, das Análises e do Planejamento, diálogo do limite, editor e Toast, com tamanho e tempo vindos de `style`. */
 export function browseFinanceCspJourney(browser, origin) {
   return withoutViolations(browser, origin, async ({ context, page, open }) => {
     const created = []
+    const saved = []
     const unexpected = []
     await context.addInitScript(
       session => localStorage.setItem('ez-finance-local-auth-v1', session),
@@ -124,6 +125,17 @@ export function browseFinanceCspJourney(browser, origin) {
       const url = new URL(request.url())
       if (request.method() === 'GET' && url.pathname === '/v1/monthly') {
         return json(route, 200, monthOf(url.searchParams.get('month'), created))
+      }
+      if (request.method() === 'GET' && url.pathname === '/v1/budgets') {
+        const limits = [
+          { categoryId: 'expense-food', limitCents: 40000 },
+          { categoryId: 'expense-transport', limitCents: 30000 },
+        ]
+        return json(route, 200, { month: url.searchParams.get('month'), limits })
+      }
+      if (request.method() === 'PUT' && url.pathname === '/v1/budgets/expense-food') {
+        saved.push(request.postDataJSON())
+        return json(route, 200, { ...request.postDataJSON(), categoryId: 'expense-food' })
       }
       if (request.method() === 'POST' && url.pathname === '/v1/expenses') {
         const item = { ...request.postDataJSON(), kind: 'expense' }
@@ -153,6 +165,20 @@ export function browseFinanceCspJourney(browser, origin) {
 
     await open('/?area=analises', page.getByRole('list', { name: 'Movimentação por faixa de dias' }))
     await checkBars('Análises', 2)
+    await open('/?area=planejamento', page.getByRole('heading', { name: 'Com limite', exact: true }))
+    // Alimentação passou do limite: além do gasto e do traço de cada barra, há o trecho que passou.
+    await checkBars('Planejamento', 7)
+    await page.locator('#limit-expense-food').click()
+    const limit = page.getByRole('dialog', { name: 'Limite de Alimentação', exact: true })
+    assert((await limit.boundingBox())?.width > 0, 'O diálogo do limite está sem tamanho.')
+    await limit.getByLabel('Limite por mês (R$)', { exact: true }).fill('500,00')
+    await limit.getByRole('button', { name: 'Salvar limite', exact: true }).click()
+    await page.getByRole('status').filter({ hasText: 'Limite salvo.' }).waitFor()
+    await limit.waitFor({ state: 'hidden' })
+    assert.deepEqual(
+      saved.map(item => item.limitCents),
+      [50000],
+    )
     await open('/', page.getByRole('heading', { name: 'Maiores despesas' }))
     await checkBars('Carteira', 2)
 

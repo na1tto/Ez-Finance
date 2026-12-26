@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FinanceScreen } from '../../../src/finance/FinanceScreen'
-import { today } from '../../../src/finance/model/dates'
+import { moveMonth, today } from '../../../src/finance/model/dates'
 import type { Item } from '../../../src/finance/model/transaction'
 import { expense, income, monthly } from '../support/fixtures'
 import { json, serveFetch, type Call } from '../support/http'
@@ -28,6 +28,9 @@ function api(initial: Item[] = [expense, income]) {
         200,
         monthly(category ? inMonth.filter(item => item.categoryId === category) : inMonth, query.get('month') ?? ''),
       )
+    }
+    if (call.path.startsWith('/v1/budgets')) {
+      return json(200, { month: new URLSearchParams(call.path.split('?')[1]).get('month'), limits: [] })
     }
     if (call.method === 'POST') {
       const item = { kind: call.path.endsWith('expenses') ? 'expense' : 'income', ...(call.body as object) } as Item
@@ -226,7 +229,7 @@ describe('FinanceScreen', () => {
     await waitFor(() => expect(screen.queryByText('Não foi possível carregar o resumo.')).toBeNull())
   })
 
-  it('navega por Análises, Lançamentos filtrados, Cartões e Configurações', async () => {
+  it('navega por Análises, Lançamentos filtrados, Planejamento e Configurações', async () => {
     const user = userEvent.setup()
     api()
     renderScreen()
@@ -246,10 +249,12 @@ describe('FinanceScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Voltar a Análises' }))
     await screen.findByRole('heading', { level: 1, name: 'Análises financeiras' })
 
-    await user.click(nav().getByRole('button', { name: 'Cartões' }))
-    expect(screen.getByRole('heading', { name: 'Meus cartões' })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Ver fluxo de caixa' }))
-    expect(screen.getByRole('heading', { level: 1, name: 'Análises financeiras' })).toBeTruthy()
+    await user.click(nav().getByRole('button', { name: 'Planejamento' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Planejamento' })).toBeTruthy()
+    const spending = await screen.findByRole('region', { name: 'Categorias por gasto' })
+    await user.click(within(spending).getByRole('button', { name: 'Ver lançamentos de Alimentação' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Lançamentos' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Voltar a Análises' })).toBeNull()
 
     await user.click(nav().getByRole('button', { name: 'Configurações' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Configurações' })).toBeTruthy()
@@ -473,8 +478,10 @@ describe('FinanceScreen', () => {
     renderScreen()
     await screen.findByText('Nenhum lançamento neste mês.')
     const dialog = await openImport(user)
-    // Mês e comparação com o anterior: esta sai 400 ms depois e não pode cair no meio da contagem.
-    await waitFor(() => expect(calls).toHaveLength(2))
+    // A comparação sai 400 ms depois do resumo e não pode cair no meio da contagem. Espera-se por ela,
+    // e não por um total de chamadas: a prévia também lê o mês do extrato.
+    const comparison = `/v1/monthly?month=${moveMonth(day.slice(0, 7), -1)}`
+    await waitFor(() => expect(calls.map(call => call.path)).toContain(comparison))
     const reads = calls.length
     await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
     const confirm = screen.getByRole('dialog', { name: 'Descartar alterações?' })

@@ -34,7 +34,7 @@ export function clearAuthCallbackParams() {
 
 export const areaByView: Record<FinanceView, string> = {
   wallet: '',
-  cards: 'cartoes',
+  planning: 'planejamento',
   analytics: 'analises',
   transactions: 'lancamentos',
   settings: 'configuracoes',

@@ -340,6 +340,90 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 code: unavailable
+  /v1/budgets:
+    get:
+      summary: Consultar os limites de orçamento vigentes no mês
+      tags: [Implementado]
+      operationId: getBudget
+      security: [{Supabase: []}]
+      description: >-
+        Limites do titular vigentes no mês civil: um limite vale do mês em que foi definido em
+        diante, até ser trocado ou removido. Traz só categorias com limite, ordenadas por
+        categoryId; sem nenhum, limits é uma lista vazia.
+      parameters:
+        - $ref: '#/components/parameters/BudgetMonth'
+      responses:
+        '200':
+          description: Limites vigentes
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Budget'}
+              example:
+                month: '2026-12'
+                limits:
+                  - {categoryId: expense-food, limitCents: 80000}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/InvalidSession'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/budgets/{categoryId}:
+    parameters:
+      - in: path
+        name: categoryId
+        required: true
+        schema:
+          type: string
+          enum: [expense-food, expense-transport, expense-leisure, expense-health, expense-education, expense-other]
+    put:
+      summary: Definir o limite mensal de uma categoria de despesa
+      tags: [Implementado]
+      operationId: setBudgetLimit
+      security: [{Supabase: []}]
+      description: >-
+        Define o limite do mês atual (America/Sao_Paulo) em diante. Idempotente. Meses passados
+        e futuros são só leitura e retornam 409 conflict. Um 503 não comprova ausência de
+        gravação; repetir o mesmo pedido é seguro.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BudgetInput'}
+            example: {month: '2026-12', limitCents: 80000}
+      responses:
+        '200':
+          description: Limite gravado
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BudgetChange'}
+              example: {month: '2026-12', categoryId: expense-food, limitCents: 80000}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/InvalidSession'}
+        '409': {$ref: '#/components/responses/BudgetMonthClosed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    delete:
+      summary: Remover o limite de uma categoria de despesa
+      tags: [Implementado]
+      operationId: removeBudgetLimit
+      security: [{Supabase: []}]
+      description: >-
+        Remove o limite do mês atual (America/Sao_Paulo) em diante; meses anteriores não mudam.
+        Idempotente, mesmo sem limite anterior. Outros meses retornam 409 conflict. Um 503 não
+        comprova ausência de gravação.
+      parameters:
+        - $ref: '#/components/parameters/BudgetMonth'
+      responses:
+        '200':
+          description: Limite removido
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BudgetChange'}
+              example: {month: '2026-12', categoryId: expense-food, limitCents: null}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/InvalidSession'}
+        '409': {$ref: '#/components/responses/BudgetMonthClosed'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
 components:
   parameters:
     OperationId:
@@ -348,6 +432,11 @@ components:
       required: true
       description: UUID único desta operação. Reconcilie via GET, sem reenviar a mutação.
       schema: {type: string, format: uuid}
+    BudgetMonth:
+      in: query
+      name: month
+      required: true
+      schema: {type: string, pattern: '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$'}
   responses:
     Income:
       description: Receita confirmada
@@ -381,6 +470,12 @@ components:
           example: {code: not_found}
     Conflict:
       description: UUID em conflito
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {code: conflict}
+    BudgetMonthClosed:
+      description: O mês não é o atual em America/Sao_Paulo; nada foi gravado
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
@@ -435,6 +530,37 @@ components:
         amountCents: {type: integer, minimum: 1, maximum: 99999999}
         occurredOn: {type: string, format: date, description: 'Dia civil até hoje em America/Sao_Paulo.'}
         categoryId: {type: string, description: 'Categoria existente e compatível com o tipo.'}
+    Budget:
+      type: object
+      additionalProperties: false
+      required: [month, limits]
+      properties:
+        month: {type: string, pattern: '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$'}
+        limits:
+          type: array
+          items: {$ref: '#/components/schemas/BudgetLimit'}
+    BudgetLimit:
+      type: object
+      additionalProperties: false
+      required: [categoryId, limitCents]
+      properties:
+        categoryId: {type: string, enum: [expense-food, expense-transport, expense-leisure, expense-health, expense-education, expense-other]}
+        limitCents: {type: integer, minimum: 1, maximum: 99999999}
+    BudgetInput:
+      type: object
+      additionalProperties: false
+      required: [month, limitCents]
+      properties:
+        month: {type: string, pattern: '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$', description: Mês atual em America/Sao_Paulo.}
+        limitCents: {type: integer, minimum: 1, maximum: 99999999}
+    BudgetChange:
+      type: object
+      additionalProperties: false
+      required: [month, categoryId, limitCents]
+      properties:
+        month: {type: string, pattern: '^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$'}
+        categoryId: {type: string, enum: [expense-food, expense-transport, expense-leisure, expense-health, expense-education, expense-other]}
+        limitCents: {type: integer, minimum: 1, maximum: 99999999, nullable: true, description: Nulo quando o limite foi removido.}
     OperationReceipt:
       type: object
       additionalProperties: false

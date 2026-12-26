@@ -21,6 +21,8 @@ Criados neste repositório depois da adoção:
 | --- | ---: | --- |
 | `migrations/20261222024504_security_hardening.sql` | 2.921 | Descrição de até 500 caracteres nas novas gravações, bloqueio da Data API em `transactions` e `categories`, e privilégios padrão fechados para objetos futuros de `postgres` em `public`. |
 | `tests/005_security_hardening.test.sql` | 8.250 | Prova pgTAP dessas três regras, com fixtures em transação revertida. |
+| `migrations/20261225230000_budget_limits.sql` | 3.104 | Limite mensal por categoria de despesa em `budget_limits`, com vigência por mês (valor nulo remove), gravação só no mês atual, isolamento por titular e bloqueio da Data API. |
+| `tests/006_budget_limits.test.sql` | 11.646 | Prova pgTAP do isolamento entre dois usuários, das restrições, da janela de gravação e da vigência, com fixtures em transação revertida. |
 
 [`SHA256SUMS`](SHA256SUMS) registra o SHA-256 de cada arquivo. Na adoção, os quatro pares origem/destino tiveram bytes e hashes iguais, com os mesmos nomes e conjuntos de arquivos. `.gitattributes` desabilita a conversão de finais de linha desses SQL, inclusive em clones Windows com `core.autocrlf=true`.
 

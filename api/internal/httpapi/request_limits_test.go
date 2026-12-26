@@ -40,6 +40,10 @@ func countingApp(stored *int) http.Handler {
 			*stored++
 			return finance.OperationReceipt{Operation: in, Method: "DELETE"}, nil
 		},
+		SetBudgetLimit: func(context.Context, string, finance.BudgetChange) error {
+			*stored++
+			return nil
+		},
 	}).Routes()
 }
 
@@ -51,11 +55,14 @@ func TestWriteLimits(t *testing.T) {
 	describe := func(body string, length int) string {
 		return strings.Replace(body, "Almoço", strings.Repeat("ç", length), 1)
 	}
+	month := currentMonth(t)
 	for _, route := range []struct{ name, method, path, body string }{
 		{"expense", http.MethodPost, "/v1/expenses", expenseJSON},
 		{"income", http.MethodPost, "/v1/incomes", `{"id":"` + id + `",` + income + `}`},
 		{"replace", http.MethodPut, "/v1/transactions/" + id, `{` + expenseFields + `}`},
 		{"delete", http.MethodDelete, "/v1/transactions/" + id, ``},
+		{"set budget", http.MethodPut, budgetPath, budgetBody(month, "1")},
+		{"remove budget", http.MethodDelete, budgetPath + "?month=" + month, ``},
 	} {
 		cases := map[string]struct {
 			body  string
@@ -64,7 +71,7 @@ func TestWriteLimits(t *testing.T) {
 			"body at 16 KiB":    {pad(route.body, 16<<10), true},
 			"body above 16 KiB": {pad(route.body, 16<<10+1), false},
 		}
-		if route.body != "" {
+		if strings.Contains(route.body, "Almoço") {
 			cases["description at 500"] = struct {
 				body  string
 				valid bool

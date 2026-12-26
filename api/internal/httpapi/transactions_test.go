@@ -20,13 +20,16 @@ func TestTransactionRoutesRequireSessionBeforeInput(t *testing.T) {
 		VerifySession: func(context.Context, []string) (string, error) { return "", auth.ErrInvalidSession },
 	})
 	routes := []struct{ method, path string }{
+		{method: http.MethodGet, path: "/v1/budgets"},
+		{method: http.MethodPut, path: "/v1/budgets/expense-food"},
+		{method: http.MethodDelete, path: "/v1/budgets/expense-food"},
 		{method: http.MethodPost, path: "/v1/incomes"},
 		{method: http.MethodGet, path: transactionPath},
 		{method: http.MethodPut, path: transactionPath},
 		{method: http.MethodDelete, path: transactionPath},
 	}
 	for _, route := range routes {
-		t.Run(route.method, func(t *testing.T) {
+		t.Run(route.method+" "+route.path, func(t *testing.T) {
 			t.Parallel()
 			req := httptest.NewRequestWithContext(t.Context(), route.method, route.path, nil)
 			req.Header.Set("X-Operation-Id", "malformed")

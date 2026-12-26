@@ -1,6 +1,7 @@
 import * as v from 'valibot'
-import { ItemSchema, MonthlySchema, ReceiptSchema } from './apiSchemas'
-import type { Category } from './model/categories'
+import { BudgetLimitReceiptSchema, BudgetSchema, ItemSchema, MonthlySchema, ReceiptSchema } from './apiSchemas'
+import type { Budget, BudgetLimit } from './model/budget'
+import type { Category, ExpenseCategory } from './model/categories'
 import { today } from './model/dates'
 import { isRecordedDate, type Item, type Monthly, type TransactionFields } from './model/transaction'
 
@@ -113,5 +114,49 @@ export async function verifyOperation(access: Access, operation: Operation) {
   requireReceipt(
     await request(transactionPath(operation.id), access, { operationId: operation.operationId }),
     operation,
+  )
+}
+
+export async function getBudget(access: Access, month: string): Promise<Budget> {
+  const { data, status } = await request(`/v1/budgets?${new URLSearchParams({ month })}`, access)
+  const parsed = v.safeParse(BudgetSchema, data)
+  if (!parsed.success) throw new Error('Resposta de orçamento inesperada', { cause: v.flatten(parsed.issues) })
+  if (status !== 200 || parsed.output.month !== month) {
+    throw new Error('Resposta de orçamento inesperada', { cause: { status, month, received: parsed.output.month } })
+  }
+  return parsed.output
+}
+
+type BudgetTarget = { month: string; categoryId: ExpenseCategory }
+
+const budgetPath = (categoryId: ExpenseCategory) => `/v1/budgets/${encodeURIComponent(categoryId)}`
+
+function requireLimit(
+  { status, data }: { status: number; data: unknown },
+  expected: v.InferOutput<typeof BudgetLimitReceiptSchema>,
+) {
+  const parsed = v.safeParse(BudgetLimitReceiptSchema, data)
+  if (!parsed.success) throw new Error('Limite não confirmado', { cause: v.flatten(parsed.issues) })
+  const differing = (Object.keys(expected) as (keyof typeof expected)[]).filter(
+    key => parsed.output[key] !== expected[key],
+  )
+  if (status !== 200 || differing.length > 0) {
+    throw new Error('Limite não confirmado', { cause: { status, differing } })
+  }
+}
+
+// PUT e DELETE são idempotentes pela própria rota: não levam X-Operation-Id.
+export async function setBudgetLimit(access: Access, { month, categoryId, limitCents }: BudgetTarget & BudgetLimit) {
+  requireLimit(await request(budgetPath(categoryId), access, { method: 'PUT', body: { month, limitCents } }), {
+    month,
+    categoryId,
+    limitCents,
+  })
+}
+
+export async function removeBudgetLimit(access: Access, { month, categoryId }: BudgetTarget) {
+  requireLimit(
+    await request(`${budgetPath(categoryId)}?${new URLSearchParams({ month })}`, access, { method: 'DELETE' }),
+    { month, categoryId, limitCents: null },
   )
 }

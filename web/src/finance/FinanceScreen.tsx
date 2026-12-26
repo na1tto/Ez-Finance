@@ -2,14 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { TransactionEditor } from './editor/TransactionEditor'
 import { useTransactionEditor } from './editor/useTransactionEditor'
 import { useStatementImport } from './import/useStatementImport'
-import { CardsWorkspace } from './cards/CardsWorkspace'
+import { LimitDialog } from './planning/LimitDialog'
+import { PlanningWorkspace } from './planning/PlanningWorkspace'
+import { useBudget } from './planning/useBudget'
+import { useLimitEditor } from './planning/useLimitEditor'
 import { FinanceShell, type FinanceView } from './shell/FinanceShell'
 import { ScopeFilters } from './summary/ScopeFilters'
 import { MonthlySummary } from './summary/MonthlySummary'
 import { SettingsPanel } from './settings/SettingsPanel'
 import { useComparison } from './useComparison'
 import { useMonthly } from './useMonthly'
-import type { Category } from './model/categories'
+import type { Category, ExpenseCategory } from './model/categories'
 import { useBalanceCount } from './useBalanceCount'
 import { useReportMotion } from './useReportMotion'
 import { useSaveFocus } from './useSaveFocus'
@@ -49,6 +52,8 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     onFinished: () => controller.closeAfterImport(),
   })
   const comparison = useComparison({ display: monthly.display, enabled: view === 'wallet', token, lifetime, expire })
+  const budget = useBudget({ month: monthly.query.month, enabled: view === 'planning', token, lifetime, expire })
+  const limitEditor = useLimitEditor({ budget, view, token, lifetime, expire, onSaved: notify })
   const categoryFilter = useRef<HTMLSelectElement>(null)
   const showEditor = view === 'wallet' || view === 'transactions'
   const saveFocus = useSaveFocus({ monthly, view, showEditor })
@@ -117,6 +122,13 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     setDestination('ledger-title')
   }
 
+  function openPlannedCategory(category: ExpenseCategory) {
+    if (!budget.month) return
+    monthly.selectScope({ month: budget.month, category })
+    showView('transactions')
+    setDestination('ledger-title')
+  }
+
   function returnToAnalytics() {
     if (!analyticsOrigin) return
     controller.choose({
@@ -140,18 +152,22 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
       editor={showEditor}
       onRegister={register}
       toolbar={
-        view === 'cards' || view === 'settings' ? undefined : (
+        view === 'settings' ? undefined : (
           <ScopeFilters
             query={monthly.query}
             selectMonth={monthly.selectMonth}
             selectCategory={monthly.selectCategory}
             categoryRef={categoryFilter}
+            monthOnly={view === 'planning'}
           />
         )
       }
     >
-      {view === 'cards' ? (
-        <CardsWorkspace openAnalytics={() => select('analytics')} />
+      {view === 'planning' ? (
+        <>
+          <PlanningWorkspace budget={budget} openCategory={openPlannedCategory} openLimit={limitEditor.open} />
+          {limitEditor.target ? <LimitDialog editor={limitEditor} target={limitEditor.target} /> : null}
+        </>
       ) : view === 'settings' ? (
         <SettingsPanel email={email} />
       ) : (

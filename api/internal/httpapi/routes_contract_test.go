@@ -179,3 +179,20 @@ func TestOpenAPIDeclaresMonthlyQuery(t *testing.T) {
 		t.Error("GET /v1/monthly must keep categoryId optional")
 	}
 }
+
+// TestOpenAPIDeclaresBudgetParameters keeps the month and category the budget
+// handlers read documented and mandatory.
+func TestOpenAPIDeclaresBudgetParameters(t *testing.T) {
+	doc := loadOpenAPI(t)
+	for _, tc := range []struct{ method, path, in, name string }{
+		{http.MethodGet, "/v1/budgets", "query", "month"},
+		{http.MethodPut, "/v1/budgets/{categoryId}", "path", "categoryId"},
+		{http.MethodDelete, "/v1/budgets/{categoryId}", "path", "categoryId"},
+		{http.MethodDelete, "/v1/budgets/{categoryId}", "query", "month"},
+	} {
+		param, ok := findParameter(doc.parameters(t, tc.method, tc.path), tc.in, tc.name)
+		if !ok || !param.Required {
+			t.Errorf("%s %s must require the %s parameter %s", tc.method, tc.path, tc.in, tc.name)
+		}
+	}
+}

@@ -22,6 +22,7 @@ type contractSchema struct {
 	Minimum              *int64                    `yaml:"minimum"`
 	Maximum              *int64                    `yaml:"maximum"`
 	MaxLength            *int64                    `yaml:"maxLength"`
+	Nullable             bool                      `yaml:"nullable"`
 }
 
 type contractParameter struct {
@@ -128,6 +129,42 @@ func TestOpenAPIMatchesFinanceRules(t *testing.T) {
 		}
 		if want := slices.Concat(expenseCategories, incomeCategories); !slices.Equal(got, want) {
 			t.Errorf("getMonth categoryId enum = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("budgets", func(t *testing.T) {
+		for _, schema := range []string{"BudgetInput", "BudgetLimit", "BudgetChange"} {
+			limit := doc.schema(t, schema).property(t, "limitCents")
+			if got := bound(t, schema+".limitCents minimum", limit.Minimum); got != 1 {
+				t.Errorf("%s.limitCents minimum = %d, want 1", schema, got)
+			}
+			if got := bound(t, schema+".limitCents maximum", limit.Maximum); got != maxAmountCents {
+				t.Errorf("%s.limitCents maximum = %d, want %d", schema, got, maxAmountCents)
+			}
+			// Only the write answer may carry null, which reports a removal.
+			if limit.Nullable != (schema == "BudgetChange") {
+				t.Errorf("%s.limitCents nullable = %v", schema, limit.Nullable)
+			}
+		}
+		for _, schema := range []string{"BudgetLimit", "BudgetChange"} {
+			got := doc.schema(t, schema).property(t, "categoryId").Enum
+			if !slices.Equal(got, expenseCategories) {
+				t.Errorf("%s.categoryId enum = %q, want %q", schema, got, expenseCategories)
+			}
+		}
+		// The category is declared once for the path, shared by PUT and DELETE.
+		node, ok := doc.Paths["/v1/budgets/{categoryId}"]["parameters"]
+		var shared []contractParameter
+		if !ok || node.Decode(&shared) != nil || len(shared) != 1 || shared[0].Name != "categoryId" {
+			t.Fatal("/v1/budgets/{categoryId} does not declare its categoryId parameter")
+		}
+		if got := shared[0].Schema.Enum; !slices.Equal(got, expenseCategories) {
+			t.Errorf("budget categoryId enum = %q, want %q", got, expenseCategories)
+		}
+		for _, name := range []string{"Budget", "BudgetInput", "BudgetLimit", "BudgetChange"} {
+			if s := doc.schema(t, name); s.AdditionalProperties == nil || *s.AdditionalProperties {
+				t.Errorf("%s must declare additionalProperties: false", name)
+			}
 		}
 	})
 

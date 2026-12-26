@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 import {
   ApiError,
   createTransaction,
+  getBudget,
   getMonthly,
   getTransaction,
   mutateTransaction,
+  removeBudgetLimit,
+  setBudgetLimit,
   verifyOperation,
   type Operation,
 } from '../../../src/finance/api'
@@ -227,5 +230,128 @@ describe('ApiError com Retry-After', () => {
     stubFetch(json(503, {}))
     const reason: unknown = await getMonthly(access(), '2026-12', '').catch((error: unknown) => error)
     expect(reason).toMatchObject({ status: 503, retryAfterSeconds: undefined })
+  })
+})
+
+const foodLimit = { month: '2026-12', categoryId: 'expense-food' as const, limitCents: 80000 }
+const removal = { month: '2026-12', categoryId: 'expense-food' as const }
+
+describe('getBudget', () => {
+  const budget = {
+    month: '2026-12',
+    limits: [
+      { categoryId: 'expense-food', limitCents: 1 },
+      { categoryId: 'expense-transport', limitCents: 99999999 },
+    ],
+  }
+
+  it('pede o mês com Bearer e devolve os limites', async () => {
+    const { calls } = stubFetch(json(200, budget))
+    await expect(getBudget(access(), '2026-12')).resolves.toEqual(budget)
+    expect(calls[0]).toMatchObject({
+      method: 'GET',
+      path: '/v1/budgets?month=2026-12',
+      headers: { authorization: 'Bearer token-a' },
+    })
+  })
+
+  it('aceita um mês sem limites', async () => {
+    stubFetch(json(200, { month: '2026-12', limits: [] }))
+    await expect(getBudget(access(), '2026-12')).resolves.toEqual({ month: '2026-12', limits: [] })
+  })
+
+  const first = budget.limits[0]
+  const withLimit = (limit: object) => ({ ...budget, limits: [limit] })
+
+  it.each([
+    ['outro mês', { ...budget, month: '2026-11' }],
+    ['mês inválido', { ...budget, month: '2026-13' }],
+    ['sem limits', { month: '2026-12' }],
+    ['campo extra', { ...budget, extra: true }],
+    ['campo extra no limite', withLimit({ ...first, note: 'x' })],
+    ['categoria de receita', withLimit({ ...first, categoryId: 'income-salary' })],
+    ['valor zero', withLimit({ ...first, limitCents: 0 })],
+    ['valor acima do contrato', withLimit({ ...first, limitCents: 100000000 })],
+    ['valor fracionário', withLimit({ ...first, limitCents: 1.5 })],
+    ['valor nulo', withLimit({ ...first, limitCents: null })],
+    ['categoria repetida', { ...budget, limits: [first, { ...first, limitCents: 2 }] }],
+    ['corpo vazio', null],
+  ])('rejeita resposta com %s', async (_case, body) => {
+    stubFetch(json(200, body))
+    await expect(getBudget(access(), '2026-12')).rejects.toThrow('Resposta de orçamento inesperada')
+  })
+
+  it('não aceita outro status de sucesso', async () => {
+    stubFetch(json(201, budget))
+    await expect(getBudget(access(), '2026-12')).rejects.toMatchObject({ cause: { status: 201 } })
+  })
+
+  it('anexa o motivo em cause', async () => {
+    stubFetch(json(200, { month: '2026-11', limits: [] }))
+    await expect(getBudget(access(), '2026-12')).rejects.toMatchObject({
+      cause: { status: 200, month: '2026-12', received: '2026-11' },
+    })
+  })
+})
+
+describe('gravação do limite', () => {
+  it('PUT manda mês e valor, sem X-Operation-Id', async () => {
+    const { calls } = stubFetch(json(200, foodLimit))
+    await expect(setBudgetLimit(access(), foodLimit)).resolves.toBeUndefined()
+    expect(calls[0]).toMatchObject({
+      method: 'PUT',
+      path: '/v1/budgets/expense-food',
+      headers: { 'content-type': 'application/json' },
+      body: { month: '2026-12', limitCents: 80000 },
+    })
+    expect(calls[0]?.body).not.toHaveProperty('categoryId')
+    expect(calls[0]?.headers).not.toHaveProperty('x-operation-id')
+  })
+
+  it('DELETE manda o mês na query, sem corpo', async () => {
+    const { calls } = stubFetch(json(200, { ...removal, limitCents: null }))
+    await expect(removeBudgetLimit(access(), removal)).resolves.toBeUndefined()
+    expect(calls[0]).toMatchObject({
+      method: 'DELETE',
+      path: '/v1/budgets/expense-food?month=2026-12',
+      body: undefined,
+    })
+    expect(calls[0]?.headers).not.toHaveProperty('x-operation-id')
+  })
+
+  it.each([
+    ['outro mês', { ...foodLimit, month: '2026-11' }],
+    ['outra categoria', { ...foodLimit, categoryId: 'expense-health' }],
+    ['outro valor', { ...foodLimit, limitCents: 1 }],
+    ['valor nulo', { ...foodLimit, limitCents: null }],
+    ['campo extra', { ...foodLimit, status: 'ok' }],
+    ['corpo vazio', null],
+  ])('PUT não confirma com %s', async (_case, body) => {
+    stubFetch(json(200, body))
+    await expect(setBudgetLimit(access(), foodLimit)).rejects.toThrow('Limite não confirmado')
+  })
+
+  it.each([
+    ['outro mês', { ...removal, month: '2026-11', limitCents: null }],
+    ['outra categoria', { ...removal, categoryId: 'expense-health', limitCents: null }],
+    ['um valor', foodLimit],
+    ['valor ausente', removal],
+  ])('DELETE não confirma com %s', async (_case, body) => {
+    stubFetch(json(200, body))
+    await expect(removeBudgetLimit(access(), removal)).rejects.toThrow('Limite não confirmado')
+  })
+
+  it('não aceita status diferente de 200 e diz em cause o que divergiu', async () => {
+    stubFetch(json(201, foodLimit))
+    await expect(setBudgetLimit(access(), foodLimit)).rejects.toMatchObject({ cause: { status: 201, differing: [] } })
+    stubFetch(json(200, { ...foodLimit, limitCents: 1 }))
+    await expect(setBudgetLimit(access(), foodLimit)).rejects.toMatchObject({
+      cause: { status: 200, differing: ['limitCents'] },
+    })
+  })
+
+  it('409 de mês que deixou de ser o atual vira ApiError', async () => {
+    stubFetch(json(409, { code: 'conflict' }))
+    await expect(setBudgetLimit(access(), foodLimit)).rejects.toMatchObject({ status: 409 })
   })
 })

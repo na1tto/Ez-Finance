@@ -51,13 +51,19 @@ func (h *Handler) getMonthHandler(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func parseMonthFilter(rawQuery string) (finance.MonthFilter, bool) {
+// parseMonthQuery requires exactly one valid month and returns the parsed query.
+func parseMonthQuery(rawQuery string) (string, url.Values, bool) {
 	query, err := url.ParseQuery(rawQuery)
 	if err != nil || len(query["month"]) != 1 {
-		return finance.MonthFilter{}, false
+		return "", nil, false
 	}
 	month := query.Get("month")
-	if !finance.ValidMonth(month) {
+	return month, query, finance.ValidMonth(month)
+}
+
+func parseMonthFilter(rawQuery string) (finance.MonthFilter, bool) {
+	month, query, ok := parseMonthQuery(rawQuery)
+	if !ok {
 		return finance.MonthFilter{}, false
 	}
 	filter := finance.MonthFilter{Month: month}

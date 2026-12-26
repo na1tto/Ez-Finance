@@ -18,9 +18,10 @@ Referência visual no Figma: [Ez-Finance Design System](https://www.figma.com/de
 ## Cores e como estender o tema
 
 - **Marca e ação (`--surface-accent`, `--surface-accent-hover`, `--text-accent`, `--icon-accent`):** branco passa sobre o verde primário; sobre menta clara/média usar `--text-accent` (verde profundo), não `--icon-accent`.
-- **Saldo (`balance-surface`):** única superfície larga saturada nas telas de dados (a prévia de Cartões reaproveita o mesmo gradiente), com paletas próprias para positivo, negativo e zerado. A seta indica o sinal, não tendência financeira.
+- **Saldo (`balance-surface`):** única superfície larga saturada nas telas de dados, com paletas próprias para positivo, negativo e zerado. A seta indica o sinal, não tendência financeira.
 - **Lima (`--text-logo`, `--surface-success`):** restrita ao monograma sobre fundo escuro e ao fundo de confirmação com texto escuro.
 - **Menta (`--surface-tint`, `--surface-hover`, `--surface-selected`, `--flow-expense`):** recorte, vazio, carregamento, hover/seleção e barra de despesa (sempre com contorno `--flow-expense-stroke` e legenda). Não mapear a escada menta a categorias financeiras.
+- **Orçamento (`--budget-*`):** gasto em menta com contorno, excesso em verde cheio e traço do limite em preto. Passar do limite não é erro: sem vermelho.
 - **Azul (`--focus`, `--text-link`, `--surface-info`):** foco de teclado (3 px), apoio, diagnóstico e aviso informativo (ex.: gravação fora do recorte).
 - **Vermelho (`--surface-danger*`, `--text-danger`, `--border-danger`):** exclusivo de erro e exclusão. **Despesa não é erro**, e saldo negativo tem paleta própria distinta de erro.
 
@@ -43,13 +44,14 @@ Referência visual no Figma: [Ez-Finance Design System](https://www.figma.com/de
 - **Ordem de leitura (DOM = teclado = visual):**
   - Cabeçalho: título precede ações; Configurações fica no grupo da conta.
   - Carteira: saldo/receitas/despesas → explicação do saldo → extrato → “Maiores despesas” → “Fluxo de caixa”.
+  - Planejamento: total → categorias com limite, da mais usada para a menos usada → sem limite. Sem nenhum limite, convite → categorias por gasto.
   - Análises: gráfico e leitura do período podem dividir colunas no desktop, mantendo a ordem de leitura no empilhamento.
   - Primeira parada de teclado pula a navegação; trocar de área foca o título (`#monthly-title`).
 - **URL:** restaura apenas `?area=...` (`routes.ts`, com `replaceState`); sem área válida abre Carteira. Nunca gravar filtros, rascunhos ou resultados na URL.
 
 ## Estados, fluxos e acessibilidade
 
-- **Nunca inventar dados:** sem zero fictício antes da leitura confirmada; sem bandeira, limite, ranking, estrelas ou suporte fictício. Cartões e Configurações mantêm o escopo ilustrativo atual até receberem implementação real (Cartões abre só pela navegação, sem atalho repetido na Carteira).
+- **Nunca inventar dados:** sem zero fictício antes da leitura confirmada; sem bandeira, limite, ranking, estrelas ou suporte fictício. Configurações mantém o escopo ilustrativo atual até receber implementação real.
 - **Três estados distintos:** separar sempre **dado confirmado**, **dado anterior** e **rascunho**.
   - **Carregando:** “Carregando resumo…”, sem totais inventados nem botão de retentativa simultâneo. Em gravação: rótulo explícito (“Salvando…” / “Excluindo…”) com reenvio bloqueado.
   - **Falha de leitura:** exibir recorte anterior rotulado (“Exibindo dados anteriores”), sem ação de limpar categoria nem atalhos que dependam de dados atuais.
@@ -59,6 +61,13 @@ Referência visual no Figma: [Ez-Finance Design System](https://www.figma.com/de
 - **Faixa de contexto (`#confirmed-scope`):** visível quando há filtro de categoria ou dados anteriores; sem filtro fica só para leitor de tela e foco. “Limpar categoria” devolve foco ao seletor.
 - **Vazio e comparação:** mês vazio sem filtro mostra `ReceiptArt` (decorativo; texto e ação funcionam sem ele); filtro sem resultados não leva ilustração. Na Carteira, a linha `type-micro` de comparação sob cada total usa a mesma base de dias no mês em curso (e o mês inteiro se encerrado), sem cor de julgamento; falha na leitura da comparação apenas omite a linha; mês futuro não compara.
 - **Maiores despesas e Análises:** até 4 categorias clicáveis com `aria-pressed` (segundo clique desfaz e mantém foco no seletor). Em Análises, o gráfico oferece tabela equivalente (“Ver valores do gráfico”); “Ver lançamentos de [categoria]” preserva o mês e foca o título do extrato; “Voltar a Análises” restaura recorte e origem (com confirmação se houver rascunho).
+- **Planejamento:**
+  - O total é a soma dos limites menos o gasto nas categorias com limite: o excesso de uma reduz o total, e o gasto sem limite fica fora.
+  - A barra é decorativa. A linha traz em texto a situação e os valores: “Perto do limite” a partir de 80%, “Limite atingido” e “R$ 40,00 acima”.
+  - Só o mês atual edita limites e mostra valor por dia (o que resta dividido pelos dias que faltam, contando hoje, arredondado para baixo). No mês encerrado, “Restam” vira “Sobraram”; no futuro ficam só os limites.
+  - Com dados anteriores na tela, somem a edição e “Ver lançamentos”.
+  - Gravação sem resposta: reler o orçamento e só avisar se o limite salvo não for o pedido.
+  - Ao salvar ou remover, o foco volta à linha ou, se a categoria mudou de grupo, ao título do novo grupo.
 - **Diálogo de lançamento e importação OFX:** centralizado no desktop e ancorado na base no celular; foco entra em Descrição (ou título se indisponível), Tab fica preso no diálogo, clicar fora não fecha, Escape/Cancelar protegem rascunho; diálogo destrutivo começa no botão seguro; ao concluir, devolve foco ao acionador (ou ao título do extrato se a linha sumiu). “Importar extrato” divide o mesmo diálogo via `segmentOption`, reutiliza o layout de linha do extrato com situação sempre em texto e pede confirmação de descarte avisando que itens já importados continuam salvos.
 - **Acesso (entrada e cadastro):** marca acima de cartão branco até `400 px` (`AuthFrame`) sobre fundo menta de tela cheia (`AuthBackdrop`). No cadastro, checklist `type-micro` sob a senha usa a mesma regra de `passwordPolicy.ts` e anuncia progresso para leitor de tela.
 
@@ -94,7 +103,7 @@ Densidade é responder mais perguntas por tela sem encolher texto, contraste ou 
 
 Specs de telas ainda **não implementadas** ficam isoladas em `docs/propostas/` para não se misturarem ao sistema vivo. Leia apenas a proposta da tarefa em andamento e, ao implementá-la, apague o arquivo e o link no mesmo PR:
 
-- [Planejamento: aba Orçamento](../propostas/planejamento-orcamento.md)
+- [Orçamento: limite na Carteira e média no diálogo](../propostas/planejamento-orcamento.md)
 - [Planejamento: aba Previstos e conciliação](../propostas/planejamento-previstos.md)
 - [Categorização por regras](../propostas/regras-de-categoria.md)
 - [Conta, acesso e demonstração](../propostas/conta-acesso-demonstracao.md)

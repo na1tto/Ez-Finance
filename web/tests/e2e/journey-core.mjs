@@ -103,21 +103,25 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await empty()
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
   const navigation = page.getByRole('navigation', { name: 'Navegação financeira', ...exact })
-  await navigation.getByRole('button', { name: 'Cartões', ...exact }).click()
-  await heading('Cartões').waitFor()
-  await heading('Situação').waitFor()
-  const preview = page.getByRole('region', { name: 'Meus cartões' })
-  const situation = page.getByRole('region', { name: 'Situação', exact: true })
-  assert(await preview.getByText('Nenhum cartão conectado').isVisible(), 'Estado vazio de cartões deve estar visível.')
-  assert.equal(await preview.getByRole('button').count(), 0, 'Prévia de cartões vazia não deve exibir botões.')
-  assert.equal(await preview.getByText('Vencimento').count(), 0, 'Prévia de cartões vazia não deve exibir vencimento.')
-  assert(await situation.getByText('Vencimento').isVisible(), 'Seção de situação deve exibir vencimento.')
-  assert(
-    await situation.getByRole('button', { name: 'Ver fluxo de caixa' }).isVisible(),
-    'Seção de situação deve exibir ação "Ver fluxo de caixa".',
+  await navigation.getByRole('button', { name: 'Planejamento', ...exact }).click()
+  await heading('Planejamento').waitFor()
+  await heading('Defina um limite para saber quanto ainda pode gastar.').waitFor()
+  const spending = page.getByRole('region', { name: 'Categorias por gasto', ...exact })
+  assert.deepEqual(
+    (await spending.getByRole('listitem').locator('strong').allTextContents()).map(clean),
+    Array(6).fill('R$ 0,00'),
+    'Planejamento sem lançamentos deve listar as seis categorias de despesa, todas zeradas.',
   )
-  if (screenshots) await page.screenshot({ path: join(screenshots, 'cartoes-1280.png') })
-  await button(page, 'Ver fluxo de caixa').press('Enter')
+  assert.equal(await heading('Com limite').count(), 0, 'Sem limite definido não deve haver lista "Com limite".')
+  assert.equal(await page.locator('[data-budget-bar]').count(), 0, 'Sem limite definido não deve haver barra.')
+  assert.equal(await page.getByText(/Restam|Sobraram/).count(), 0, 'Sem limite definido não deve haver valor restante.')
+  if (screenshots) await page.screenshot({ path: join(screenshots, 'planejamento-vazio-1280.png') })
+  await button(page, 'Ver lançamentos de Alimentação').press('Enter')
+  await heading('Lançamentos').waitFor()
+  await text('Nenhum lançamento para este filtro.').waitFor()
+  await button(page, 'Limpar categoria').press('Enter')
+  await empty()
+  await navigation.getByRole('button', { name: 'Análises', ...exact }).press('Enter')
   await heading('Análises financeiras').waitFor()
   await heading('Fluxo de caixa').waitFor()
   await navigation.getByRole('button', { name: 'Carteira', ...exact }).click()

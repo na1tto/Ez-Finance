@@ -1,6 +1,6 @@
 const iconPaths = {
   wallet: 'M3 6h16a2 2 0 0 1 2 2v11H5a2 2 0 0 1-2-2V6Zm0 0 13-3v3m5 5h-6v4h6m-3-2h.01',
-  cards: 'M3 5h18v14H3zM3 9h18M6 15h4m3 0h2',
+  planning: 'M4 6h16v14H4zM8 3v5m8-5v5M4 11h16M8 15h8',
   analytics: 'M3 3v18h18M7 16l4-5 4 2 5-7m-4 0h4v4',
   transactions: 'M4 7h15m-3-3 3 3-3 3m4 7H5m3-3-3 3 3 3',
   settings:

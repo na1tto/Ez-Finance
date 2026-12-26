@@ -15,5 +15,6 @@ export const incomeCategories = {
   'income-other': 'Outras receitas',
 }
 export const categories = { ...expenseCategories, ...incomeCategories }
+export type ExpenseCategory = keyof typeof expenseCategories
 export type Category = keyof typeof categories
 export const categoriesFor = (kind: Kind) => (kind === 'expense' ? expenseCategories : incomeCategories)
