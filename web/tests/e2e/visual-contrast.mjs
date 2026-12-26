@@ -23,6 +23,11 @@ try {
       4.5,
     ],
     ['text-hero text-hero-muted text-hero-danger', 'surface-hero', 4.5],
+    ['text-hero text-hero-muted text-strong', 'surface-hero-raised surface-hero-control surface-raised', 4.5],
+    ['focus', 'surface-hero-raised surface-hero-control', 3],
+    // Receita na lista: em pílula verde, também com a linha apontada, pressionada ou destacada.
+    ['text-accent', 'surface-income', 4.5],
+    ['text-danger', 'surface-danger-tint', 3],
     ['text-muted', 'surface-disabled', 4.5],
     ['text-logo', 'surface-brand', 4.5],
     ['text-brand', 'surface-raised surface-selected surface-tint surface-auth', 4.5],
@@ -37,11 +42,16 @@ try {
     ],
     ['icon-accent', 'surface-tint surface-raised', 3],
     ['flow-income flow-expense', 'surface-sunken surface-raised', 3],
-    // Em Maiores despesas a barra também aparece sobre a linha apontada ou selecionada; ali o contorno sustenta o 3:1.
-    ['flow-expense-stroke', 'surface-sunken surface-raised surface-hover surface-selected', 3],
+    ['flow-expense-stroke', 'surface-sunken surface-raised', 3],
     // O traço do limite não contrasta com budget-over: ele se destaca por ser mais alto que a barra.
     ['budget-used-stroke budget-over budget-limit', 'surface-raised surface-hover budget-used', 3],
     ['budget-limit', 'budget-track', 3],
+    // Barra e ícone de categoria no bloco lilás da Carteira: cada cor sobre branco.
+    [
+      'category-food category-transport category-leisure category-health category-education category-other',
+      'surface-raised',
+      3,
+    ],
     // Ícone de categoria: cada cor sobre o próprio fundo claro.
     ['category-food', 'category-food-tint', 3],
     ['category-transport', 'category-transport-tint', 3],

@@ -163,7 +163,7 @@ describe('FinanceScreen', () => {
     api([])
     renderScreen()
     await user.click(await screen.findByRole('button', { name: 'Importar extrato' }))
-    const dialog = screen.getByRole('dialog', { name: 'Novo lançamento' })
+    const dialog = screen.getByRole('dialog', { name: 'Importar extrato' })
     await user.upload(within(dialog).getByLabelText('Arquivo OFX'), statement())
     await within(dialog).findByRole('checkbox', { name: 'Farmácia Bem' })
     await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))

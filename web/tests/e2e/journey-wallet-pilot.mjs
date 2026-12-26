@@ -2,7 +2,14 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { comparisonSettled, deleteQuestion, formGeometry, selectors } from './selectors.mjs'
+import {
+  categoryFilter,
+  comparisonSettled,
+  deleteQuestion,
+  filterCategory,
+  formGeometry,
+  selectors,
+} from './selectors.mjs'
 
 export async function browseWalletPilotJourney(page, screenshots, item, origin) {
   const role = (type, name) => page.getByRole(type, { name, exact: true })
@@ -39,7 +46,33 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       },
       { value, origin },
     )
-  const category = page.getByLabel('Categoria do resumo', { exact: true })
+  const category = categoryFilter(page)
+  // Sai do mês e volta: é a volta que lê de novo, e só ela passa pelo que a jornada troca na resposta.
+  const reread = async intercept => {
+    await button('Próximo mês').click()
+    await page.getByRole('heading', { name: /^Nada em .+ ainda$/ }).waitFor()
+    await comparisonSettled(page)
+    if (intercept) await page.route('**/v1/monthly?*', intercept, { times: 1 })
+    await button('Mês anterior').click()
+  }
+  const largestCents = 6025
+  const walletBars = async context => {
+    const bar = id => page.locator(`.wallet-hero [data-category="${id}"] .category-bar`)
+    const measure = async id => {
+      const { css, px, track } = await bar(id).evaluate(async node => {
+        await Promise.all(node.getAnimations().map(animation => animation.finished))
+        const width = element => element.getBoundingClientRect().width
+        return { css: node.style.width, px: width(node), track: width(node.parentElement) }
+      })
+      return { share: Number.parseFloat(css), px, track }
+    }
+    const largest = await measure('expense-transport')
+    const cent = await measure('expense-food')
+    assert.equal(largest.share, 100, `${context}: a maior categoria deve ocupar 100%`)
+    assert(Math.abs(largest.px - largest.track) < 1, `${context}: a maior barra não enche o trilho`)
+    assert(Math.abs(cent.share - 100 / largestCents) < 0.0001, `${context}: 1 centavo fora de escala (${cent.share}%)`)
+    assert(cent.px >= 3 && cent.px <= 5, `${context}: a menor barra deve continuar visível (${cent.px}px)`)
+  }
   const balance = value => page.locator(selectors.totalsValues).first().filter({ hasText: value }).waitFor()
   const chart = role('list', 'Movimentação por faixa de dias')
   const results = []
@@ -136,55 +169,52 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
   }
 
   if (screenshots) await mkdir(screenshots, { recursive: true })
-  await category.selectOption('expense-food')
-  await balance('-R$ 35,90')
+  await filterCategory(page, 'expense-food')
+  assert.equal(await page.locator(selectors.ledgerRows).count(), 1, 'O filtro deve deixar só a despesa na lista')
+  await balance('R$ 84,60')
+  await filterCategory(page, '')
   // Change one monthly GET: split the income into a long list without changing its
   // weekly total, and use a different week for each expense. No synthetic rows go to the API.
-  await comparisonSettled(page)
-  await page.route(
-    '**/v1/monthly?*',
-    async route => {
-      assert.equal(route.request().method(), 'GET')
-      const response = await route.fetch()
-      const data = await response.json()
-      assert.equal(data.totals.incomeCents, 12050)
-      const income = data.items.find(entry => entry.kind === 'income' && entry.amountCents === 12050)
-      const expense = data.items.find(entry => entry.id === item.id && entry.kind === 'expense')
-      assert(income && expense && data.items.length === 2)
-      const expenseCents = 1 + intermediateCents
-      await route.fulfill({
-        response,
-        json: {
-          ...data,
-          totals: { incomeCents: income.amountCents, expenseCents, balanceCents: income.amountCents - expenseCents },
-          items: [
-            ...data.items.map(entry =>
-              entry.id === item.id
-                ? { ...entry, amountCents: 1 }
-                : entry.id === income.id
-                  ? { ...entry, amountCents: 12050 - extraRows, description: longDescription }
-                  : entry,
-            ),
-            {
-              ...expense,
-              id: randomUUID(),
-              amountCents: intermediateCents,
-              occurredOn: `${data.month}-15`,
-              description: intermediateDescription,
-            },
-            ...Array.from({ length: extraRows }, (_, index) => ({
-              ...income,
-              id: randomUUID(),
-              amountCents: 1,
-              description: `Receita visual ${index + 1}`,
-            })),
-          ],
-        },
-      })
-    },
-    { times: 1 },
-  )
-  await category.selectOption('')
+  await reread(async route => {
+    assert.equal(route.request().method(), 'GET')
+    const response = await route.fetch()
+    const data = await response.json()
+    assert.equal(data.totals.incomeCents, 12050)
+    const income = data.items.find(entry => entry.kind === 'income' && entry.amountCents === 12050)
+    const expense = data.items.find(entry => entry.id === item.id && entry.kind === 'expense')
+    assert(income && expense && data.items.length === 2)
+    const expenseCents = 1 + intermediateCents
+    await route.fulfill({
+      response,
+      json: {
+        ...data,
+        totals: { incomeCents: income.amountCents, expenseCents, balanceCents: income.amountCents - expenseCents },
+        items: [
+          ...data.items.map(entry =>
+            entry.id === item.id
+              ? { ...entry, amountCents: 1 }
+              : entry.id === income.id
+                ? { ...entry, amountCents: 12050 - extraRows, description: longDescription }
+                : entry,
+          ),
+          {
+            ...expense,
+            id: randomUUID(),
+            amountCents: intermediateCents,
+            occurredOn: `${data.month}-15`,
+            categoryId: 'expense-transport',
+            description: intermediateDescription,
+          },
+          ...Array.from({ length: extraRows }, (_, index) => ({
+            ...income,
+            id: randomUUID(),
+            amountCents: 1,
+            description: `Receita visual ${index + 1}`,
+          })),
+        ],
+      },
+    })
+  })
   await balance('R$ 60,24')
   try {
     for (const [width, height, factor] of [
@@ -196,7 +226,7 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       await page.setViewportSize({ width, height })
       assert.equal(await zoom(factor), factor)
       await page.waitForFunction(expected => innerWidth === expected, width / factor)
-      await scale('Carteira', suffix, factor)
+      await walletBars(`Carteira ${suffix}`)
       assert.match(await button(item.description).textContent(), /-R\$\s0,01/)
       assert.match(await button(intermediateDescription).textContent(), /-R\$\s60,25/)
       for (const control of [...(await role('group', 'Mês da consulta').getByRole('button').all()), category]) {
@@ -206,50 +236,6 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       if (width === 1280 && factor === 1) {
         const first = await page.locator(selectors.ledgerRows).first().boundingBox()
         assert(first && first.y + first.height <= height, 'Primeira linha abaixo da dobra')
-      }
-      const details = page.locator('summary').filter({ hasText: 'Ver valores do gráfico' })
-      await details.evaluate(node => {
-        window.chartTableMotion = []
-        node.parentElement.addEventListener('animationstart', event => {
-          if (event.target instanceof HTMLTableElement)
-            window.chartTableMotion.push(getComputedStyle(event.target).animationDuration)
-        })
-      })
-      await details.press('Enter')
-      const table = role('table', 'Valores por faixa de dias')
-      assert(await table.isVisible())
-      assert.match(await table.getByRole('row').filter({ hasText: '15–21' }).textContent(), /-R\$\s60,25/)
-      assert(await focus(details))
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-      assert.deepEqual(
-        await page.evaluate(() => window.chartTableMotion),
-        ['0.18s'],
-        'A tabela do gráfico deve animar uma vez ao abrir.',
-      )
-      const chevron = details.locator('svg')
-      assert.equal(
-        await chevron.evaluate(async node => {
-          await Promise.all(node.getAnimations().map(animation => animation.finished))
-          return getComputedStyle(node).transform
-        }),
-        'matrix(-1, 0, 0, -1, 0, 0)',
-      )
-      await snap(`carteira-valores-grafico-${suffix}`, false)
-      await details.press('Space')
-      assert.equal(await table.isVisible(), false)
-      if (suffix === '320') {
-        await page.emulateMedia({ reducedMotion: 'reduce' })
-        try {
-          await details.press('Space')
-          assert(await table.isVisible())
-          assert(await focus(details))
-          assert.equal(await table.evaluate(node => getComputedStyle(node).animationName), 'none')
-          assert.equal(await chevron.evaluate(node => getComputedStyle(node).transitionDuration), '0s')
-          await details.press('Enter')
-          assert.equal(await table.isVisible(), false)
-        } finally {
-          await page.emulateMedia({ reducedMotion: null })
-        }
       }
       const register = button('Registrar')
       const editor = role('dialog', 'Novo lançamento')
@@ -295,8 +281,12 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       assert(await focus(button('Mês atual')), `Carteira ${suffix}: Tab de Mês anterior deve chegar a Mês atual`)
       await page.keyboard.press('Tab')
       assert(await focus(button('Próximo mês')), `Carteira ${suffix}: Tab seguinte deve chegar a Próximo mês`)
+      for (const id of ['expense-transport', 'expense-food']) {
+        await page.keyboard.press('Tab')
+        assert(await focus(page.locator(`.wallet-hero [data-category="${id}"]`)), `Carteira ${suffix}: Tab em ${id}`)
+      }
       await page.keyboard.press('Tab')
-      assert(await focus(category), `Carteira ${suffix}: Tab seguinte deve chegar à categoria, antes da lista`)
+      assert(await focus(category), `Carteira ${suffix}: Tab seguinte deve chegar ao filtro, antes da lista`)
       const outline = await category.evaluate(node => {
         const { outlineStyle, outlineWidth, outlineColor, outlineOffset } = getComputedStyle(node)
         const { top, bottom, left, right } = node.getBoundingClientRect()
@@ -317,7 +307,7 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
         outline.visible && outline.style === 'solid' && outline.width >= 2 && outline.color !== 'rgba(0, 0, 0, 0)',
         `Carteira ${suffix}: contorno de foco ausente ou recortado`,
       )
-      keyboard.push({ viewport: suffix, rows, lines, tabsFromMonth: 2, outline })
+      keyboard.push({ viewport: suffix, rows, lines, tabsFromMonth: 4, outline })
       await snap(`carteira-foco-categoria-${suffix}`, false)
       await nav('Planejamento', 'Planejamento')
       await role('heading', 'Nenhum limite neste mês').waitFor()
@@ -333,6 +323,50 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       assert.equal(await page.locator(selectors.ledger).count(), 0)
       await scale('Análises', suffix, factor)
       await snap(`analises-${suffix}`)
+      const details = page.locator('summary').filter({ hasText: 'Ver valores do gráfico' })
+      await details.evaluate(node => {
+        window.chartTableMotion = []
+        node.parentElement.addEventListener('animationstart', event => {
+          if (event.target instanceof HTMLTableElement)
+            window.chartTableMotion.push(getComputedStyle(event.target).animationDuration)
+        })
+      })
+      await details.press('Enter')
+      const table = role('table', 'Valores por faixa de dias')
+      assert(await table.isVisible())
+      assert.match(await table.getByRole('row').filter({ hasText: '15–21' }).textContent(), /-R\$\s60,25/)
+      assert(await focus(details))
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+      assert.deepEqual(
+        await page.evaluate(() => window.chartTableMotion),
+        ['0.18s'],
+        'A tabela do gráfico deve animar uma vez ao abrir.',
+      )
+      const chevron = details.locator('svg')
+      assert.equal(
+        await chevron.evaluate(async node => {
+          await Promise.all(node.getAnimations().map(animation => animation.finished))
+          return getComputedStyle(node).transform
+        }),
+        'matrix(-1, 0, 0, -1, 0, 0)',
+      )
+      await snap(`analises-valores-grafico-${suffix}`, false)
+      await details.press('Space')
+      assert.equal(await table.isVisible(), false)
+      if (suffix === '320') {
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        try {
+          await details.press('Space')
+          assert(await table.isVisible())
+          assert(await focus(details))
+          assert.equal(await table.evaluate(node => getComputedStyle(node).animationName), 'none')
+          assert.equal(await chevron.evaluate(node => getComputedStyle(node).transitionDuration), '0s')
+          await details.press('Enter')
+          assert.equal(await table.isVisible(), false)
+        } finally {
+          await page.emulateMedia({ reducedMotion: null })
+        }
+      }
       await nav('Lançamentos', 'Lançamentos')
       await role('heading', 'Histórico do período').waitFor()
       await page.getByText('Exportação em breve', { exact: true }).waitFor()
@@ -376,47 +410,42 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
     assert.equal(await zoom(1), 1)
     await page.setViewportSize({ width: 1280, height: 900 })
   }
-  await category.selectOption('expense-food')
-  await balance('-R$ 35,90')
-  await category.selectOption('')
+  await reread()
   await balance('R$ 84,60')
   assert.equal(await button(intermediateDescription).count(), 0, 'A despesa visual não deve aparecer na releitura real')
   await largeAmounts()
   if (screenshots) await writeFile(join(screenshots, 'escala.json'), JSON.stringify(results, null, 2) + '\n')
-  console.log('OK piloto: escala Carteira/Análises, teclado, filtro, 320/1280 e zoom 200%.', JSON.stringify(results))
+  console.log(
+    'OK piloto: barras da Carteira, escala de Análises, teclado, filtro, 320/1280 e zoom 200%.',
+    JSON.stringify(results),
+  )
   console.log('OK piloto: foco da categoria e descrição longa.', JSON.stringify(keyboard))
 
   async function largeAmounts() {
     // Keep entries and totals coherent; this changes only one browser GET.
     const largeValue = 99_999_999
     const entryCount = 12
-    await comparisonSettled(page)
-    await page.route(
-      '**/v1/monthly?*',
-      async route => {
-        assert.equal(route.request().method(), 'GET')
-        const response = await route.fetch()
-        const data = await response.json()
-        const expense = data.items.find(entry => entry.id === item.id)
-        assert(expense && data.items.length === 1)
-        const expenseCents = largeValue * entryCount
-        await route.fulfill({
-          response,
-          json: {
-            ...data,
-            totals: { incomeCents: 0, expenseCents, balanceCents: -expenseCents },
-            items: Array.from({ length: entryCount }, (_, index) => ({
-              ...expense,
-              amountCents: largeValue,
-              id: index === 0 ? expense.id : randomUUID(),
-              description: index === 0 ? longDescription : `Despesa visual ${index}`,
-            })),
-          },
-        })
-      },
-      { times: 1 },
-    )
-    await category.selectOption('expense-food')
+    await reread(async route => {
+      assert.equal(route.request().method(), 'GET')
+      const response = await route.fetch()
+      const data = await response.json()
+      const expense = data.items.find(entry => entry.id === item.id)
+      assert(expense && data.items.length === 2)
+      const expenseCents = largeValue * entryCount
+      await route.fulfill({
+        response,
+        json: {
+          ...data,
+          totals: { incomeCents: 0, expenseCents, balanceCents: -expenseCents },
+          items: Array.from({ length: entryCount }, (_, index) => ({
+            ...expense,
+            amountCents: largeValue,
+            id: index === 0 ? expense.id : randomUUID(),
+            description: index === 0 ? longDescription : `Despesa visual ${index}`,
+          })),
+        },
+      })
+    })
     await balance('-R$ 11.999.999,88')
     try {
       for (const [width, height, factor] of [
@@ -447,8 +476,13 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
           await page
             .locator('.totals dd')
             .first()
-            .evaluate(el => el.scrollWidth <= el.clientWidth),
-          `Saldo agregado não cabe em ${suffix}`,
+            .evaluate(el => {
+              const range = document.createRange()
+              range.selectNodeContents(el.querySelector('span[aria-hidden]'))
+              const { height } = range.getBoundingClientRect()
+              return el.scrollWidth <= el.clientWidth && height < 1.6 * parseFloat(getComputedStyle(el).fontSize)
+            }),
+          `Saldo agregado não cabe em uma linha em ${suffix}`,
         )
         await snap(`carteira-linha-valor-longo-${suffix}`, false)
       }
@@ -456,7 +490,7 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       assert.equal(await zoom(1), 1)
       await page.setViewportSize({ width: 1280, height: 900 })
     }
-    await category.selectOption('')
+    await reread()
     await balance('R$ 84,60')
     assert.equal(await button(longDescription).count(), 0, 'Descrição visual não deve aparecer na releitura real')
     console.log('OK piloto: saldo de -R$ 11.999.999,88 e valor individual inteiro a 320/1280 e zoom 200%.')

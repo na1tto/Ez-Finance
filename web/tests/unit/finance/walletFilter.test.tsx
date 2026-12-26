@@ -155,8 +155,7 @@ describe('situações da Carteira', () => {
   it('mês vazio abre o painel já na importação', async () => {
     const { user } = setup([])
     await user.click(await screen.findByRole('button', { name: 'Importar extrato' }))
-    const dialog = screen.getByRole('dialog', { name: 'Nova transação' })
-    expect(within(dialog).getByRole<HTMLInputElement>('radio', { name: 'Importar extrato' }).checked).toBe(true)
+    const dialog = screen.getByRole('dialog', { name: 'Importar extrato' })
     expect(within(dialog).getByLabelText('Arquivo OFX')).toBeTruthy()
   })
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { amountField, chooseCategory, clean, exact, selectors, signOut } from './selectors.mjs'
+import { amountField, chooseCategory, chosenCategory, clean, exact, selectors, signOut } from './selectors.mjs'
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const civilClock = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' })
@@ -340,7 +340,7 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
   await button('Ver lançamentos de Transporte').press('Enter')
   await focusReaches('ledger-title')
   assert.equal(new URL(page.url()).search, '?area=lancamentos')
-  assert.equal(await field('Categoria do resumo').inputValue(), 'expense-transport')
+  assert.equal(await chosenCategory(page), 'expense-transport')
   const entries = page.locator(selectors.ledgerRows)
   assert.equal(await entries.count(), 1)
   assert.match(clean(await entries.innerText()), /Passagem do orçamento.*-R\$ 340,00/s)

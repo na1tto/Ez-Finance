@@ -2,15 +2,18 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { categories } from '../../src/finance/model/categories.ts'
 import {
   amountField as amountOf,
   chooseCategory,
+  chosenCategory,
   clean,
   comparisonSettled,
   dateField,
   deleteQuestion,
   discardQuestion,
   exact,
+  filterCategory,
   selectors,
   signOut,
 } from './selectors.mjs'
@@ -45,6 +48,22 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     const result = await response
     assert.equal(result.status(), 200)
     return result.json()
+  }
+  // Trocar a categoria é um recorte na tela: qualquer leitura do mês aqui é erro.
+  const withoutReading = async action => {
+    await comparisonSettled(page)
+    const reads = []
+    const watch = request => request.url().includes('/v1/monthly?') && reads.push(request.url())
+    page.on('request', watch)
+    await action()
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    page.off('request', watch)
+    assert.deepEqual(reads, [], 'Trocar a categoria não deve reler o mês.')
+  }
+  const choose = id => withoutReading(() => filterCategory(page, id))
+  const emptyMonth = async () => {
+    await page.getByRole('heading', { name: /^Nada em .+ ainda$/ }).waitFor()
+    assert.equal(await page.locator(selectors.totals).count(), 0, 'Mês vazio não deve exibir totais na Carteira.')
   }
   const totals = async (balance, income, expense) => {
     const expected = [balance, income, expense]
@@ -172,9 +191,11 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   for (let i = 0; i < 3; i++) scopes.push((await waitMonthly(() => button('Mês anterior').click())).month)
   const [, movedMonth, activeMonth] = scopes
   const noLimits = page.getByRole('heading', { name: 'Nenhum limite neste mês', exact: true })
-  await text('Nenhum lançamento neste mês.').waitFor()
+  await emptyMonth()
+  assert(await page.locator('.wallet-hero svg[viewBox="0 0 104 80"]').isVisible())
+  await button('Análises').press('Enter')
+  await analyticsTitle.waitFor()
   await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
-  assert(await page.locator('.ledger svg[viewBox="0 0 104 80"]').isVisible())
   const explanation = page.locator('.balance-help summary')
   const chevron = page.locator('.balance-chevron')
   const curve = 'cubic-bezier(0.2, 0.65, 0.3, 1)'
@@ -204,6 +225,8 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   assert.equal(await page.locator('[data-balance="zero"] [data-balance-sign] svg').count(), 0)
   assert.equal(await page.locator('[data-balance="zero"] [data-balance-sign]').innerText(), 'Zerado')
   const incomeName = 'Receita fictícia da etapa 2'
+  await button('Carteira').press('Enter')
+  await emptyMonth()
   const register = button('Registrar')
   const newTransaction = amountField
   const editorPanel = page.getByRole('dialog', { name: 'Novo lançamento', exact: true })
@@ -305,24 +328,22 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const expense = await createdExpense.json()
   await text('Despesa salva.').waitFor()
   assert(await register.evaluate(el => el === document.activeElement))
-  const failedAfterSave = page
-    .getByRole('alert')
-    .filter({ hasText: 'Despesa salva. Não foi possível atualizar o resumo.' })
+  const failedAfterSave = page.getByRole('alert').filter({ hasText: 'Despesa salva. Não deu para atualizar a tela' })
   await failedAfterSave.waitFor()
-  await page.getByText('Exibindo dados anteriores:', { exact: false }).waitFor()
+  await page.getByText(/Esta é a última versão de .+ que chegou\.$/).waitFor()
   assert.equal(await row(expenseName).count(), 0)
-  await text('Tentar novamente só atualiza o resumo; não é preciso salvar de novo.').waitFor()
+  await page.getByText('Tentar de novo só atualiza a tela; não é preciso salvar outra vez.').waitFor()
   if (screenshots)
     await page.screenshot({ path: join(screenshots, 'resumo-salvo-releitura-falhou.png'), fullPage: true })
   await comparisonSettled(page)
   await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
-  await button('Tentar novamente').press('Enter')
+  await button('Tentar de novo').press('Enter')
   await failedAfterSave.waitFor()
-  await page.waitForFunction(() => document.activeElement.textContent.trim() === 'Tentar novamente')
+  await page.waitForFunction(() => document.activeElement.textContent.trim() === 'Tentar de novo')
   await frames()
   assert.deepEqual(await motions('editorial-reveal'), [])
   assert.deepEqual(await motions('highlight-ring'), [])
-  await waitMonthly(() => button('Tentar novamente').click())
+  await waitMonthly(() => button('Tentar de novo').click())
   await row(expenseName).waitFor()
   await page.waitForFunction(() => document.activeElement.id === 'confirmed-scope')
   assert.equal(await row(expenseName).count(), 1)
@@ -369,8 +390,10 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   assert.equal((await motions('highlight-ring')).length, 1, 'Voltar não deve reanimar a linha salva.')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   try {
-    await waitMonthly(() => field('Categoria do resumo').selectOption('expense-food'))
-    await row(expenseName).waitFor()
+    await button('Análises').press('Enter')
+    await analyticsTitle.waitFor()
+    await choose('expense-food')
+    await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
     await explanation.press('Enter')
     await page.locator('.balance-help[open] p').waitFor()
     assert.equal(await chevron.evaluate(el => getComputedStyle(el).transitionDuration), '0s')
@@ -379,7 +402,9 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     assert.equal((await motions('editorial-reveal')).length, 2)
     assert.equal((await motions('editorial-explanation')).length, 0)
     await explanation.press('Space')
-    await waitMonthly(() => field('Categoria do resumo').selectOption(''))
+    await choose('')
+    await button('Carteira').press('Enter')
+    await row(expenseName).waitFor()
   } finally {
     await page.emulateMedia({ reducedMotion: null })
   }
@@ -393,10 +418,14 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   )
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
 
+  await waitMonthly(() => button('Próximo mês').click())
   await comparisonSettled(page)
   await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
-  await field('Categoria do resumo').selectOption('expense-food')
-  await text('Não foi possível carregar o resumo.').waitFor()
+  await button('Mês anterior').click()
+  await page
+    .getByRole('alert')
+    .filter({ hasText: /^Não deu para carregar / })
+    .waitFor()
   const releaseRetry = Promise.withResolvers()
   const retryStarted = Promise.withResolvers()
   await comparisonSettled(page)
@@ -411,7 +440,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   )
   try {
     await waitMonthly(async () => {
-      await button('Tentar novamente').press('Enter')
+      await button('Tentar de novo').press('Enter')
       await retryStarted.promise
       await register.press('Enter')
       assert(await newTransaction.evaluate(el => el === document.activeElement))
@@ -436,33 +465,44 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     await frames()
     await page.screenshot({ path: join(screenshots, `${name}.png`) })
   }
+  // O topo continua o do mês; só a lista muda. O recorte vale também em Lançamentos.
+  await choose('expense-food')
+  await row(expenseName).waitFor()
+  await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
+  await captureScope('filtro-na-carteira', page.locator(selectors.ledger))
+  await button('Lançamentos').press('Enter')
+  assert.equal(await chosenCategory(page), 'expense-food')
   await scope.getByText(/Alimentação/).waitFor()
   assert(await clearCategory.isVisible())
   await captureScope('filtro-com-resultados')
-  assert.equal((await waitMonthly(() => clearCategory.press('Enter'))).month, activeMonth)
+  await withoutReading(() => clearCategory.press('Enter'))
   await scope.getByText(/Todas as categorias/).waitFor()
   assert.equal(await categoryFilter.inputValue(), '')
   assert(await categoryFilter.evaluate(el => el === document.activeElement))
 
-  assert.equal((await waitMonthly(() => categoryFilter.selectOption('expense-food'))).month, activeMonth)
+  await choose('expense-food')
   await row(expenseName).waitFor()
   await comparisonSettled(page)
   await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
-  await categoryFilter.selectOption('income-salary')
+  await button('Próximo mês').click()
   await scope.getByText(/Exibindo dados anteriores:/).waitFor()
   await scope.getByText(/Alimentação/).waitFor()
   assert.equal(await clearCategory.count(), 0)
   await captureScope('filtro-dados-anteriores')
 
-  assert.equal((await waitMonthly(() => button('Tentar novamente').press('Enter'))).month, activeMonth)
+  assert.equal((await waitMonthly(() => button('Tentar novamente').press('Enter'))).month, movedMonth)
   const emptyFilter = text('Nenhum lançamento para este filtro.')
   await emptyFilter.waitFor()
   assert.equal(await page.locator('.ledger svg[viewBox="0 0 104 80"]').count(), 0)
   assert(await clearCategory.isVisible())
   await captureScope('filtro-sem-resultados', emptyFilter)
-  assert.equal((await waitMonthly(() => clearCategory.press('Enter'))).month, activeMonth)
-  await row(expenseName).waitFor()
+  await withoutReading(() => clearCategory.press('Enter'))
+  await text('Nenhum lançamento neste mês.').waitFor()
   assert(await categoryFilter.evaluate(el => el === document.activeElement))
+  assert.equal((await waitMonthly(() => button('Mês anterior').click())).month, activeMonth)
+  await row(expenseName).waitFor()
+  await button('Carteira').press('Enter')
+  await row(expenseName).waitFor()
   console.log('OK E2 editorial: GET de recuperação atrasado não tira o foco de Registrar.')
   console.log(
     'OK E2 editorial: limpar com e sem linhas mantém mês e restaura foco; recorte anterior não oferece limpeza; vazio filtrado sem recibo.',
@@ -478,12 +518,16 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   // O bloco lilás é o mesmo nos três sinais; só o valor muda de cor.
   const hero = 'rgb(213, 200, 255)'
   const balanceInk = { positive: 'rgb(12, 56, 38)', zero: 'rgb(12, 56, 38)', negative: 'rgb(156, 20, 32)' }
+  // Na Carteira o saldo não tem fundo próprio: vale o do bloco lilás em volta.
   const balanceStyle = () =>
-    balanceCard.evaluate(card => ({
-      ink: getComputedStyle(card.querySelector('dd > span[aria-hidden]')).color,
-      surface: getComputedStyle(card).backgroundColor,
-      image: getComputedStyle(card).backgroundImage,
-    }))
+    balanceCard.evaluate(card => {
+      const { backgroundColor, backgroundImage } = getComputedStyle(card.closest('.wallet-hero'))
+      return {
+        ink: getComputedStyle(card.querySelector('dd > span[aria-hidden]')).color,
+        surface: backgroundColor,
+        image: backgroundImage,
+      }
+    })
   async function recordBalanceColors(destination) {
     await balanceCard.evaluate((card, sign) => {
       const current = () => document.querySelector('[data-balance]')
@@ -496,7 +540,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
         const balance = current()
         if (balance?.dataset.balance === sign) {
           inks.add(inkOf(balance))
-          surfaces.add(getComputedStyle(balance).backgroundColor)
+          surfaces.add(getComputedStyle(balance.closest('.wallet-hero')).backgroundColor)
         }
         frame = requestAnimationFrame(sample)
       }
@@ -543,7 +587,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     )
   )[0].response
   await totals('R$ 84,60', 'R$ 120,50', 'R$ 35,90')
-  assert.equal(await page.locator('[data-balance="positive"] [data-balance-sign]').innerText(), 'Positivo')
+  assert.match(await page.locator('[data-balance="positive"] [data-balance-sign]').innerText(), /^Sobraram em /)
 
   const incomeToast = page.getByRole('status').filter({ hasText: 'Receita salva.' })
   await incomeToast.waitFor()
@@ -574,6 +618,29 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     'OK E2: despesa 201 e receita 201 com perda após commit, replay 200 com UUID/corpo idênticos, uma linha e totais.',
   )
 
+  // O recorte feito na tela dá, centavo por centavo, os totais que a API daria para cada categoria.
+  await button('Análises').press('Enter')
+  await analyticsTitle.waitFor()
+  await page.locator('[data-counting]').waitFor({ state: 'hidden' })
+  const cents = value => Number(value.replace(/[^\d-]/g, ''))
+  for (const id of Object.keys(categories)) {
+    await choose(id)
+    const response = await page.request.get(`${origin}/v1/monthly?month=${activeMonth}&categoryId=${id}`, {
+      headers: { authorization: authorizationA },
+    })
+    assert.equal(response.status(), 200)
+    const { incomeCents, expenseCents, balanceCents } = (await response.json()).totals
+    assert.deepEqual(
+      (await page.locator(selectors.balanceSelector).allTextContents()).map(cents),
+      [balanceCents, incomeCents, expenseCents],
+      `Recorte de ${id} diferente do total da API.`,
+    )
+  }
+  await choose('')
+  await button('Carteira').press('Enter')
+  await row(expenseName).waitFor()
+  console.log('OK E2: totais do recorte na tela iguais aos da API nas dez categorias, sem reler o mês.')
+
   await runWalletPilotJourney(page, screenshots, expense, origin)
   await button('Planejamento').press('Enter')
   await noLimits.waitFor()
@@ -585,9 +652,9 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await expectBalanceCount('R$ 0,00', 'R$ 84,60')
   console.log('OK E2 editorial: saldo conta ao abrir Análises e mantém o valor confirmado.')
   assert.match(await foodLink.locator('..').textContent(), /35,90/)
-  assert.equal((await waitMonthly(() => foodLink.press('Enter'))).month, activeMonth)
+  await withoutReading(() => foodLink.press('Enter'))
   assert.equal(new URL(page.url()).searchParams.get('area'), 'lancamentos')
-  assert.equal(await field('Categoria do resumo').inputValue(), 'expense-food')
+  assert.equal(await chosenCategory(page), 'expense-food')
   await page.waitForFunction(() => document.activeElement.id === 'ledger-title')
   await openEntry(expenseName)
   await field('Descrição').fill('Rascunho de navegação')
@@ -604,11 +671,11 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await button('Fechar').press('Enter')
   await button('Descartar').press('Enter')
   await page.locator(selectors.transactionDialog).waitFor({ state: 'hidden' })
-  assert.equal((await waitMonthly(() => back.press('Enter'))).month, activeMonth)
+  await withoutReading(() => back.press('Enter'))
   assert.equal(new URL(page.url()).searchParams.get('area'), 'analises')
   await foodLink.waitFor()
   await page.waitForFunction(() => document.activeElement.id === 'category-expense-food')
-  assert.equal(await field('Categoria do resumo').inputValue(), '')
+  assert.equal(await chosenCategory(page), '')
   await button('Carteira').press('Enter')
   console.log(
     'OK E2 editorial: Planejamento → Análises → Lançamentos, descarte confirmado, recorte e foco restaurados.',
@@ -622,6 +689,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await waitMonthly(() => button('Salvar alterações').press('Enter'))
   await expectBalanceCount('R$ 84,60', '-R$ 30,00')
   await expectBalanceColors('positive', 'negative')
+  assert.match(await page.locator('[data-balance="negative"] [data-balance-sign]').innerText(), /^Faltaram em /)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   try {
     await openEntry(expenseName)
@@ -633,6 +701,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     await expectHighlight('steps(1)')
     await page.locator('.go-to-target').waitFor({ state: 'detached' })
     assert.equal(await balanceCard.getAttribute('data-balance'), 'zero')
+    assert.match(await balanceCard.locator('[data-balance-sign]').innerText(), /^Nem sobrou nem faltou em /)
     assert.deepEqual(await balanceStyle(), { ink: balanceInk.zero, surface: hero, image: 'none' })
     assert.deepEqual(
       await balanceCard.evaluate(card => card.getAnimations({ subtree: true }).map(animation => animation.playState)),
@@ -650,13 +719,12 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     'OK E2 editorial: o valor passa de verde a vermelho na contagem, sobre o mesmo lilás; com movimento reduzido, muda na hora.',
   )
 
-  await waitMonthly(() => field('Categoria do resumo').selectOption('expense-food'))
+  await choose('expense-food')
   await row(expenseName).waitFor()
-  await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
+  assert.equal(await row(incomeName).count(), 0)
+  await totals('R$ 84,60', 'R$ 120,50', 'R$ 35,90')
   const expensePath = `/v1/transactions/${expense.id}`
   const renamed = `${expenseName} editada`
-  assert.equal(await page.locator('[data-balance]').getAttribute('data-balance'), 'negative')
-  assert.equal(await page.locator('[data-balance="negative"] [data-balance-sign]').innerText(), 'Negativo')
   await page.evaluate(() => {
     const samples = []
     window.balanceSamples = samples
@@ -690,12 +758,12 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     return window.balanceSamples
   })
   const rendered = balanceSamples.map(sample => Number(sample.label.replace(/\D/g, '')))
-  assert.equal(rendered[0], 3590)
-  assert(rendered.every((value, i) => value <= 3600 && (i === 0 || value === rendered[i - 1] + 1)))
-  assert(balanceSamples.every(sample => clean(sample.final) === '-R$ 36,00'))
-  await totals('-R$ 36,00', 'R$ 0,00', 'R$ 36,00')
+  assert.equal(rendered[0], 8460)
+  assert(rendered.every((value, i) => value >= 8450 && (i === 0 || value === rendered[i - 1] - 1)))
+  assert(balanceSamples.every(sample => clean(sample.final) === 'R$ 84,50'))
+  await totals('R$ 84,50', 'R$ 120,50', 'R$ 36,00')
   console.log(
-    'OK E2 editorial: saldo negativo conta em centavos e expõe valor final desde a confirmação.',
+    'OK E2 editorial: saldo conta em centavos e expõe valor final desde a confirmação.',
     JSON.stringify(rendered),
   )
 
@@ -730,7 +798,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     })
     await row(expenseName).getByRole('button', { name: expenseName, exact: true }).waitFor()
     assert.equal(await page.locator('[data-counting]').count(), 0)
-    assert.equal(clean(await page.locator('[data-balance] dd > span[aria-hidden]').textContent()), '-R$ 35,90')
+    assert.equal(clean(await page.locator('[data-balance] dd > span[aria-hidden]').textContent()), 'R$ 84,60')
     await frames()
     assert(
       await newTransaction.evaluate(el => el === document.activeElement),
@@ -778,8 +846,8 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     },
   )
   console.log('OK E2: diálogo protege o rascunho e mantém verificação de escrita incerta.')
-  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
-  assert.equal(await field('Categoria do resumo').inputValue(), 'expense-food')
+  await totals('R$ 120,50', 'R$ 120,50', 'R$ 0,00')
+  assert.equal(await chosenCategory(page), 'expense-food')
   const outsideNotice = page.locator('#outside-write-notice')
   await outsideNotice.waitFor({ timeout: 3000 })
   assert.match(await outsideNotice.innerText(), /Lançamento salvo em .+ não faz parte do recorte selecionado\./)
@@ -789,7 +857,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     .waitFor({ state: 'hidden', timeout: 3500 })
   await layout(320, 720, 'etapa2-fora-do-recorte-320.png', outsideNotice)
   await layout(1280, 900, 'etapa2-fora-do-recorte-1280.png', outsideNotice)
-  await waitMonthly(() => field('Categoria do resumo').selectOption(''))
+  await choose('')
   assert.equal(await outsideNotice.count(), 0)
   console.log('OK E2: aviso fora do recorte sobrevive ao toast, cabe a 320/1280 px e some ao mudar a categoria.')
   await totals('R$ 120,50', 'R$ 120,50', 'R$ 0,00')
@@ -861,16 +929,12 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
       await comparisonSettled(page)
       await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
       await button('Verificar operação').click()
-      await page
-        .getByRole('alert')
-        .filter({ hasText: 'Lançamento excluído. Não foi possível atualizar o resumo.' })
-        .waitFor()
-      await button('Tentar novamente').click()
-      await text('Nenhum lançamento neste mês.').waitFor()
+      await page.getByRole('alert').filter({ hasText: 'Lançamento excluído. Não deu para atualizar a tela' }).waitFor()
+      await button('Tentar de novo').click()
+      await emptyMonth()
       assert.equal(deleteRequests, 1, 'Repetir a consulta não deve reenviar DELETE.')
     },
   )
-  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
   console.log(
     'OK E2: Escape cancela exclusão e restaura foco; DELETE confirmado perdeu resposta; 404 sozinho não confirma; comprovante confirma e falha de releitura repete somente GET.',
   )

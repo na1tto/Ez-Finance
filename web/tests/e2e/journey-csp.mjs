@@ -148,6 +148,8 @@ export function browseFinanceCspJourney(browser, origin) {
 
     // Uma faixa sem movimento tem 0% de propósito; as demais precisam aparecer.
     const checkBars = async (area, minimum) => {
+      // As barras da Carteira crescem ao aparecer: mede a largura final.
+      await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished)))
       const bars = await page
         .locator('[style*="%"]')
         .evaluateAll(nodes =>
@@ -179,7 +181,7 @@ export function browseFinanceCspJourney(browser, origin) {
       saved.map(item => item.limitCents),
       [50000],
     )
-    await open('/', page.getByRole('heading', { name: 'Maiores despesas' }))
+    await open('/', page.getByRole('heading', { name: 'Maiores gastos' }))
     await checkBars('Carteira', 2)
 
     await button('Registrar').click()

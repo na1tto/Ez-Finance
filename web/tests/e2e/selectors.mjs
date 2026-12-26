@@ -9,7 +9,9 @@ export const ids = {
   periodReadingTitle: 'period-reading-title',
   transactionDialog: 'transaction-dialog',
   confirmedScope: 'confirmed-scope',
+  // Análises e Lançamentos filtram por um select; a Carteira, por um menu no cabeçalho da lista.
   summaryCategory: 'summary-category',
+  walletCategory: 'wallet-category',
 }
 
 export const selectors = {
@@ -23,7 +25,7 @@ export const selectors = {
   authCard: '.auth-card',
   balance: '[data-balance]',
   balanceFinal: '[data-balance-final]',
-  // Saldo final, receitas e despesas, nessa ordem; a linha de comparação não é um total.
+  // Saldo final, entradas e saídas, nessa ordem; a linha de comparação não é um total.
   balanceSelector: '[data-balance-final], .totals > :not([data-balance]) dd:not([data-comparison])',
   comparisonPending: '[data-comparison="pending"]',
   transactionDialog: `#${ids.transactionDialog}`,
@@ -73,3 +75,16 @@ export const formGeometry = page =>
       ),
     }
   })
+
+// Filtro de categoria da tela aberta. Trocar não relê o mês: a tela já muda no mesmo instante.
+export const categoryFilter = page => page.locator(`#${ids.summaryCategory}, #${ids.walletCategory}`)
+export async function filterCategory(page, id) {
+  const filter = categoryFilter(page)
+  if ((await filter.getAttribute('id')) === ids.summaryCategory) await filter.selectOption(id)
+  else {
+    await filter.click()
+    await page.locator(`[role="menuitemradio"][data-category="${id}"]`).click()
+  }
+}
+export const chosenCategory = page =>
+  categoryFilter(page).evaluate(node => (node instanceof HTMLSelectElement ? node.value : node.dataset.category))
