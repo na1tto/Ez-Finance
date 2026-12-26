@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FinanceScreen } from '../../../src/finance/FinanceScreen'
-import { today } from '../../../src/finance/model/dates'
+import { moveMonth, today } from '../../../src/finance/model/dates'
 import type { Item } from '../../../src/finance/model/transaction'
 import { expense, income, monthly } from '../support/fixtures'
 import { json, serveFetch, type Call } from '../support/http'
@@ -478,8 +478,10 @@ describe('FinanceScreen', () => {
     renderScreen()
     await screen.findByText('Nenhum lançamento neste mês.')
     const dialog = await openImport(user)
-    // Mês e comparação com o anterior: esta sai 400 ms depois e não pode cair no meio da contagem.
-    await waitFor(() => expect(calls).toHaveLength(2))
+    // A comparação sai 400 ms depois do resumo e não pode cair no meio da contagem. Espera-se por ela,
+    // e não por um total de chamadas: a prévia também lê o mês do extrato.
+    const comparison = `/v1/monthly?month=${moveMonth(day.slice(0, 7), -1)}`
+    await waitFor(() => expect(calls.map(call => call.path)).toContain(comparison))
     const reads = calls.length
     await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
     const confirm = screen.getByRole('dialog', { name: 'Descartar alterações?' })
