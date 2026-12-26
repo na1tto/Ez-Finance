@@ -95,6 +95,36 @@ const owned = [
   },
 ]
 
+// Peças com dono: rolagem, diálogo e animação já têm uma versão pronta.
+const scrollCall = '/^scroll(IntoView|To|By)$/'
+const scrollMessage = 'Role com goTo(elemento), de ui/motion.ts: rola só se precisar e destaca o destino.'
+const motionMessage =
+  'Animação mora em styles/ (motion.css ou theme.css): crie a classe lá e toque-a com playOnce ou goTo, de ui/motion.ts.'
+const pieces = [
+  {
+    files: ['src/ui/motion.ts'],
+    rules: [
+      { selector: `MemberExpression[property.name=${scrollCall}]`, message: scrollMessage },
+      { selector: `MemberExpression[property.value=${scrollCall}]`, message: scrollMessage },
+      { selector: `CallExpression[callee.name=${scrollCall}]`, message: scrollMessage },
+      ...classRules([
+        /(?<![\w-])((animate|transition|duration|ease|delay)-[\w[(]|transition(?![\w-])|\[(animation|transition)[\w-]*:)/,
+        motionMessage,
+      ]),
+      { selector: "CallExpression[callee.property.name='animate']", message: motionMessage },
+    ],
+  },
+  {
+    files: ['src/ui/SheetDialog.tsx', 'src/finance/editor/ConfirmDialog.tsx', 'src/finance/shell/FinanceShell.tsx'],
+    rules: [
+      {
+        selector: "JSXOpeningElement[name.name='dialog']",
+        message: 'Diálogo usa SheetDialog, de ui/SheetDialog.tsx: foco preso, Escape e rascunho já resolvidos.',
+      },
+    ],
+  },
+]
+
 // Controle sem as classes do sistema sai com a aparência do navegador.
 const controlRules = [
   {
@@ -138,14 +168,14 @@ const urlRules = [
 ]
 
 const commonRules = [...colorRules, ...designRules, ...controlRules, ...splitClassRules, ...schemaRules]
-const sourceRules = [...commonRules, ...owned.flatMap(({ rules }) => rules)]
-// Um bloco por arquivo, porque o último bloco que casa substitui os anteriores: cada um libera tudo
-// que aquele arquivo possui e mantém o resto.
-const ownerBlocks = [...new Set(owned.flatMap(({ files }) => files))].map(file => {
-  const released = owned.filter(({ files }) => files.includes(file)).flatMap(({ rules }) => rules)
-  const kept = sourceRules.filter(rule => !released.includes(rule))
-  return { files: [file], rules: { 'no-restricted-syntax': ['error', ...kept, ...urlRules] } }
-})
+const owners = [...owned, ...pieces]
+const sourceRules = [...commonRules, ...owners.flatMap(({ rules }) => rules)]
+// Um arquivo pode ter mais de uma posse, e no ESLint a última configuração vence: a dele tira todas de uma vez.
+const ownedFiles = [...new Set(owners.flatMap(({ files }) => files))]
+const rulesFor = file => {
+  const allowed = owners.filter(({ files }) => files.includes(file)).flatMap(({ rules }) => rules)
+  return sourceRules.filter(rule => !allowed.includes(rule))
+}
 
 export default tseslint.config(
   {
@@ -193,7 +223,10 @@ export default tseslint.config(
     files: ['src/routes.ts'],
     rules: { 'no-restricted-syntax': ['error', ...sourceRules] },
   },
-  ...ownerBlocks,
+  ...ownedFiles.map(file => ({
+    files: [file],
+    rules: { 'no-restricted-syntax': ['error', ...rulesFor(file), ...urlRules] },
+  })),
   {
     files: ['src/ui/**/*.{ts,tsx}'],
     rules: { 'no-restricted-imports': ['error', areaImports] },

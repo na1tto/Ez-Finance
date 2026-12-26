@@ -139,6 +139,68 @@ it(
   lintTimeout,
 )
 
+// Cada peça pronta barra a versão feita à mão e só abre exceção para os arquivos donos dela.
+const handmade = [
+  {
+    piece: 'rolagem',
+    owners: ['ui/motion.ts'],
+    refused: [
+      '(node: HTMLElement) => node.scrollIntoView()',
+      '(node: HTMLElement | null) => node?.scrollIntoView({ block: "center" })',
+      '() => window.scrollTo(0, 0)',
+      '() => scrollBy(0, 40)',
+      '(node: HTMLElement) => node["scrollTo"](0, 0)',
+    ],
+    accepted: ['(node: HTMLElement) => node.scrollTop', '(goTo: (node: Element) => void) => goTo(document.body)'],
+  },
+  {
+    piece: 'diálogo',
+    owners: ['ui/SheetDialog.tsx', 'finance/editor/ConfirmDialog.tsx', 'finance/shell/FinanceShell.tsx'],
+    refused: ['() => <dialog open />', '() => <dialog aria-label="Menu"><p>Texto</p></dialog>'],
+    accepted: ['() => <div role="group" />'],
+  },
+  {
+    piece: 'animação',
+    owners: ['ui/motion.ts'],
+    refused: [
+      "'animate-spin'",
+      "'motion-safe:animate-[spin_1s]'",
+      "'transition'",
+      "'hover:transition-colors'",
+      "'duration-200'",
+      "'ease-out'",
+      "'sm:delay-100'",
+      "'[transition:opacity_1s]'",
+      '(open: string) => `flex transition-opacity ${open}`',
+      '(node: HTMLElement) => node.animate([], 200)',
+    ],
+    accepted: ["'control-motion go-to-target'", "'Transição de mês'", '(node: HTMLElement) => node.getAnimations()'],
+  },
+]
+it.each(handmade)(
+  'o lint recusa $piece à mão, menos nos arquivos donos',
+  async ({ owners, refused, accepted }) => {
+    expect(await rejectedCode(refused)).toEqual(refused)
+    expect(await rejectedCode(accepted)).toEqual([])
+    for (const file of owners) {
+      const code = file.endsWith('.tsx') ? refused : refused.filter(line => !line.includes('<dialog'))
+      expect(await rejectedCode([...code, "'text-sm'"], undefined, file)).toEqual(["'text-sm'"])
+    }
+  },
+  lintTimeout,
+)
+
+it(
+  'arquivo com mais de uma posse mantém todas',
+  async () => {
+    const both = ["'shadow-lg'", '() => <dialog open />']
+    for (const file of ['ui/SheetDialog.tsx', 'finance/editor/ConfirmDialog.tsx'])
+      expect(await rejectedCode(both, undefined, file)).toEqual([])
+    expect(await rejectedCode(both, undefined, 'finance/shell/FinanceShell.tsx')).toEqual(["'shadow-lg'"])
+  },
+  lintTimeout,
+)
+
 it('nenhum estilo tem gradiente', async () => {
   const folder = `${root}src/styles/`
   const files = (await readdir(folder)).filter(name => name.endsWith('.css'))
