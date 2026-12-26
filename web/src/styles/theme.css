@@ -1,5 +1,5 @@
 /*
- * Camada 1: valores crus. Só esta regra tem cor literal, e só a camada 2 lê `--raw-*`.
+ * Camada 1: valores crus. Cor literal só aqui e no bloco das categorias, e só os papéis leem `--raw-*`.
  * Antes de acrescentar um valor aqui, procure um papel que já resolva a intenção.
  */
 .stage {
