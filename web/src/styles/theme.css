@@ -223,6 +223,16 @@
   box-shadow: var(--shadow-pill);
 }
 
+/* Altura mínima do bloco de categoria no formulário de lançamento; em tela baixa ele encolhe. */
+.stage {
+  --form-tile: 3rem;
+}
+@media (height <= 45rem) {
+  .stage {
+    --form-tile: 2.75rem;
+  }
+}
+
 .stage :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;

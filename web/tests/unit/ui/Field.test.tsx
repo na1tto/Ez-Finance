@@ -48,3 +48,13 @@ it('o erro aparece e some sem trocar o campo nem mover o que foi digitado', () =
   expect(document.activeElement).toBe(field)
   expect(screen.queryByRole('alert')).toBeNull()
 })
+
+it.each(['line', 'hero'] as const)('no formato %s, a ligação com o rótulo e o erro é a mesma', look => {
+  render(
+    <Field id="valor" label="Valor" error="Informe um valor." look={look}>
+      {control => <input {...control} />}
+    </Field>,
+  )
+  expect(input().getAttribute('aria-invalid')).toBe('true')
+  expect(description()).toEqual(['Informe um valor.'])
+})

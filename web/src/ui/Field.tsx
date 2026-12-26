@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { field, label as labelStyle } from './classes'
+import { field, hero, heroField, label as labelStyle } from './classes'
+import { LabelLine } from './LabelLine'
 
 type Control = {
   id: string
@@ -9,13 +10,13 @@ type Control = {
 }
 
 // Campo com rótulo à esquerda e erro à direita, em um espaço reservado: o erro aparece e some sem mover nada.
-// Cabem duas linhas de mensagem, ou três onde o campo é estreito; além disso o espaço cresce, sem cobrir o rótulo.
 // Quem usa espalha `control` no input, select ou textarea; a ligação com o rótulo e o erro já vem pronta.
 export function Field({
   id,
   label,
   error,
   describedBy,
+  look = 'roomy',
   children,
 }: {
   id: string
@@ -23,27 +24,48 @@ export function Field({
   error?: string | undefined
   /** Id de um texto de ajuda, lido depois do erro. */
   describedBy?: string
+  /**
+   * `roomy`: cabem duas linhas de erro, ou três onde o campo é estreito; além disso o espaço cresce.
+   * `line`: uma linha só, para mensagem curta. `hero`: uma linha, com o valor em destaque no bloco lilás.
+   */
+  look?: 'roomy' | 'line' | 'hero'
   children: (control: Control) => ReactNode
 }) {
   const errorId = `${id}-error`
-  return (
-    <div className="@container min-w-0">
-      <div className="flex min-h-[2lh] items-end justify-between gap-3 type-ui @max-xs:min-h-[3lh]">
-        <label className={`shrink-0 ${labelStyle}`} htmlFor={id}>
-          {label}
-        </label>
-        {error ? (
-          <p id={errorId} className="min-w-0 text-right text-(--text-danger) [overflow-wrap:anywhere]" role="alert">
-            {error}
-          </p>
-        ) : null}
-      </div>
+  const highlighted = look === 'hero'
+  const content = (
+    <>
+      <LabelLine
+        errorId={errorId}
+        error={error}
+        className={look === 'roomy' ? 'min-h-[2lh] @max-xs:min-h-[3lh]' : 'min-h-[1lh]'}
+        tone={highlighted ? 'font-semibold text-(--text-hero-danger)' : 'text-(--text-danger)'}
+        label={
+          <label className={`shrink-0 ${highlighted ? 'text-(--text-hero-muted)' : labelStyle}`} htmlFor={id}>
+            {label}
+          </label>
+        }
+      />
       {children({
         id,
-        className: field,
+        className: highlighted ? heroField : field,
         'aria-invalid': error ? true : undefined,
         'aria-describedby': [error ? errorId : '', describedBy].filter(Boolean).join(' ') || undefined,
       })}
+    </>
+  )
+  return (
+    <div className="@container min-w-0">
+      {highlighted ? (
+        <div
+          data-highlight
+          className={`${hero} px-4 py-3 outline-offset-3 outline-(--border-selected) has-focus-visible:outline-3 short:py-2`}
+        >
+          {content}
+        </div>
+      ) : (
+        content
+      )}
     </div>
   )
 }

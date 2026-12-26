@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { categories } from '../../../src/finance/model/categories'
-import { CategoryIcon } from '../../../src/ui/CategoryIcon'
+import { categoryTone, CategoryIcon } from '../../../src/ui/CategoryIcon'
 
 function draw(category: string, compact = false) {
   const { container, unmount } = render(<CategoryIcon category={category} compact={compact} />)
@@ -30,4 +30,9 @@ it('compacto muda só o tamanho', () => {
   expect(draw('income-salary').classes).toContain('size-10.5')
   expect(draw('income-salary', true).classes).toContain('size-9')
   expect(draw('income-salary', true).path).toBe(draw('income-salary').path)
+})
+
+it('a cor da categoria também sai sozinha, com a mesma regra para id desconhecido', () => {
+  expect(draw('income-salary').classes).toEqual(expect.arrayContaining(categoryTone('income-salary').split(' ')))
+  expect(categoryTone('cat_7f3a')).toBe(categoryTone('expense-other'))
 })

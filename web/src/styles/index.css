@@ -11,6 +11,9 @@
   --radius-xl: 1.625rem;
 }
 
+/* Tela baixa: espaçamento e controles encolhem para o formulário caber. */
+@custom-variant short (@media (height <= 45rem));
+
 @theme inline {
   --font-display: Poppins, Figtree, system-ui, sans-serif;
 }

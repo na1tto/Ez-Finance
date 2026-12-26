@@ -70,14 +70,26 @@ const looks = new Map([
   ],
 ])
 
+/** Fundo claro e cor da categoria, para quem precisa pintar algo além do ícone. */
+export const categoryTone = (category: string) => (looks.get(category) ?? other).tone
+
 // Decorativo: o nome da categoria sempre aparece ao lado. Um id desconhecido, como o de uma categoria criada
 // pela pessoa, sai com o ícone e a cor de "Outros".
-export function CategoryIcon({ category, compact = false }: { category: string; compact?: boolean }) {
+export function CategoryIcon({
+  category,
+  compact = false,
+  raised = false,
+}: {
+  category: string
+  compact?: boolean
+  /** Fundo branco, para ficar sobre uma superfície já colorida. */
+  raised?: boolean
+}) {
   const { tone, path } = looks.get(category) ?? other
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-sm ${compact ? 'size-9' : 'size-10.5'} ${tone}`}
+      className={`grid shrink-0 place-items-center rounded-sm ${compact ? 'size-9' : 'size-10.5'} ${tone} ${raised ? 'bg-(--surface-raised)!' : ''}`}
     >
       <svg
         className={compact ? 'size-4.5' : 'size-5.5'}

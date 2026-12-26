@@ -43,6 +43,26 @@
   }
 }
 
+/* Escolha em pílula de duas partes: a parte branca desliza até a opção marcada. */
+.stage .choice-pill {
+  box-shadow: var(--shadow-pill);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage .choice-pill {
+    transition: translate 280ms var(--ease-standard);
+  }
+  /* Pergunta ou erro que entra no lugar do botão de salvar, no rodapé do painel. */
+  .stage .footer-turn {
+    animation: footer-turn 240ms var(--ease-standard);
+  }
+}
+@keyframes footer-turn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 /* O anel se soma à sombra que o destino já tiver. */
 .stage .go-to-target {
   --highlight-ring: max(3px, 0.24vmax);
