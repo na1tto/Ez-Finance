@@ -58,6 +58,7 @@ BEGIN
     RAISE EXCEPTION 'unexpected cascading transaction dependency; inspect manually';
   END IF;
   DELETE FROM public.transactions WHERE user_id IN ('$a','$b') AND description='ez-finance-rls-probe';
+  DELETE FROM public.budget_limits WHERE user_id IN ('$a','$b');
   -- Never cascade through other data attached to these users, including auth sessions.
   FOR fk IN SELECT c.conrelid::regclass AS child, c.confkey, s.attname AS col, t.attname AS target
     FROM pg_constraint c JOIN pg_attribute s ON (s.attrelid,s.attnum)=(c.conrelid,c.conkey[1])
@@ -96,7 +97,8 @@ $verifier = New-LocalScram $password
 $created = $false
 try {
     $seed = if (!$httpProbe) {
-        "INSERT INTO auth.users(id,email,raw_app_meta_data) SELECT id,email,jsonb_build_object('rls_fixture','$marker') FROM (VALUES $rows) AS f(id,email);"
+        "INSERT INTO auth.users(id,email,raw_app_meta_data) SELECT id,email,jsonb_build_object('rls_fixture','$marker') FROM (VALUES $rows) AS f(id,email);" +
+        " INSERT INTO public.budget_limits(user_id,category_id,effective_month,amount_cents) VALUES ('$a','expense-food','2000-01-01',50000),('$a','expense-food','2000-03-01',60000);"
     }
     Invoke-FixtureSql @"
 $begin
