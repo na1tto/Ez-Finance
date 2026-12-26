@@ -18,16 +18,6 @@ export function playOnce(node: HTMLElement, className: string, animationName: st
   return stop
 }
 
-// Troca de conteúdo com View Transitions. Sem suporte ou com movimento reduzido, a troca é direta.
-export function transitionView(update: () => void) {
-  if (!('startViewTransition' in document) || !matchMedia(motionAllowed).matches) {
-    update()
-    return
-  }
-  // Uma segunda troca interrompe a primeira e rejeita `ready`; o conteúdo já foi atualizado.
-  document.startViewTransition(update).ready.catch(() => undefined)
-}
-
 const target = 'go-to-target'
 // Espera máxima pela rolagem suave: nem todo navegador avisa que ela terminou (`scrollend`).
 const longestScroll = 900

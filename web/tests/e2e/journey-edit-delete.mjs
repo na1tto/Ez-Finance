@@ -47,8 +47,8 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     assert.deepEqual((await page.locator(selector).allTextContents()).map(clean), expected)
   }
   async function login(user) {
-    await page.getByRole('heading', { name: 'Entre na sua conta' }).waitFor()
-    await field('Email').fill(user.email)
+    await page.getByRole('heading', { name: 'Bom te ver de novo' }).waitFor()
+    await field('E-mail').fill(user.email)
     await field('Senha').fill(user.password)
     const request = page.waitForRequest(r => r.url().includes('/v1/monthly?'))
     await field('Senha').press('Enter')
