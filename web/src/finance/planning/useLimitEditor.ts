@@ -61,11 +61,14 @@ export function useLimitEditor({
   }
 
   // Fecha e relê. O foco volta à linha ou, se a categoria mudou de grupo, ao título do grupo em que ela está.
-  function closeAndReload({ trigger }: LimitTarget, limitCents: number | null) {
+  // O grupo sai da tela relida: sem confirmação, o que se sabia do limite antes pode não valer mais.
+  function closeAndReload({ trigger, categoryId }: LimitTarget) {
     setTarget(null)
-    const row = trigger.id
-    const group = limitCents === null ? 'unlimited-title' : 'limited-title'
-    reload(trigger, failed => (failed ? focusFirst('budget-retry') : focusFirst(row, group, 'monthly-title')))
+    reload(trigger, failed => {
+      const group = document.getElementById(`budget-line-${categoryId}`)?.closest('section')
+      if (failed) focusFirst('budget-retry')
+      else focusFirst(trigger.id, group?.getAttribute('aria-labelledby') ?? '', 'monthly-title')
+    })
   }
 
   async function send(limitCents: number | null) {
@@ -85,7 +88,7 @@ export function useLimitEditor({
     if (!outcome) return
     setBusy('')
     if (outcome.saved) {
-      closeAndReload(target, limitCents)
+      closeAndReload(target)
       onSaved(limitCents === null ? 'Limite removido.' : 'Limite salvo.')
       return
     }
@@ -113,7 +116,7 @@ export function useLimitEditor({
     cancel: () => {
       if (!target || flight.current) return
       if (outdated.current) {
-        closeAndReload(target, target.limitCents)
+        closeAndReload(target)
         return
       }
       returnTo.current = target.trigger

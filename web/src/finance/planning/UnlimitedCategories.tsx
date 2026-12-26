@@ -22,7 +22,11 @@ export function UnlimitedCategories({
       </h2>
       <ul className="mt-2 divide-y divide-(--border-subtle)" role="list">
         {rows.map(({ categoryId, spentCents }) => (
-          <li key={categoryId} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-2">
+          <li
+            key={categoryId}
+            id={`budget-line-${categoryId}`}
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 px-2 py-2"
+          >
             <span className="flex-1 font-semibold">{categories[categoryId]}</span>
             <strong className="tabular-nums [overflow-wrap:anywhere]">{money(spentCents)}</strong>
             {openLimit || openCategory ? (

@@ -26,7 +26,10 @@ export function BudgetRow({
   const name = categories[categoryId]
   if (phase === 'future')
     return (
-      <li className="flex flex-wrap items-baseline justify-between gap-x-3 px-2 py-3 tabular-nums">
+      <li
+        id={`budget-line-${categoryId}`}
+        className="flex flex-wrap items-baseline justify-between gap-x-3 px-2 py-3 tabular-nums"
+      >
         <span className="font-semibold">{name}</span>
         <span>
           <span className="type-ui text-(--text-body)">Limite de</span> <strong>{money(limitCents)}</strong>
@@ -69,7 +72,7 @@ export function BudgetRow({
   const outcome =
     status === 'over' ? `${money(-remainingCents)} acima` : `${lead.toLowerCase()} ${money(remainingCents)}`
   return (
-    <li className="flex items-center gap-1 sm:gap-2">
+    <li id={`budget-line-${categoryId}`} className="flex items-center gap-1 sm:gap-2">
       {openLimit ? (
         <button
           type="button"

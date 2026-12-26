@@ -36,9 +36,11 @@ function setup(initial: Budget['limits'] = limits) {
   })
   const lifetime = new AbortController()
   const expire = vi.fn()
-  const { unmount } = render(
-    <FinanceScreen token="token-a" userId="pessoa-1" lifetime={lifetime.signal} expire={expire} signOut={vi.fn()} />,
+  const signOut = vi.fn()
+  const shown = (token: string) => (
+    <FinanceScreen token={token} userId="pessoa-1" lifetime={lifetime.signal} expire={expire} signOut={signOut} />
   )
+  const { unmount, rerender } = render(shown('token-a'))
   const writes = () => server.calls.filter(call => call.method !== 'GET')
   const reads = () => server.calls.filter(call => call.method === 'GET' && call.path.startsWith('/v1/budgets'))
   return {
@@ -48,6 +50,8 @@ function setup(initial: Budget['limits'] = limits) {
     lifetime,
     expire,
     unmount,
+    /** Token renovado da mesma pessoa: a sessão (`lifetime`) continua. */
+    renew: () => rerender(shown('token-b')),
     user: userEvent.setup({ delay: null, pointerEventsCheck: 0 }),
   }
 }
@@ -266,13 +270,54 @@ describe('limite da categoria', () => {
     expect(screen.queryByRole('button', { name: /Definir limite|gasto de/ })).toBeNull()
   })
 
-  it('401 na gravação expira a sessão, sem reler', async () => {
+  it('grava no mês em que o diálogo abriu, mesmo se o mês virar antes de salvar', async () => {
+    const context = setup()
+    await edit(context, '90000')
+    vi.setSystemTime(new Date('2027-01-01T15:00:00Z'))
+    await context.user.click(press('Salvar limite'))
+    await closed()
+    expect(context.writes().map(call => call.body)).toEqual([{ month, limitCents: 90000 }])
+  })
+
+  it('remoção recusada mantém o limite e o botão de remover', async () => {
+    const context = setup()
+    context.next.write.push(() => json(400, { code: 'invalid_input' }))
+    await edit(context)
+    await context.user.click(press('Remover limite'))
+    expect(await alertText()).toBe(refused)
+    expect(context.writes().map(call => call.method)).toEqual(['DELETE'])
+    expect(context.reads()).toHaveLength(1)
+    expect(press('Remover limite').matches(':enabled')).toBe(true)
+    expect(screen.queryByText('Limite removido.')).toBeNull()
+  })
+
+  it('token renovado durante o envio não interrompe a gravação nem o anúncio', async () => {
+    const context = setup()
+    const release = hold(context)
+    await edit(context, '90000')
+    await context.user.click(press('Salvar limite'))
+    context.renew()
+    expect(context.writes()[0]?.init.signal?.aborted).toBe(false)
+    await release()
+    await closed()
+    expect(screen.getByText('Limite salvo.')).toBeTruthy()
+    await row('Alimentação, restam R$ 187,60, gasto de R$ 712,40 de R$ 900,00')
+    expect(context.writes()).toHaveLength(1)
+  })
+
+  it('401 na gravação expira a sessão, sem reler; com o token renovado, repetir funciona', async () => {
     const context = setup()
     context.next.write.push(() => json(401, {}))
     await edit(context)
     await context.user.click(press('Salvar limite'))
     await waitFor(() => expect(context.expire).toHaveBeenCalledExactlyOnceWith('token-a'))
+    expect(await alertText()).toBe('A sessão mudou. Tente novamente.')
     expect(context.reads()).toHaveLength(1)
+    context.renew()
+    await context.user.click(press('Salvar limite'))
+    await closed()
+    expect(screen.getByText('Limite salvo.')).toBeTruthy()
+    expect(context.writes().map(call => call.headers.authorization)).toEqual(['Bearer token-a', 'Bearer token-b'])
   })
 
   describe('resultado incerto', () => {
@@ -344,6 +389,46 @@ describe('limite da categoria', () => {
       expect(await alertText()).toBe(unconfirmed)
       expect(context.reads()).toHaveLength(3)
     })
+
+    it('remoção que não valeu diz o limite salvo agora e permite repetir', async () => {
+      const context = setup()
+      context.next.write.push(lost)
+      await edit(context)
+      await context.user.click(press('Remover limite'))
+      expect(await alertText()).toBe('Não foi possível confirmar. O limite salvo agora é R$ 800,00.')
+      expect(screen.queryByText('Limite removido.')).toBeNull()
+      await context.user.click(press('Remover limite'))
+      await closed()
+      expect(screen.getByText('Limite removido.')).toBeTruthy()
+      expect(context.writes().map(call => call.method)).toEqual(['DELETE', 'DELETE'])
+    })
+
+    it.each([
+      ['o primeiro limite', 'define-limit-expense-other', 'Salvar limite', 'limited-title'],
+      ['a remoção', 'limit-expense-food', 'Remover limite', 'unlimited-title'],
+    ])(
+      'se %s valeu sem confirmação, fechar leva o foco ao grupo atual da categoria',
+      async (_, opener, action, group) => {
+        const context = setup()
+        context.next.write.push(apply => {
+          apply()
+          return lost()
+        })
+        const trigger = await waitFor(() => {
+          const found = document.getElementById(opener)
+          if (!found) throw new Error(`Botão ausente: ${opener}`)
+          return found
+        })
+        await context.user.click(trigger)
+        await context.user.clear(input())
+        await context.user.type(input(), '150000')
+        context.next.read.push(json(503, {}))
+        await context.user.click(press(action))
+        expect(await alertText()).toBe(unconfirmed)
+        await context.user.click(press('Cancelar'))
+        await focused(group)
+      },
+    )
 
     it('fechar sem confirmação relê o orçamento e devolve o foco à linha', async () => {
       const context = setup()
