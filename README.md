@@ -8,7 +8,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-web-3178C6?logo=typescript&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Auth%20%2B%20PostgreSQL-3FCF8E?logo=supabase&logoColor=white)
 
-Aplicação web de finanças pessoais. Registre receitas e despesas, edite ou exclua lançamentos e acompanhe o saldo por mês e categoria.
+Aplicação web de finanças pessoais. Registre receitas e despesas, edite ou exclua lançamentos, acompanhe o saldo por mês e categoria e defina quanto pode gastar em cada uma.
 
 ![Carteira do Ez-Finance no tema Verde editorial, com filtros mensais, saldo de R$ 84,60, gráfico de fluxo de caixa, lançamentos fictícios e formulário de nova transação](assets/readme/resumo-mensal.png)
 
@@ -75,7 +75,7 @@ Abra `http://127.0.0.1:5173`, entre com a conta fictícia e crie um lançamento 
 | `api/internal/receipts/` | Registro em memória dos comprovantes de PUT e DELETE. |
 | `api/internal/integration/` | Provas HTTP contra o Supabase local, separadas do bootstrap. |
 | `web/` | React 19, TypeScript, Vite 8 e Tailwind CSS 4.3. |
-| `web/src/` | `auth/` (acesso e sessão), `finance/` (tela, editor, resumo e modelo), `ui/` (classes e componentes compartilhados), `styles/` (tema e CSS global) e `diagnostics/`. |
+| `web/src/` | `auth/` (acesso e sessão), `finance/` (tela, editor, resumo, planejamento e modelo), `ui/` (classes e componentes compartilhados), `styles/` (tema e CSS global) e `diagnostics/`. |
 | `web/tests/` | `unit/` sem navegador, `e2e/` com Chromium e `runners/` para orquestrar a suíte. |
 | `scripts/` | Launchers PowerShell da stack local e runners de integração. |
 | `contracts/` | Especificação OpenAPI. |
@@ -106,9 +106,12 @@ Contrato, exemplos e códigos de erro: [OpenAPI](contracts/openapi.yaml). As rot
 | Consultar mês e categoria opcional | `GET /v1/monthly?month=YYYY-MM&categoryId=...` |
 | Ler, substituir os campos editáveis ou excluir | `GET`, `PUT`, `DELETE /v1/transactions/{id}` |
 | Consultar comprovante de PUT ou DELETE | `GET /v1/transactions/{id}` com `X-Operation-Id` da mutação |
+| Consultar os limites do orçamento no mês | `GET /v1/budgets?month=YYYY-MM` |
+| Definir ou trocar o limite de uma categoria | `PUT /v1/budgets/{categoryId}` |
+| Remover o limite de uma categoria | `DELETE /v1/budgets/{categoryId}?month=YYYY-MM` |
 | Verificar API e banco, sem sessão | `GET /v1/health`, `GET /v1/ready` |
 
-Use centavos inteiros e datas civis de São Paulo. A criação pode ser repetida com o mesmo UUID e os mesmos dados. PUT e DELETE exigem `X-Operation-Id`; se a resposta se perder, consulte o comprovante em vez de reenviar a mutação. Um `404` isolado não confirma exclusão.
+Use centavos inteiros e datas civis de São Paulo. A criação pode ser repetida com o mesmo UUID e os mesmos dados. PUT e DELETE de lançamentos exigem `X-Operation-Id`; se a resposta se perder, consulte o comprovante em vez de reenviar a mutação. Um `404` isolado não confirma exclusão. Os limites do orçamento não usam comprovante: repetir a gravação dá o mesmo resultado.
 
 ## 05 · Diagnóstico e decisões
 
@@ -125,8 +128,9 @@ curl.exe -i http://127.0.0.1:5173/v1/ready
 
 - O login usa e-mail e senha. O cadastro é um piloto local com confirmação por e-mail no Mailpit. OAuth, recuperação de senha e tela de conta seguem fora do escopo. `make test-signup` prova a jornada numa stack descartável.
 - O resumo mensal inclui um gráfico de fluxo de caixa.
+- O limite de uma categoria só muda no mês atual e vale dele em diante; os meses anteriores não mudam.
 - A consulta mensal não pagina. Lista e totais vêm do mesmo recorte autorizado.
-- Rascunhos não sobrevivem a recarregamento. Comprovantes de PUT e DELETE ficam no processo por dez minutos, com limite de 512 operações por pessoa e 4.096 no total; reinício ou expiração podem deixar a confirmação inconclusiva.
+- Rascunhos não sobrevivem a recarregamento. Comprovantes de PUT e DELETE de lançamentos ficam no processo por dez minutos, com limite de 512 operações por pessoa e 4.096 no total; reinício ou expiração podem deixar a confirmação inconclusiva.
 
 ## 07 · Desenvolvimento
 
@@ -146,7 +150,7 @@ make check
 | `make ci-web` | Prettier, ESLint sem avisos (tipos estritos, hooks, acessibilidade, limite de 200 linhas, fronteiras entre pastas, cores só no tema, leitura de URL só em `routes.ts` e justificativa obrigatória no `eslint-disable`), `tsc`, Vitest com cobertura mínima e `vite build`. |
 | `make ci-repo` | Testes dos helpers PowerShell, hashes de `supabase/migrations` e `supabase/tests`, sintaxe dos scripts e lint do contrato OpenAPI. |
 | `make ci-security` | `govulncheck` e `npm audit` (nível alto). |
-| `make test-web-csp` | Serve o build da web pela API Go e percorre acesso, Carteira, Análises e editor, reprovando violações da CSP. Exige Chromium; fora do `make check`. |
+| `make test-web-csp` | Serve o build da web pela API Go e percorre acesso, Carteira, Planejamento, Análises e editor, reprovando violações da CSP. Exige Chromium; fora do `make check`. |
 | `make ci-container` | Constrói a imagem do [Dockerfile](Dockerfile) e confere a origem única (SPA + `/v1`), os cabeçalhos de cache e o usuário não root. Exige Docker; fora do `make check`. |
 
 No GitHub, cada pull request para a `main` passa por:
