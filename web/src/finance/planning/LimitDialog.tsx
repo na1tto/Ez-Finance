@@ -1,16 +1,7 @@
 import { useLayoutEffect, useRef, type SubmitEvent } from 'react'
 import { CategoryIcon } from '../../ui/CategoryIcon'
-import {
-  destructiveOutline,
-  feedback,
-  field,
-  fields,
-  info,
-  label,
-  primary,
-  secondary,
-  subtitle,
-} from '../../ui/classes'
+import { destructiveOutline, feedback, fields, info, primary, secondary, subtitle } from '../../ui/classes'
+import { Field } from '../../ui/Field'
 import { SheetDialog } from '../../ui/SheetDialog'
 import { maskAmount } from '../editor/amountInput'
 import { categories } from '../model/categories'
@@ -52,35 +43,31 @@ export function LimitDialog({
           Limite de {categories[categoryId]}
         </h2>
       </div>
-      <form className={`mt-4 ${fields}`} onSubmit={submit} autoComplete="off" noValidate aria-busy={sending}>
+      <form className={`mt-2 ${fields}`} onSubmit={submit} autoComplete="off" noValidate aria-busy={sending}>
         {error && !error.inField ? (
           <p className={feedback} role="alert">
             {error.message}
           </p>
         ) : null}
         <fieldset className={fields} disabled={sending}>
-          <div className="min-w-0">
-            <label className={label} htmlFor="limit-amount">
-              Limite por mês (R$)
-            </label>
-            <input
-              id="limit-amount"
-              ref={input}
-              className={field}
-              value={amount}
-              onChange={event => change(maskAmount(event, amount))}
-              inputMode="numeric"
-              placeholder="0,00"
-              required
-              aria-invalid={error?.inField || undefined}
-              aria-describedby={error?.inField ? 'limit-error limit-help' : 'limit-help'}
-            />
-            {error?.inField ? (
-              <p id="limit-error" className="mt-2 type-ui text-(--text-danger)" role="alert">
-                {error.message}
-              </p>
-            ) : null}
-          </div>
+          <Field
+            id="limit-amount"
+            label="Limite por mês (R$)"
+            error={error?.inField ? error.message : undefined}
+            describedBy="limit-help"
+          >
+            {control => (
+              <input
+                {...control}
+                ref={input}
+                value={amount}
+                onChange={event => change(maskAmount(event, amount))}
+                inputMode="numeric"
+                placeholder="0,00"
+                required
+              />
+            )}
+          </Field>
           <p id="limit-help" className={info}>
             Vale a partir de {monthLabel(month)}. Meses anteriores não mudam.
           </p>
