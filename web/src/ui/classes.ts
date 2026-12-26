@@ -17,6 +17,7 @@ export const textAction = `${button} control-motion underline underline-offset-4
 const message = 'rounded-lg p-3 type-ui [overflow-wrap:anywhere]'
 export const feedback = `${message} bg-(--surface-danger) text-(--text-danger)`
 export const notice = `${message} bg-(--surface-tint) text-(--text-strong)`
+export const info = `${message} bg-(--surface-info) text-(--text-link)`
 export const summaryAction = `${textAction} type-ui text-(--text-accent)`
 // Colunas do extrato a partir de 1024 px: data, descrição, categoria e valor. Cabeçalho e linhas usam a mesma.
 export const ledgerColumns = 'lg:grid-cols-[3rem_minmax(0,1fr)_7rem_8rem] lg:items-center'

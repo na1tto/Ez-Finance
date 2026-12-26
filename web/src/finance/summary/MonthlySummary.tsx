@@ -5,7 +5,7 @@ import type { Comparison } from '../model/summary'
 import { MonthlyChart } from '../chart/MonthlyChart'
 import type { useMonthly } from '../useMonthly'
 import { useRetryFocus } from '../useRetryFocus'
-import { feedback, notice, panel, secondary, summaryAction } from '../../ui/classes'
+import { feedback, info, notice, panel, secondary, summaryAction } from '../../ui/classes'
 import { BalanceCard } from './BalanceCard'
 import { BalanceHelp } from './BalanceHelp'
 import { CategoryReading } from './CategoryReading'
@@ -63,10 +63,7 @@ export function MonthlySummary({
   return (
     <section aria-labelledby="monthly-title" className="min-w-0">
       {query.outsideWrite && (
-        <p
-          id="outside-write-notice"
-          className="mb-3 rounded-lg bg-(--surface-info) p-3 type-ui text-(--text-link) [overflow-wrap:anywhere]"
-        >
+        <p id="outside-write-notice" className={`mb-3 ${info}`}>
           {query.outsideWrite}
         </p>
       )}

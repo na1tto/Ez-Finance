@@ -1,6 +1,6 @@
 import { categoriesFor, type Category } from './categories.ts'
 import { today } from './dates.ts'
-import { amountText, parseAmount } from './money.ts'
+import { amountRange, amountText, parseAmountInRange } from './money.ts'
 
 export type Draft = { description: string; amount: string; date: string; category: string }
 export type Kind = 'income' | 'expense'
@@ -60,9 +60,8 @@ export function normalizeTransaction(
   if (!description) return { field: 'description', message: 'Informe uma descrição.' }
   if (isDescriptionTooLong(description))
     return { field: 'description', message: `Use uma descrição de ${descriptionLimit}.` }
-  const amountCents = parseAmount(draft.amount)
-  if (amountCents === null || amountCents < 1 || amountCents > 99999999)
-    return { field: 'amount', message: 'Informe um valor de R$ 0,01 a R$ 999.999,99.' }
+  const amountCents = parseAmountInRange(draft.amount)
+  if (amountCents === null) return { field: 'amount', message: amountRange }
   const date = draft.date
   if (!isRecordedDate(date, maximumDate)) {
     return { field: 'date', message: 'Informe uma data válida, até hoje.' }

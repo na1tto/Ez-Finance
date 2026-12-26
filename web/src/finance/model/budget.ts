@@ -1,5 +1,6 @@
 import { categories, expenseCategories, type ExpenseCategory } from './categories.ts'
 import { today } from './dates.ts'
+import { amountRange, parseAmount, parseAmountInRange } from './money.ts'
 import { rankCategories } from './summary.ts'
 import type { Monthly } from './transaction.ts'
 
@@ -18,6 +19,12 @@ export type BudgetView = {
   total?: { limitCents: number; spentCents: number; remainingCents: number }
   limited: BudgetLine[]
   unlimited: { categoryId: ExpenseCategory; spentCents: number }[]
+}
+
+/** Centavos do limite digitado ou, se ele não vale, a mensagem para o campo. */
+export function readLimit(text: string): number | string {
+  if (!text.trim() || parseAmount(text) === 0) return 'Informe um valor maior que zero.'
+  return parseAmountInRange(text) ?? amountRange
 }
 
 // Em centavos inteiros: comparar o percentual arredondado mudaria a situação na fronteira dos 80%.

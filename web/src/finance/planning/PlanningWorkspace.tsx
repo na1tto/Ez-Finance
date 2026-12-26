@@ -47,6 +47,7 @@ export function PlanningWorkspace({
           <p role="alert">Não foi possível carregar o orçamento.</p>
           <button
             ref={retryButton}
+            id="budget-retry"
             type="button"
             className={`mt-2 text-inherit! ${secondary}`}
             onClick={event => retry(event.currentTarget)}
@@ -67,7 +68,7 @@ export function PlanningWorkspace({
               <BudgetTotal view={view} total={view.total} titleRef={title} />
               <div className={`grid items-start gap-4 ${unlimited ? 'xl:grid-cols-[minmax(0,1fr)_18.75rem]' : ''}`}>
                 <section className={`min-w-0 px-2 py-4 ${panel}`} aria-labelledby="limited-title">
-                  <h2 id="limited-title" className={`px-2 ${subtitle}`}>
+                  <h2 id="limited-title" tabIndex={-1} className={`mx-2 w-fit ${subtitle}`}>
                     Com limite
                   </h2>
                   <ul className="mt-2 divide-y divide-(--border-subtle)" role="list">

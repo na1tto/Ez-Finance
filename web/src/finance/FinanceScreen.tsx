@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { TransactionEditor } from './editor/TransactionEditor'
 import { useTransactionEditor } from './editor/useTransactionEditor'
 import { useStatementImport } from './import/useStatementImport'
+import { LimitDialog } from './planning/LimitDialog'
 import { PlanningWorkspace } from './planning/PlanningWorkspace'
 import { useBudget } from './planning/useBudget'
+import { useLimitEditor } from './planning/useLimitEditor'
 import { FinanceShell, type FinanceView } from './shell/FinanceShell'
 import { ScopeFilters } from './summary/ScopeFilters'
 import { MonthlySummary } from './summary/MonthlySummary'
@@ -51,6 +53,7 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
   })
   const comparison = useComparison({ display: monthly.display, enabled: view === 'wallet', token, lifetime, expire })
   const budget = useBudget({ month: monthly.query.month, enabled: view === 'planning', token, lifetime, expire })
+  const limitEditor = useLimitEditor({ budget, view, token, lifetime, expire, onSaved: notify })
   const categoryFilter = useRef<HTMLSelectElement>(null)
   const showEditor = view === 'wallet' || view === 'transactions'
   const saveFocus = useSaveFocus({ monthly, view, showEditor })
@@ -161,7 +164,10 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
       }
     >
       {view === 'planning' ? (
-        <PlanningWorkspace budget={budget} openCategory={openPlannedCategory} />
+        <>
+          <PlanningWorkspace budget={budget} openCategory={openPlannedCategory} openLimit={limitEditor.open} />
+          {limitEditor.target ? <LimitDialog editor={limitEditor} target={limitEditor.target} /> : null}
+        </>
       ) : view === 'settings' ? (
         <SettingsPanel email={email} />
       ) : (

@@ -17,7 +17,7 @@ export function UnlimitedCategories({
   return (
     // As ações descem quando o painel é estreito: no celular e na coluna de apoio de 300 px.
     <section className={`@container min-w-0 px-2 py-4 ${panel}`} aria-labelledby="unlimited-title">
-      <h2 id="unlimited-title" className={`px-2 ${subtitle}`}>
+      <h2 id="unlimited-title" tabIndex={-1} className={`mx-2 w-fit ${subtitle}`}>
         {title}
       </h2>
       <ul className="mt-2 divide-y divide-(--border-subtle)" role="list">
@@ -30,6 +30,7 @@ export function UnlimitedCategories({
                 {openLimit ? (
                   <button
                     type="button"
+                    id={`define-limit-${categoryId}`}
                     aria-haspopup="dialog"
                     onClick={event => openLimit(categoryId, event.currentTarget)}
                     className={`border-(--border-accent)! ${secondary}`}

@@ -7,21 +7,13 @@ type Reading = {
   reload: () => void
 }
 
-// Recarrega a leitura e, ao terminar, devolve o foco ao recorte (ou ao botão, se falhou de novo),
-// a menos que a pessoa tenha movido o foco para outro controle nesse meio-tempo.
-export function useRetryFocus({
-  reading,
-  view,
-  retryButton,
-  scope,
-}: {
-  reading: Reading
-  view: string
-  retryButton: RefObject<HTMLButtonElement | null>
-  scope: RefObject<HTMLElement | null>
-}) {
+type Restore = (failed: boolean) => void
+
+// Recarrega a leitura e, ao terminar, chama `restore` para devolver o foco, a menos que a pessoa
+// o tenha movido para outro controle nesse meio-tempo.
+export function useReloadFocus({ reading, view }: { reading: Reading; view: string }) {
   const { query } = reading
-  const retryFocus = useRef<{ query: typeof query; listener: AbortController } | null>(null)
+  const retryFocus = useRef<{ query: typeof query; listener: AbortController; restore: Restore } | null>(null)
 
   useEffect(
     () => () => {
@@ -40,15 +32,15 @@ export function useRetryFocus({
       query.revision === attempt.query.revision
     if (matches && reading.loading && !attempt.listener.signal.aborted) return
     retryFocus.current = null
-    const restore = matches && !attempt.listener.signal.aborted
+    const eligible = matches && !attempt.listener.signal.aborted
     attempt.listener.abort()
-    if (restore) (reading.failed ? retryButton.current : scope.current)?.focus()
-  }, [query, reading.loading, reading.failed, retryButton, scope])
+    if (eligible) attempt.restore(reading.failed)
+  }, [query, reading.loading, reading.failed])
 
-  return function retry(trigger: HTMLButtonElement) {
+  return function reload(trigger: HTMLButtonElement, restore: Restore) {
     retryFocus.current?.listener.abort()
     const listener = new AbortController()
-    retryFocus.current = { query: { ...query, revision: query.revision + 1 }, listener }
+    retryFocus.current = { query: { ...query, revision: query.revision + 1 }, listener, restore }
     // A removed button leaves focus on body; moving to another control cancels the handoff.
     document.addEventListener(
       'focusin',
@@ -59,4 +51,21 @@ export function useRetryFocus({
     )
     reading.reload()
   }
+}
+
+// "Tentar novamente": o foco vai ao recorte lido ou volta ao botão, se falhou de novo.
+export function useRetryFocus({
+  reading,
+  view,
+  retryButton,
+  scope,
+}: {
+  reading: Reading
+  view: string
+  retryButton: RefObject<HTMLButtonElement | null>
+  scope: RefObject<HTMLElement | null>
+}) {
+  const reload = useReloadFocus({ reading, view })
+  return (trigger: HTMLButtonElement) =>
+    reload(trigger, failed => (failed ? retryButton.current : scope.current)?.focus())
 }

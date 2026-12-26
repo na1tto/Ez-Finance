@@ -68,7 +68,7 @@ const designRules = never.flatMap(classRules)
 // Classes com dono: só os arquivos listados podem escrevê-las.
 const owned = [
   {
-    files: ['src/ui/Toast.tsx', 'src/finance/editor/ConfirmDialog.tsx', 'src/finance/editor/TransactionEditor.tsx'],
+    files: ['src/ui/Toast.tsx', 'src/finance/editor/ConfirmDialog.tsx', 'src/ui/SheetDialog.tsx'],
     rules: classRules([
       /(?<![\w-])(drop-|inset-)?shadow(-[\w[(]|(?![\w-]))/,
       'Sombra só em diálogo e toast; separe painéis e listas por filete ou preenchimento.',

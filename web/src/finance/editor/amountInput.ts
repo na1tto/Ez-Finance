@@ -1,3 +1,4 @@
+import type { ChangeEvent } from 'react'
 import { amountText, parseAmount } from '../model/money'
 
 export type AmountInput = {
@@ -48,4 +49,22 @@ export function formatAmountInput({ raw, caret, inputType, data, previous }: Amo
       position--
   }
   return { value, position }
+}
+
+// Aplica a máscara ao campo durante a digitação, repõe o cursor e devolve o novo valor do rascunho.
+export function maskAmount(event: ChangeEvent<HTMLInputElement>, previous: string) {
+  const input = event.currentTarget
+  const native = event.nativeEvent as Partial<InputEvent>
+  const { value, position } = formatAmountInput({
+    raw: input.value,
+    caret: input.selectionStart ?? input.value.length,
+    inputType: native.inputType,
+    data: native.data,
+    previous,
+  })
+  if (position !== null) {
+    input.value = value
+    input.setSelectionRange(position, position)
+  }
+  return value
 }

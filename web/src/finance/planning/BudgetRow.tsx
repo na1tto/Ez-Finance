@@ -73,6 +73,7 @@ export function BudgetRow({
       {openLimit ? (
         <button
           type="button"
+          id={`limit-${categoryId}`}
           aria-haspopup="dialog"
           aria-label={[name, situation.toLowerCase(), outcome, `gasto de ${spent}`].filter(Boolean).join(', ')}
           aria-describedby={perDayCents ? perDayId : undefined}

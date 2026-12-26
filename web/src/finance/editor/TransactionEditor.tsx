@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, type KeyboardEvent } from 'react'
-import { eyebrow, feedback, notice, panel, primary, secondary, subtitle } from '../../ui/classes'
+import { eyebrow, feedback, notice, primary, secondary, subtitle } from '../../ui/classes'
+import { SheetDialog } from '../../ui/SheetDialog'
 import { discardNotice } from '../import/discardNotice'
 import { StatementImport } from '../import/StatementImport'
 import type { useStatementImport } from '../import/useStatementImport'
@@ -16,35 +16,6 @@ type Props = {
 export function TransactionEditor({ controller, importer }: Props) {
   const { editor, dirty, busy, pendingAction, choose, confirmation, visible } = controller
   const { formTitle } = controller.focus
-  const modal = useRef<HTMLDialogElement>(null)
-  useLayoutEffect(() => {
-    const node = modal.current
-    if (visible) node?.showModal()
-    else node?.close()
-  }, [visible])
-
-  function wrapTab(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.key !== 'Tab') return
-    const controls = [
-      ...event.currentTarget.querySelectorAll<HTMLElement>(
-        'button:enabled, input:enabled:not([type="radio"]), input[type="radio"]:enabled:checked, select:enabled',
-      ),
-    ]
-    const first = controls[0]
-    const last = controls.at(-1)
-    if (!first || !last) {
-      event.preventDefault()
-      return
-    }
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last.focus()
-    }
-    if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
-  }
 
   const noForm = editor.mode === 'loading' || editor.mode === 'error'
   const heading = editor.mode !== 'create' ? 'Editar lançamento' : 'Nova transação'
@@ -52,16 +23,14 @@ export function TransactionEditor({ controller, importer }: Props) {
 
   return (
     <>
-      <dialog
-        ref={modal}
+      <SheetDialog
         id="transaction-dialog"
-        aria-labelledby="expense-title"
-        onKeyDown={wrapTab}
-        onCancel={event => {
-          event.preventDefault()
+        open={visible}
+        labelledBy="expense-title"
+        dismiss={() => {
           if (!importer.saving) choose({ action: 'reset' })
         }}
-        className={`expense inset-x-0 top-auto bottom-0 mx-auto mb-0 max-h-[92dvh] w-full max-w-none overscroll-contain rounded-b-none p-4 shadow-lg backdrop:bg-(--surface-backdrop) sm:inset-0 sm:m-auto sm:w-[calc(100%-2rem)] ${importing ? 'sm:max-w-3xl' : 'sm:max-w-lg'} sm:rounded-b-lg sm:p-6 ${panel}`}
+        className={`expense ${importing ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
       >
         <div className="flex items-center justify-between gap-2">
           <p className={eyebrow}>Carteira / Lançamentos</p>
@@ -112,7 +81,7 @@ export function TransactionEditor({ controller, importer }: Props) {
         ) : (
           <TransactionForm controller={controller} />
         )}
-      </dialog>
+      </SheetDialog>
 
       {confirmation ? (
         <ConfirmDialog
