@@ -318,7 +318,7 @@ describe('FinanceScreen', () => {
 
     await user.click(nav().getByRole('button', { name: 'Planejamento' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Planejamento' })).toBeTruthy()
-    const spending = await screen.findByRole('region', { name: 'Categorias por gasto' })
+    const spending = await screen.findByRole('region', { name: 'Ainda sem limite' })
     await user.click(within(spending).getByRole('button', { name: 'Ver lançamentos de Alimentação' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Lançamentos' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Voltar para Análises' })).toBeNull()

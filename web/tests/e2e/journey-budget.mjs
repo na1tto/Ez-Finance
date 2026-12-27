@@ -29,7 +29,8 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
   const focusReaches = id => page.waitForFunction(id => document.activeElement.id === id, id)
   const group = name => page.getByRole('region', { name, ...exact })
   const lines = async name => (await group(name).getByRole('listitem').allInnerTexts()).map(clean)
-  const total = page.locator('#budget-title')
+  const total = page.locator('[data-budget-total]')
+  const summary = page.locator('#budget-summary')
   const editing = page.locator('[id^="limit-expense-"], [id^="define-limit-"]')
   const budgetWrites = []
   const onRequest = request => {
@@ -46,14 +47,23 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
   const monthAt = offset => new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 7)
   // Hoje ainda conta.
   const daysLeft = new Date(Date.UTC(year, month, 0)).getUTCDate() - day + 1
-  const days = `${daysLeft} ${daysLeft === 1 ? 'dia' : 'dias'} até o fim do mês`
-  const perDay = cents => `cerca de ${clean(brl.format(Math.floor(cents / daysLeft) / 100))} por dia`
+  const days = daysLeft === 1 ? 'Último dia do mês' : `${daysLeft} dias para virar o mês`
+  const currentName = monthName.format(new Date(Date.UTC(year, month - 1, 1))).split(' ')[0]
+  const nextName = monthName.format(new Date(Date.UTC(year, month, 1))).split(' ')[0]
+  const until = `Até ${new Date(Date.UTC(year, month, 0)).getUTCDate()} de ${currentName}`
+  const perDay = cents => `${clean(brl.format(Math.floor(cents / daysLeft) / 100))} por dia`
 
-  /** Espera o total e confere a linha de apoio dele. */
-  async function expectTotal(value, support) {
-    await total.filter({ hasText: value }).waitFor()
-    assert.equal(clean(await total.innerText()), value)
-    assert.equal(clean(await total.locator('xpath=following-sibling::p[1]').innerText()), support)
+  /** Espera o total e confere o rótulo, a linha de apoio, o que já foi usado e planejado e o meio do anel. */
+  async function expectTotal(label, value, support, parts) {
+    await total.locator('.sr-only').filter({ hasText: value }).waitFor()
+    assert.equal(clean(await total.locator('dt').innerText()), label)
+    assert.equal(clean(await total.locator('.sr-only').textContent()), value)
+    // O valor desenhado conta até o confirmado.
+    await page.locator('[data-counting]').waitFor({ state: 'hidden' })
+    assert.equal(clean(await total.locator('[aria-hidden]').textContent()), value)
+    assert.equal(clean(await total.locator('dd').last().innerText()), support)
+    const shown = clean(await summary.innerText()).replace(/ +/g, ' ')
+    for (const part of parts) assert(shown.includes(part), `"${part}" ausente no bloco do topo: ${shown}`)
   }
   /** Confere nome, valor que importa, situação e gasto de cada linha com limite, na ordem da tela. */
   async function expectLimited(expected) {
@@ -119,39 +129,46 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
   // 1) Sem limite: só o gasto real, do maior para o menor, e o convite.
   await area('Planejamento').press('Enter')
   await focusReaches('monthly-title')
-  await heading('Defina um limite para saber quanto ainda pode gastar.').waitFor()
-  const byName = rows => rows.map(row => row.match(/^(\S+) (R\$ [\d.,]+)/).slice(1))
-  assert.deepEqual(byName(await lines('Categorias por gasto')), [
-    ['Alimentação', 'R$ 712,40'],
-    ['Saúde', 'R$ 50,00'],
-    ['Lazer', 'R$ 46,00'],
-    ['Educação', 'R$ 0,00'],
-    ['Outros', 'R$ 0,00'],
-    ['Transporte', 'R$ 0,00'],
+  await heading('Quanto você quer gastar por mês?').waitFor()
+  const byName = rows => rows.map(row => row.match(/^(\S+)\s+(Gastou R\$ [\d.,]+|Nenhum gasto ainda)/).slice(1))
+  assert.deepEqual(byName(await lines('Ainda sem limite')), [
+    ['Alimentação', 'Gastou R$ 712,40'],
+    ['Saúde', 'Gastou R$ 50,00'],
+    ['Lazer', 'Gastou R$ 46,00'],
+    ['Educação', 'Nenhum gasto ainda'],
+    ['Outros', 'Nenhum gasto ainda'],
+    ['Transporte', 'Nenhum gasto ainda'],
   ])
   await layout('planejamento-sem-limite')
 
   // 2) O diálogo pelo teclado: foco no campo, Tab preso, Escape devolve o foco, zero não é enviado.
   const defineFood = page.locator('#define-limit-expense-food')
   await defineFood.press('Enter')
-  const amount = field('Limite por mês (R$)')
+  const amount = field('Quanto por mês?')
   await focused(amount, 'abrir o limite foca o valor')
-  const currentLabel = monthName.format(new Date(Date.UTC(year, month - 1, 1)))
-  await page.getByText(`Vale a partir de ${currentLabel}. Meses anteriores não mudam.`, exact).waitFor()
+  const reading = page.locator('#limit-reading')
+  const reads = async sentence => assert.equal(clean(await reading.innerText()), sentence)
+  await reads(`Em ${currentName}, R$ 712,40 até aqui.`)
+  await page.getByText(`Vale a partir de ${currentName}. Os meses anteriores não mudam.`, exact).waitFor()
   assert.equal(await button('Remover limite').count(), 0, 'Categoria sem limite não tem o que remover.')
+  await page.keyboard.press('Shift+Tab')
+  await focused(button('Fechar'), 'Shift+Tab no valor vai a Fechar')
   await page.keyboard.press('Shift+Tab')
   await focused(button('Salvar limite'), 'Shift+Tab no primeiro controle vai ao último')
   await page.keyboard.press('Tab')
-  await focused(amount, 'Tab no último controle volta ao primeiro')
+  await focused(button('Fechar'), 'Tab no último controle volta ao primeiro')
   await page.keyboard.press('Escape')
   await dialog('Alimentação').waitFor({ state: 'hidden' })
   await focused(defineFood, 'Escape devolve o foco a "Definir limite"')
   await page.keyboard.press('Enter')
   await page.keyboard.type('0')
   await page.keyboard.press('Enter')
-  await page.getByText('Informe um valor maior que zero.', exact).waitFor()
+  await page.getByText('Informe um valor.', exact).waitFor()
   await focused(amount, 'valor inválido mantém o foco no campo')
   assert.deepEqual(budgetWrites, [], 'Valor inválido não pode ser enviado.')
+
+  /** O cartão ou a linha da categoria recebe o destaque de `goTo`. */
+  const highlighted = category => page.locator(`#budget-line-${category}.go-to-target`).waitFor()
 
   // 3) Três limites: 800,00 + 300,00 + 160,00.
   async function setLimit(category, name, digits, cents) {
@@ -166,14 +183,16 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
     await dialog(name).waitFor({ state: 'hidden' })
   }
   await setLimit('expense-food', 'Alimentação', '80000', 80000)
-  await focusReaches('limited-title')
+  await highlighted('expense-food')
+  await focusReaches('limit-expense-food')
   for (const [category, name, digits, cents] of [
     ['expense-transport', 'Transporte', '30000', 30000],
     ['expense-leisure', 'Lazer', '16000', 16000],
   ]) {
     await page.locator(`#define-limit-${category}`).press('Enter')
     await setLimit(category, name, digits, cents)
-    await focusReaches('limited-title')
+    await highlighted(category)
+    await focusReaches(`limit-${category}`)
   }
   assert.deepEqual(
     budgetWrites.map(({ method, path, body }) => [method, path, body]),
@@ -185,7 +204,11 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
     'Cada limite deve ser um PUT, com o valor só no corpo.',
   )
   // 1.260,00 − (712,40 + 46,00) = 501,60; os 50,00 de Saúde ficam fora.
-  await expectTotal('Restam R$ 501,60', `de R$ 1.260,00 em 3 categorias com limite · ${days}`)
+  await expectTotal('Restam para gastar', 'R$ 501,60', `${until}, em 3 categorias`, [
+    'Já usou R$ 758,40',
+    'Planejou R$ 1.260,00',
+    days,
+  ])
   await expectLimited([
     ['Alimentação', 'Perto do limite', 'Restam R$ 87,60'],
     ['Lazer', 'Restam R$ 114,00'],
@@ -204,19 +227,23 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
   await area('Planejamento').press('Enter')
   async function expectExceeded() {
     // 1.260,00 − (712,40 + 340,00 + 46,00) = 161,60: o excesso de Transporte reduz o total.
-    await expectTotal('Restam R$ 161,60', `de R$ 1.260,00 em 3 categorias com limite · ${days}`)
+    await expectTotal('Restam para gastar', 'R$ 161,60', `${until}, em 3 categorias`, [
+      'Já usou R$ 1.098,40',
+      'Planejou R$ 1.260,00',
+      days,
+    ])
     const [over, near, within] = await expectLimited([
-      ['Transporte', 'R$ 40,00 acima', 'R$ 340,00 de R$ 300,00'],
+      ['Transporte', 'Passou R$ 40,00', 'R$ 340,00 de R$ 300,00'],
       ['Alimentação', 'Perto do limite', 'Restam R$ 87,60', 'R$ 712,40 de R$ 800,00', perDay(8760)],
       ['Lazer', 'Restam R$ 114,00', 'R$ 46,00 de R$ 160,00', perDay(11400)],
     ])
     assert.doesNotMatch(over, /Restam|por dia|Limite atingido|Perto do limite/)
-    assert.doesNotMatch(near, /acima|Limite atingido/)
-    assert.doesNotMatch(within, /acima|Limite atingido|Perto do limite/)
-    assert.deepEqual(byName(await lines('Sem limite')), [
-      ['Saúde', 'R$ 50,00'],
-      ['Educação', 'R$ 0,00'],
-      ['Outros', 'R$ 0,00'],
+    assert.doesNotMatch(near, /Passou|Limite atingido/)
+    assert.doesNotMatch(within, /Passou|Limite atingido|Perto do limite/)
+    assert.deepEqual(byName(await lines('Ainda sem limite')), [
+      ['Saúde', 'Gastou R$ 50,00'],
+      ['Educação', 'Nenhum gasto ainda'],
+      ['Outros', 'Nenhum gasto ainda'],
     ])
   }
   await expectExceeded()
@@ -230,6 +257,8 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
   await layout('planejamento-acima')
   await page.locator('#limit-expense-transport').press('Enter')
   assert.equal(await amount.inputValue(), '300,00', 'Editar começa do limite salvo.')
+  const capital = currentName.charAt(0).toUpperCase() + currentName.slice(1)
+  await reads(`${capital} já passou R$ 40,00 desse valor.`)
   await layout('planejamento-limite')
   await page.keyboard.press('Escape')
   await focused(page.locator('#limit-expense-transport'), 'Escape devolve o foco à linha')
@@ -237,7 +266,10 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
 
   // 5) O mês seguinte herda os limites e o anterior não muda; nenhum dos dois aceita edição.
   await button('Próximo mês').click()
-  await expectTotal('Limite de R$ 1.260,00', 'em 3 categorias · Ainda sem gastos')
+  await expectTotal(`Planejado para ${nextName}`, 'R$ 1.260,00', 'Em 3 categorias, ainda sem gastos', [
+    'ainda não começou',
+  ])
+  assert.equal(await page.locator('[data-ring-share]').count(), 0, 'Mês futuro não tem anel preenchido.')
   assert.deepEqual(await lines('Com limite'), [
     'Alimentação Limite de R$ 800,00',
     'Transporte Limite de R$ 300,00',
@@ -248,7 +280,7 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
   await button('Mês atual').click()
   await expectExceeded()
   await button('Mês anterior').click()
-  await heading('Nenhum limite neste mês').waitFor()
+  await page.getByRole('heading', { name: /^Nenhum limite em / }).waitFor()
   assert.equal(await group('Com limite').count(), 0, 'O limite de agora não vale para o mês anterior.')
   assert.equal(await editing.count(), 0, 'Mês anterior é só leitura.')
   await layout('planejamento-anterior')
@@ -291,17 +323,17 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
   assert.deepEqual(committed, [200], 'O limite deve ter sido gravado antes de a resposta se perder.')
   assert.equal(budgetWrites.length, sent + 1, 'A reconciliação não pode repetir o PUT.')
   // 800,00 + 340,00 + 160,00 = 1.300,00; menos 1.098,40.
-  await expectTotal('Restam R$ 201,60', `de R$ 1.300,00 em 3 categorias com limite · ${days}`)
+  await expectTotal('Restam para gastar', 'R$ 201,60', `${until}, em 3 categorias`, ['Planejou R$ 1.300,00', days])
   const [reached] = await expectLimited([
     ['Transporte', 'Limite atingido', 'Restam R$ 0,00', 'R$ 340,00 de R$ 340,00'],
     ['Alimentação', 'Perto do limite', 'Restam R$ 87,60'],
     ['Lazer', 'Restam R$ 114,00'],
   ])
-  assert.doesNotMatch(reached, /acima|por dia/)
+  assert.doesNotMatch(reached, /Passou|por dia/)
   await focusReaches('limit-expense-transport')
   console.log('OK orçamento: resposta do PUT perdida após o commit, confirmada por releitura e sem segundo envio.')
 
-  // 7) Remover: Lazer volta a "Sem limite" e o mês seguinte também deixa de ter o limite.
+  // 7) Remover: Lazer volta a "Ainda sem limite" e o mês seguinte também deixa de ter o limite.
   await page.locator('#limit-expense-leisure').press('Enter')
   const removed = page.waitForResponse(response => response.request().method() === 'DELETE')
   await button('Remover limite').press('Enter')
@@ -311,27 +343,34 @@ export async function browseBudgetJourney(browser, [, b], screenshots, origin) {
     limitCents: null,
   })
   await toast('Limite removido.').waitFor()
-  await focusReaches('unlimited-title')
+  await highlighted('expense-leisure')
+  await focusReaches('define-limit-expense-leisure')
   // 1.140,00 − (712,40 + 340,00) = 87,60.
-  const remaining = () => expectTotal('Restam R$ 87,60', `de R$ 1.140,00 em 2 categorias com limite · ${days}`)
+  const remaining = () =>
+    expectTotal('Restam para gastar', 'R$ 87,60', `${until}, em 2 categorias`, ['Planejou R$ 1.140,00', days])
   await remaining()
-  assert.deepEqual(byName(await lines('Sem limite')).slice(0, 2), [
-    ['Saúde', 'R$ 50,00'],
-    ['Lazer', 'R$ 46,00'],
+  assert.deepEqual(byName(await lines('Ainda sem limite')).slice(0, 2), [
+    ['Saúde', 'Gastou R$ 50,00'],
+    ['Lazer', 'Gastou R$ 46,00'],
   ])
 
   // 8) Falha ao ler o mês seguinte: fica o mês atual, rotulado e sem ação; tentar de novo só relê.
   await page.route('**/v1/budgets?*', route => route.abort('connectionreset'), { times: 1 })
   await button('Próximo mês').click()
-  await page.getByRole('alert').filter({ hasText: 'Não foi possível carregar o orçamento.' }).waitFor()
-  await page.getByText(`Exibindo dados anteriores: ${currentLabel}.`).waitFor()
+  await page
+    .getByRole('alert')
+    .filter({ hasText: `Não deu para carregar ${nextName}` })
+    .waitFor()
+  await page.getByText(`Esta é a última versão de ${currentName} que chegou.`).waitFor()
   await remaining()
   assert.equal(await editing.count(), 0, 'Dado anterior não aceita edição.')
   assert.equal(await page.getByRole('button', { name: /^Ver lançamentos/ }).count(), 0, 'Dado anterior não tem atalho.')
   await layout('planejamento-dados-anteriores')
-  await button('Tentar novamente').press('Enter')
-  await expectTotal('Limite de R$ 1.140,00', 'em 2 categorias · Ainda sem gastos')
-  await focusReaches('budget-title')
+  await button('Tentar de novo').press('Enter')
+  await expectTotal(`Planejado para ${nextName}`, 'R$ 1.140,00', 'Em 2 categorias, ainda sem gastos', [
+    'ainda não começou',
+  ])
+  await focusReaches('budget-summary')
   await button('Mês atual').click()
   await remaining()
   console.log('OK orçamento: limite removido também adiante; falha de leitura mantém o mês atual rotulado e sem ação.')
