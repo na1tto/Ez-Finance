@@ -1,5 +1,5 @@
 import { categories, type Category } from './categories.ts'
-import { lastDayOf, monthName, today } from './dates.ts'
+import { daysInMonth, monthName, today } from './dates.ts'
 import { money } from './money.ts'
 import type { Item, Kind, Monthly } from './transaction.ts'
 
@@ -44,7 +44,9 @@ export type Week = { first: number; last: number } & Record<Kind, number>
 export function weeksOf(month: Monthly, category: Category | '', now = today()): Week[] {
   const dayOf = (item: Item) => Number(item.occurredOn.slice(8))
   const end =
-    month.month === now.slice(0, 7) ? Math.max(Number(now.slice(8)), ...month.items.map(dayOf)) : lastDayOf(month.month)
+    month.month === now.slice(0, 7)
+      ? Math.max(Number(now.slice(8)), ...month.items.map(dayOf))
+      : daysInMonth(month.month)
   const weeks = Array.from({ length: Math.ceil(end / 7) }, (_, index) => ({
     first: index * 7 + 1,
     last: Math.min(end, index * 7 + 7),
