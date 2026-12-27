@@ -70,15 +70,6 @@ describe('useBalanceCount', () => {
     expect(visual.textContent).toBe(money(7000))
   })
 
-  it('em Análises, outro recorte não conta: o valor aparece direto', () => {
-    const { hook } = setup({ display: display(5000), view: 'analytics' })
-    runFrame(10000)
-    const other = display(100, 'expense-food')
-    hook.rerender({ display: other, failed: false, view: 'analytics' })
-    expect(frames).toHaveLength(0)
-    expect(hook.result.current.current).not.toBe(other?.data)
-  })
-
   it('na Carteira, escolher categoria não mexe na contagem e outro mês conta do saldo anterior', () => {
     const first = display(5000)
     const { hook, visual } = setup({ display: first })
@@ -127,7 +118,8 @@ describe('useBalanceCount', () => {
     expect(reduced.visual.textContent).toBe('')
     media.matches = new Set()
     expect(setup({ display: display(5000), failed: true }).visual.textContent).toBe('')
-    expect(setup({ display: display(5000), view: 'transactions' }).visual.textContent).toBe('')
+    for (const view of ['transactions', 'analytics'] as const)
+      expect(setup({ display: display(5000), view }).visual.textContent).toBe('')
     expect(frames).toHaveLength(0)
   })
 

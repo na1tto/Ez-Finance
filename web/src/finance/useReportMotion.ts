@@ -25,8 +25,8 @@ export function useReportMotion({
   const revealed = useRef(new WeakSet<MonthData>())
   const animatedSave = useRef<Saved | null>(null)
 
-  // Só Análises muda inteira com a categoria; nas outras telas, escolher uma não revela o relatório de novo.
-  const shown = view === 'analytics' ? monthly.display?.data : monthly.display?.whole
+  // Escolher uma categoria não revela o relatório de novo: é o mesmo mês.
+  const shown = monthly.display?.whole
 
   useEffect(() => {
     if (!shown || monthly.failed || revealed.current.has(shown)) return

@@ -49,6 +49,10 @@ export function dayHeading(day: string, now = today()) {
   return capital(longDayFormatter.format(new Date(`${day}T00:00:00Z`)))
 }
 
+/** Último dia do mês: 28, 29, 30 ou 31. */
+export const lastDayOf = (month: string) =>
+  new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate()
+
 export function moveMonth(month: string, offset: -1 | 1) {
   const index = Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1 + offset
   if (index < 12 || index >= 120000) return month

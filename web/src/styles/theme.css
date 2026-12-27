@@ -86,7 +86,6 @@
 
   --flow-income: var(--raw-green-600);
   --flow-expense: var(--raw-lilac-500);
-  --flow-expense-stroke: var(--raw-lilac-700);
 
   --art-accent: var(--raw-jade-600);
   --art-strong: var(--raw-jade-900);
@@ -295,9 +294,6 @@
     border-radius: 0.5625rem;
   }
 }
-.stage :is(.balance-help[open] .balance-chevron, .chart-values[open] .chart-chevron) {
-  transform: rotate(180deg);
-}
 .stage :is(.control-motion, .ledger button):not(:disabled):active {
   box-shadow: inset 0 0 0 2px currentColor;
 }
@@ -330,7 +326,7 @@
   .stage .balance-surface dd {
     transition: color 140ms ease-out;
   }
-  .stage :is(.control-motion, .ledger button, details > summary) {
+  .stage :is(.control-motion, .ledger button) {
     transition:
       background-color 140ms ease-out,
       box-shadow 140ms ease-out;
@@ -343,12 +339,6 @@
   }
   .stage dialog[open]::backdrop {
     animation: editorial-backdrop 180ms ease-out;
-  }
-  .stage :is(.balance-chevron, .chart-chevron) {
-    transition: transform 180ms var(--ease-editorial);
-  }
-  .stage :is(.balance-help.user-open[open] > p, .chart-values.user-open[open] > table) {
-    animation: editorial-explanation 180ms var(--ease-editorial);
   }
   .stage .confirmed-report {
     animation: editorial-reveal 150ms ease-out;
@@ -378,12 +368,6 @@
 @keyframes editorial-backdrop {
   from {
     opacity: 0;
-  }
-}
-@keyframes editorial-explanation {
-  from {
-    opacity: 0.9;
-    transform: translateY(-3px);
   }
 }
 @keyframes editorial-reveal {

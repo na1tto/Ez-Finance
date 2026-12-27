@@ -50,7 +50,7 @@ describe('casca do app', () => {
     ])
     expect(nav.getByRole('button', { name: 'Carteira' }).getAttribute('aria-current')).toBe('page')
     for (const [label, title] of [
-      ['Análises', 'Análises financeiras'],
+      ['Análises', 'Análises'],
       ['Configurações', 'Configurações'],
     ] as const) {
       await user.click(nav.getByRole('button', { name: label }))

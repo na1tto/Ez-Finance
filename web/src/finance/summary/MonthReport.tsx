@@ -10,13 +10,13 @@ import { Icon } from '../../ui/Icon'
 import { ReceiptArt } from '../../ui/ReceiptArt'
 import { CloudArt } from './CloudArt'
 import { HeroMessage } from './HeroMessage'
-import { MonthLoading } from './MonthLoading'
+import { MonthLoading, type ReportView } from './MonthLoading'
 import { StaleNotice } from './StaleNotice'
 
 export type OpenForm = (trigger: HTMLButtonElement) => void
 type Display = NonNullable<ReturnType<typeof useMonthly>['display']>
 
-/** O que a Carteira e Lançamentos recebem de FinanceScreen para mostrar um mês. */
+/** O que a Carteira, Lançamentos e Análises recebem de FinanceScreen para mostrar um mês. */
 export type MonthScreen = {
   monthly: ReturnType<typeof useMonthly>
   open: (id: string) => void
@@ -46,12 +46,9 @@ export function MonthReport({
   register,
   importStatement,
   report,
-  lowHero = false,
   children,
 }: Omit<MonthScreen, 'open' | 'locked'> & {
-  view: 'wallet' | 'transactions'
-  /** O bloco lilás da tela é uma faixa baixa: o de carregar também. */
-  lowHero?: boolean
+  view: ReportView
   children: (parts: {
     display: Display
     /** Recebe o foco depois de tentar de novo. */
@@ -100,7 +97,7 @@ export function MonthReport({
         {loading ? `Carregando ${month}…` : ''}
       </p>
       {display && !empty ? null : outside}
-      {loading ? <MonthLoading month={month} low={lowHero} /> : null}
+      {loading ? <MonthLoading month={month} view={view} /> : null}
       {failed && !display ? (
         <HeroMessage
           alert

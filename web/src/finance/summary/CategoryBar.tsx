@@ -1,7 +1,7 @@
-import { useState, type CSSProperties } from 'react'
 import { categories, type Category } from '../model/categories'
 import { money } from '../model/money'
 import { CategoryIcon, categoryInk } from '../../ui/CategoryIcon'
+import { GrowingBar } from './GrowingBar'
 
 // Uma categoria em barra, proporcional à maior. A cor é a da categoria; o nome e o valor dizem o resto.
 export function CategoryBar({
@@ -26,8 +26,6 @@ export function CategoryBar({
   selected: boolean
   select: (category: Category | '') => void
 }) {
-  // Fica a largura de quando a barra apareceu: mudar no meio faria a animação saltar.
-  const [start] = useState(from)
   return (
     <li>
       <button
@@ -47,10 +45,7 @@ export function CategoryBar({
             aria-hidden="true"
             className={`mt-1 block h-2 overflow-hidden rounded-full ${hero ? 'bg-(--surface-raised)' : 'bg-current/15'}`}
           >
-            <span
-              style={{ width: `${share}%`, '--bar-from': `${start}%`, animationDelay: `${delay}ms` } as CSSProperties}
-              className="category-bar block h-full min-w-1 rounded-full bg-current"
-            />
+            <GrowingBar share={share} from={from} delay={delay} ink="bg-current" />
           </span>
         </span>
       </button>
