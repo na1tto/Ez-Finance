@@ -44,7 +44,7 @@ export function SheetDialog({
   dismiss: () => void
   /** Durante um envio: Escape não faz nada. */
   locked?: boolean
-  /** Classes próprias de quem usa. Para passar dos 460 px, peça uma largura mínima (`sm:min-w-…`). */
+  /** Classes próprias de quem usa. */
   className?: string
   header?: ReactNode
   /** Só com `header`. */

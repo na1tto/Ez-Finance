@@ -18,8 +18,8 @@ Valem para tela nova ou refeita; tela ainda não refeita segue o layout que tem.
 - **Topo:** cada tela responde a uma pergunta no bloco lilás do topo (`hero`): número, comparação e ação. Um bloco por tela; cartões brancos embaixo detalham.
 - **Gráficos:** comparação de valores é em barras. Nunca linha, bolha ou mapa. Até 5 ou 6 itens; o resto vai no painel. Todo gráfico oferece leitura equivalente em texto ou tabela.
 - **Navegação:** menu lateral a partir de 1024 px e barra embaixo até lá, com Registrar em todas as telas. O mês fica ao lado do título; “Sair”, em Configurações.
-- **Painel:** criar e editar acontecem no painel (`SheetDialog`), sem sair da tela: cabeçalho e rodapé parados, só o meio rola. Salvar, erro da operação e a pergunta de descartar ou excluir dividem o rodapé; janela separada só ao sair da conta ou da tela com algo pendente.
-- **Filtro da Carteira:** categoria recorta só a lista e marca a barra; o topo continua o do mês inteiro, e nada é relido.
+- **Painel:** criar, editar e importar acontecem no painel (`SheetDialog`), sem sair da tela: cabeçalho e rodapé parados, só o meio rola. A ação principal, o progresso, o erro da operação e a pergunta de descartar ou excluir dividem o rodapé; janela separada só ao sair da conta ou da tela com algo pendente.
+- **Filtro por categoria:** na Carteira recorta só a lista e marca a barra; o topo continua o do mês inteiro. Em Lançamentos recorta a lista e os totais do topo. Nada é relido.
 - **Destino na tela:** toda ação que leva a outro ponto da mesma tela chama `goTo`, que destaca o destino mesmo quando já está visível e nada rola; com zoom muito baixo, a pessoa pode não perceber para onde foi.
 - **Sem empurrar:** nada empurra nada; erro e confirmação usam espaço já reservado.
 - **Movimento:** só anima o que mudou, do valor antigo ao novo. Nenhuma ação espera a animação. Com `prefers-reduced-motion: reduce`, tudo aparece pronto; foco e Escape são imediatos; hover não desloca o alvo; movimento contínuo só no login.
