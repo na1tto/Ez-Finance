@@ -41,7 +41,11 @@ function setup(url = '/') {
 const nav = () => within(screen.getAllByRole('navigation', { name: 'Navegação financeira' })[0] as HTMLElement)
 const go = (name: string) => nav().getByRole('button', { name })
 const title = (name: string) => screen.getByRole('heading', { level: 1, name })
-const total = () => (document.getElementById('budget-title')?.textContent ?? '').replace(/\s/g, ' ')
+const total = () =>
+  ['dt', '.sr-only']
+    .map(part => document.querySelector(`[data-budget-total] ${part}`)?.textContent ?? '')
+    .join(': ')
+    .replace(/\s/g, ' ')
 const budgetTotal = async (value: string) => waitFor(() => expect(total()).toBe(value))
 
 describe('Planejamento na navegação', () => {
@@ -58,7 +62,7 @@ describe('Planejamento na navegação', () => {
     await user.click(go('Planejamento'))
     expect(document.activeElement).toBe(title('Planejamento'))
     expect(window.location.search).toBe('?area=planejamento')
-    await budgetTotal('Restam R$ 321,70')
+    await budgetTotal('Restam para gastar: R$ 321,70')
     const register = screen.getByRole('button', { name: 'Registrar' })
     await user.click(register)
     const dialog = screen.getByRole('dialog', { name: 'Novo lançamento' })
@@ -68,7 +72,7 @@ describe('Planejamento na navegação', () => {
     const readsBefore = calls.filter(call => call.path.startsWith('/v1/budgets')).length
     await user.click(within(dialog).getByRole('button', { name: 'Salvar despesa' }))
     await screen.findByText('Despesa salva.')
-    await budgetTotal('Restam R$ 301,70')
+    await budgetTotal('Restam para gastar: R$ 301,70')
     expect(calls.filter(call => call.method === 'POST')).toHaveLength(1)
     expect(calls.filter(call => call.path.startsWith('/v1/budgets')).length).toBeGreaterThan(readsBefore)
     expect(document.activeElement).toBe(register)
@@ -78,7 +82,7 @@ describe('Planejamento na navegação', () => {
   it('?area=planejamento abre o Planejamento e lê o orçamento', async () => {
     setup('/?area=planejamento')
     expect(title('Planejamento')).toBeTruthy()
-    await budgetTotal('Restam R$ 321,70')
+    await budgetTotal('Restam para gastar: R$ 321,70')
   })
 
   it('?area=cartoes abre a Carteira', () => {
@@ -93,7 +97,7 @@ describe('Planejamento na navegação', () => {
     await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
     await user.click(go('Planejamento'))
     expect(screen.queryByLabelText('Categoria do resumo')).toBeNull()
-    await budgetTotal('Sobraram R$ 321,70')
+    await budgetTotal('Sobrou do planejado: R$ 321,70')
     expect(calls.slice(-2).map(call => call.path)).toEqual(['/v1/monthly?month=2026-11', '/v1/budgets?month=2026-11'])
     await user.click(go('Carteira'))
     expect(await screen.findByRole('button', { name: 'Filtrar lançamentos: Alimentação' })).toBeTruthy()
@@ -120,13 +124,13 @@ describe('Planejamento na navegação', () => {
     expect(window.location.search).toBe('?area=lancamentos')
   })
 
-  it('falha só nos limites não afeta a Carteira nem mostra "Sem limite"', async () => {
+  it('falha só nos limites não afeta a Carteira nem mostra "Ainda sem limite"', async () => {
     const { user, state } = setup()
     state.failBudgets = true
     await user.click(go('Planejamento'))
-    await screen.findByText('Não foi possível carregar o orçamento.')
-    expect(screen.queryByText('Sem limite')).toBeNull()
-    expect(screen.queryByText('Defina um limite para saber quanto ainda pode gastar.')).toBeNull()
+    await screen.findByText('Não deu para carregar dezembro')
+    expect(screen.queryByText('Ainda sem limite')).toBeNull()
+    expect(screen.queryByText('Quanto você quer gastar por mês?')).toBeNull()
     await user.click(go('Carteira'))
     expect(screen.getByRole('button', { name: 'Gasto 1' })).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
@@ -134,15 +138,15 @@ describe('Planejamento na navegação', () => {
 
   it('tentar novamente devolve o foco ao botão se falhar e ao total quando lê', async () => {
     const { user, state } = setup('/?area=planejamento')
-    await budgetTotal('Restam R$ 321,70')
+    await budgetTotal('Restam para gastar: R$ 321,70')
     state.failBudgets = true
     await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
-    expect((await screen.findByText(/Exibindo dados anteriores/)).textContent).toContain('dezembro de 2026')
-    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-    await waitFor(() => expect(document.activeElement?.textContent).toBe('Tentar novamente'))
+    expect((await screen.findByRole('alert')).textContent).toContain('última versão de dezembro')
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Tentar de novo'))
     state.failBudgets = false
-    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
-    await budgetTotal('Sobraram R$ 321,70')
-    expect(document.activeElement).toBe(document.getElementById('budget-title'))
+    await user.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+    await budgetTotal('Sobrou do planejado: R$ 321,70')
+    expect(document.activeElement).toBe(document.getElementById('budget-summary'))
   })
 })

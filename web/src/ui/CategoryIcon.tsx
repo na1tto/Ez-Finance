@@ -94,17 +94,20 @@ export function CategoryIcon({
   category,
   compact = false,
   raised = false,
+  bare = false,
 }: {
   category: string
   compact?: boolean
   /** Fundo branco, para usar sobre o bloco lilás. */
   raised?: boolean
+  /** Só o desenho, na cor de quem está em volta, para o meio de um anel. */
+  bare?: boolean
 }) {
   const { tint, ink, path } = looks.get(category) ?? other
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center rounded-sm ${compact ? 'size-9' : 'size-10.5'} ${raised ? 'bg-(--surface-raised)' : tint} ${ink}`}
+      className={`grid shrink-0 place-items-center rounded-sm ${compact ? 'size-9' : 'size-10.5'} ${bare ? '' : `${raised ? 'bg-(--surface-raised)' : tint} ${ink}`}`}
     >
       <svg
         className={compact ? 'size-4.5' : 'size-5.5'}

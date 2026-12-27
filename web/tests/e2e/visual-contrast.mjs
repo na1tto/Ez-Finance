@@ -43,13 +43,11 @@ try {
     ['icon-accent', 'surface-tint surface-raised', 3],
     ['flow-income flow-expense', 'surface-sunken surface-raised', 3],
     ['flow-expense-stroke', 'surface-sunken surface-raised', 3],
-    // O traço do limite não contrasta com budget-over: ele se destaca por ser mais alto que a barra.
-    ['budget-used-stroke budget-over budget-limit', 'surface-raised surface-hover budget-used', 3],
-    ['budget-limit', 'budget-track', 3],
-    // Barra e ícone de categoria no bloco lilás da Carteira: cada cor sobre branco.
+    // Barra e ícone de categoria no bloco lilás da Carteira: cada cor sobre branco. No cartão do Planejamento, o anel e
+    // o ícone também ficam sobre o fundo de quando ele é apontado.
     [
       'category-food category-transport category-leisure category-health category-education category-other',
-      'surface-raised',
+      'surface-raised surface-tint',
       3,
     ],
     // Ícone de categoria: cada cor sobre o próprio fundo claro.

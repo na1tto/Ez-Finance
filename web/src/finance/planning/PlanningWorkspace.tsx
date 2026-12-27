@@ -1,12 +1,20 @@
-import { useRef } from 'react'
-import { feedback, notice, panel, secondary, subtitle } from '../../ui/classes'
+import { useEffect, useRef } from 'react'
+import { primary } from '../../ui/classes'
+import { ReceiptArt } from '../../ui/ReceiptArt'
 import type { ExpenseCategory } from '../model/categories'
-import { monthLabel } from '../model/dates'
+import { monthName } from '../model/dates'
+import { CloudArt } from '../summary/CloudArt'
+import { HeroMessage } from '../summary/HeroMessage'
+import { StaleNotice } from '../summary/StaleNotice'
+import { WalletLoading } from '../summary/WalletLoading'
 import { useRetryFocus } from '../useRetryFocus'
-import { BudgetRow } from './BudgetRow'
+import { BudgetCard } from './BudgetCard'
 import { BudgetTotal } from './BudgetTotal'
+import { nothingShown, shownBudget, type ShownBudget } from './shownBudget'
 import { UnlimitedCategories } from './UnlimitedCategories'
 import type { useBudget } from './useBudget'
+
+const onlyReads = 'Tentar de novo só atualiza a tela; não é preciso salvar outra vez.'
 
 export function PlanningWorkspace({
   budget,
@@ -18,86 +26,97 @@ export function PlanningWorkspace({
   /** Abre o limite da categoria. Sem ele, a tela é só leitura. */
   openLimit?: (categoryId: ExpenseCategory, trigger: HTMLButtonElement) => void
 }) {
-  const { view, month, loading, failed, stale } = budget
+  const { query, view, month, loading, failed, stale, wrote } = budget
   const retryButton = useRef<HTMLButtonElement>(null)
-  const title = useRef<HTMLHeadingElement>(null)
-  const retry = useRetryFocus({ reading: budget, view: 'planning', retryButton, scope: title })
+  const scope = useRef<HTMLElement>(null)
+  const retry = useRetryFocus({ reading: budget, view: 'planning', retryButton, scope })
+  // Vive aqui porque os blocos saem da tela durante a leitura: o valor e os anéis partem do que havia antes dela.
+  const before = useRef<ShownBudget>(nothingShown)
+  useEffect(() => {
+    if (view) before.current = shownBudget(view)
+  }, [view])
+
   // Dado anterior não serve de base para ação, e só o mês atual aceita mudança de limite.
   const see = stale ? undefined : openCategory
-  const edit = stale || view?.phase !== 'current' ? undefined : openLimit
-  const unlimited = view && view.phase !== 'future' && view.unlimited.length > 0 && (
-    <UnlimitedCategories
-      title={view.total ? 'Sem limite' : 'Categorias por gasto'}
-      rows={view.unlimited}
-      openLimit={edit}
-      openCategory={see}
-    />
-  )
+  const inviting = !stale && view?.phase === 'current'
+  const edit = inviting ? openLimit : undefined
+  const asked = monthName(query.month)
+  const failure = wrote ? `${wrote} Não deu para atualizar a tela` : `Não deu para carregar ${asked}`
   return (
     <section aria-labelledby="monthly-title" className="min-w-0">
-      <div role="status">{loading ? <p className={`state-box mb-3 ${notice}`}>Carregando orçamento…</p> : null}</div>
-      {loading ? (
-        <div aria-hidden="true" className={`grid gap-3 p-6 ${panel}`}>
-          <span className="h-8 w-32 rounded-lg bg-(--surface-tint)" />
-          <span className="h-3 w-24 rounded-full bg-(--surface-tint)" />
-        </div>
-      ) : null}
-      {failed ? (
-        <div className={`state-box mb-3 ${feedback}`}>
-          <p role="alert">Não foi possível carregar o orçamento.</p>
-          <button
-            ref={retryButton}
-            id="budget-retry"
-            type="button"
-            className={`mt-2 text-inherit! ${secondary}`}
-            onClick={event => retry(event.currentTarget)}
-          >
-            Tentar novamente
-          </button>
-        </div>
+      <p role="status" className="sr-only">
+        {loading ? `Carregando ${asked}…` : ''}
+      </p>
+      {loading ? <WalletLoading month={asked} /> : null}
+      {failed && !view ? (
+        <HeroMessage
+          alert
+          title={failure}
+          art={<CloudArt className="w-full" />}
+          actions={
+            <button
+              ref={retryButton}
+              id="budget-retry"
+              type="button"
+              className={`px-6! ${primary}`}
+              onClick={event => retry(event.currentTarget)}
+            >
+              Tentar de novo
+            </button>
+          }
+        >
+          <p>{wrote ? onlyReads : 'Seus limites continuam salvos. Confira a internet e tente de novo.'}</p>
+        </HeroMessage>
       ) : null}
       {stale && month ? (
-        <p className="state-box mb-3 w-fit max-w-full border-s-3 border-(--border-danger) bg-(--surface-danger) px-3 py-2 type-ui text-(--text-danger)">
-          Exibindo dados anteriores: <strong>{monthLabel(month)}</strong>.
-        </p>
+        <StaleNotice
+          title={!wrote && month === query.month ? 'Não deu para atualizar agora' : failure}
+          detail={`${wrote ? `${onlyReads} ` : ''}Esta é a última versão de ${monthName(month)} que chegou.`}
+          button={retryButton}
+          buttonId="budget-retry"
+          retry={retry}
+        />
       ) : null}
-      {view ? (
+      {view && month ? (
         <div className={`grid gap-4 ${stale ? '' : 'confirmed-report'}`}>
           {view.total ? (
             <>
-              <BudgetTotal view={view} total={view.total} titleRef={title} />
-              <div className={`grid items-start gap-4 ${unlimited ? 'xl:grid-cols-[minmax(0,1fr)_18.75rem]' : ''}`}>
-                <section className={`min-w-0 px-2 py-4 ${panel}`} aria-labelledby="limited-title">
-                  <h2 id="limited-title" tabIndex={-1} className={`mx-2 w-fit ${subtitle}`}>
-                    Com limite
-                  </h2>
-                  <ul className="mt-2 divide-y divide-(--border-subtle)" role="list">
-                    {view.limited.map(line => (
-                      <BudgetRow
-                        key={line.categoryId}
-                        line={line}
-                        phase={view.phase}
-                        openLimit={edit}
-                        openCategory={see}
-                      />
-                    ))}
-                  </ul>
-                </section>
-                {unlimited}
-              </div>
+              <BudgetTotal view={view} total={view.total} month={month} scope={scope} before={before} />
+              <section aria-labelledby="limited-title" className="min-w-0">
+                <h2 id="limited-title" className="sr-only">
+                  Com limite
+                </h2>
+                <ul className="grid gap-3 lg:grid-cols-2" role="list">
+                  {view.limited.map(line => (
+                    <BudgetCard
+                      key={line.categoryId}
+                      line={line}
+                      phase={view.phase}
+                      before={before}
+                      openLimit={edit}
+                      openCategory={view.phase === 'future' ? undefined : see}
+                    />
+                  ))}
+                </ul>
+              </section>
             </>
           ) : (
-            <>
-              <div className="rounded-lg bg-(--surface-tint) p-4 sm:p-6">
-                <h2 ref={title} id="budget-title" tabIndex={-1} className={`w-fit ${subtitle}`}>
-                  {view.phase === 'current'
-                    ? 'Defina um limite para saber quanto ainda pode gastar.'
-                    : 'Nenhum limite neste mês'}
-                </h2>
-              </div>
-              {unlimited}
-            </>
+            <HeroMessage
+              scope={scope}
+              id="budget-summary"
+              title={inviting ? 'Quanto você quer gastar por mês?' : `Nenhum limite em ${monthName(month)}`}
+              art={<ReceiptArt className="w-full" />}
+            >
+              <p>
+                {inviting
+                  ? 'Escolha uma categoria e defina um limite. Aqui você vê quanto ainda resta.'
+                  : 'Os limites são definidos no mês atual.'}
+              </p>
+            </HeroMessage>
           )}
+          {view.phase !== 'future' && view.unlimited.length > 0 ? (
+            <UnlimitedCategories rows={view.unlimited} openLimit={edit} openCategory={see} />
+          ) : null}
         </div>
       ) : null}
     </section>
