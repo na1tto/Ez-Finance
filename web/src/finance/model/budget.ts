@@ -1,5 +1,5 @@
 import { categories, expenseCategories, type ExpenseCategory } from './categories.ts'
-import { today } from './dates.ts'
+import { daysInMonth, today } from './dates.ts'
 import { amountRange, parseAmount, parseAmountInRange } from './money.ts'
 import { rankCategories } from './summary.ts'
 import type { Monthly } from './transaction.ts'
@@ -23,7 +23,7 @@ export type BudgetView = {
 
 /** Centavos do limite digitado ou, se ele não vale, a mensagem para o campo. */
 export function readLimit(text: string): number | string {
-  if (!text.trim() || parseAmount(text) === 0) return 'Informe um valor maior que zero.'
+  if (!text.trim() || parseAmount(text) === 0) return 'Informe um valor.'
   return parseAmountInRange(text) ?? amountRange
 }
 
@@ -48,9 +48,8 @@ export function buildBudget(monthly: Monthly, budget: Budget, now = today()): Bu
   if (monthly.month !== budget.month) throw new Error('Lançamentos e limites de meses diferentes')
   const currentMonth = now.slice(0, 7)
   const phase = budget.month < currentMonth ? 'closed' : budget.month > currentMonth ? 'future' : 'current'
-  // Dia 0 do mês seguinte é o último deste. O dia de hoje ainda conta.
-  const lastDay = new Date(Date.UTC(Number(now.slice(0, 4)), Number(now.slice(5, 7)), 0)).getUTCDate()
-  const daysLeft = phase === 'current' ? lastDay - Number(now.slice(8)) + 1 : undefined
+  // O dia de hoje ainda conta.
+  const daysLeft = phase === 'current' ? daysInMonth(currentMonth) - Number(now.slice(8)) + 1 : undefined
   const spent = new Map(rankCategories(monthly.items.filter(item => item.kind === 'expense')))
 
   const line = ({ categoryId, limitCents }: BudgetLimit): BudgetLine => {

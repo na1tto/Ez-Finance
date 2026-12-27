@@ -6,7 +6,8 @@ export function parseAmount(value: string) {
   return Number(whole.replaceAll('.', '')) * 100 + Number(fraction.padEnd(2, '0'))
 }
 
-export const amountRange = 'Informe um valor de R$ 0,01 a R$ 999.999,99.'
+// Curta: divide a linha com o rótulo do valor, mesmo em 320 px.
+export const amountRange = 'Até 999.999,99.'
 /** Centavos do texto, se couberem na faixa que um lançamento ou um limite aceita. */
 export function parseAmountInRange(value: string) {
   const cents = parseAmount(value)

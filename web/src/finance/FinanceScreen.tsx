@@ -82,7 +82,7 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
       notify(message)
       saveFocus.track(notice, returnId)
       monthly.refreshAfterWrite(notice, fields)
-      if (view === 'planning') budget.reload()
+      if (view === 'planning') budget.reload(message)
     },
   })
   const [analyticsOrigin, setAnalyticsOrigin] = useState<{

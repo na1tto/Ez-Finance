@@ -37,7 +37,8 @@ export function useReloadFocus({ reading, view }: { reading: Reading; view: stri
     if (eligible) attempt.restore(reading.failed)
   }, [query, reading.loading, reading.failed])
 
-  return function reload(trigger: HTMLButtonElement, restore: Restore) {
+  // `start` troca a releitura padrão, para quem precisa contar o motivo dela.
+  return function reload(trigger: HTMLButtonElement, restore: Restore, start = reading.reload) {
     retryFocus.current?.listener.abort()
     const listener = new AbortController()
     retryFocus.current = { query: { ...query, revision: query.revision + 1 }, listener, restore }
@@ -49,7 +50,7 @@ export function useReloadFocus({ reading, view }: { reading: Reading; view: stri
       },
       { signal: listener.signal },
     )
-    reading.reload()
+    start()
   }
 }
 

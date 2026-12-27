@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { readLimit } from '../model/budget'
 import type { ExpenseCategory } from '../model/categories'
 import { amountText } from '../model/money'
+import { goTo } from '../../ui/motion'
 import { useReloadFocus } from '../useRetryFocus'
 import { writeLimit, type LimitState } from './limitWrite'
 import type { useBudget } from './useBudget'
 
-/** Limite em edição; `limitCents` é o que se sabe estar salvo agora. */
-export type LimitTarget = LimitState & { trigger: HTMLButtonElement }
+/** Limite em edição; `limitCents` é o que se sabe estar salvo agora. O gasto e os dias são os da tela ao abrir. */
+export type LimitTarget = LimitState & { trigger: HTMLButtonElement; spentCents: number; daysLeft: number }
 type LimitError = { inField: boolean; message: string }
 
 const focusFirst = (...ids: string[]) =>
@@ -53,22 +54,32 @@ export function useLimitEditor({
 
   function open(categoryId: ExpenseCategory, trigger: HTMLButtonElement) {
     if (!budget.view || !budget.month || lifetime.aborted) return
-    const limitCents = budget.view.limited.find(line => line.categoryId === categoryId)?.limitCents ?? null
+    const { limited, unlimited, daysLeft = 0 } = budget.view
+    const line = limited.find(row => row.categoryId === categoryId)
+    const limitCents = line?.limitCents ?? null
+    const { spentCents = 0 } = line ?? unlimited.find(row => row.categoryId === categoryId) ?? {}
     outdated.current = false
     setAmount(limitCents === null ? '' : amountText(limitCents))
     setError(null)
-    setTarget({ month: budget.month, categoryId, limitCents, trigger })
+    setTarget({ month: budget.month, categoryId, limitCents, trigger, spentCents, daysLeft })
   }
 
-  // Fecha e relê. O foco volta à linha ou, se a categoria mudou de grupo, ao título do grupo em que ela está.
-  // O grupo sai da tela relida: sem confirmação, o que se sabia do limite antes pode não valer mais.
-  function closeAndReload({ trigger, categoryId }: LimitTarget) {
+  // Fecha e relê. O foco e o destaque vão à categoria, no cartão ou na linha em que ela estiver na tela relida: sem
+  // confirmação, o que se sabia do limite antes pode não valer mais. `saved` diz o que foi gravado.
+  function closeAndReload({ trigger, categoryId }: LimitTarget, saved?: string) {
     setTarget(null)
-    reload(trigger, failed => {
-      const group = document.getElementById(`budget-line-${categoryId}`)?.closest('section')
+    const restore = (failed: boolean) => {
+      const control =
+        document.getElementById(`limit-${categoryId}`) ?? document.getElementById(`define-limit-${categoryId}`)
+      const line = control?.closest('li')
       if (failed) focusFirst('budget-retry')
-      else focusFirst(trigger.id, group?.getAttribute('aria-labelledby') ?? '', 'monthly-title')
-    })
+      else if (!control || !line) focusFirst('budget-summary', 'monthly-title')
+      else {
+        control.focus({ preventScroll: true })
+        goTo(line)
+      }
+    }
+    reload(trigger, restore, () => budget.reload(saved))
   }
 
   async function send(limitCents: number | null) {
@@ -88,8 +99,9 @@ export function useLimitEditor({
     if (!outcome) return
     setBusy('')
     if (outcome.saved) {
-      closeAndReload(target)
-      onSaved(limitCents === null ? 'Limite removido.' : 'Limite salvo.')
+      const message = limitCents === null ? 'Limite removido.' : 'Limite salvo.'
+      closeAndReload(target, message)
+      onSaved(message)
       return
     }
     if (outcome.outdated) outdated.current = true

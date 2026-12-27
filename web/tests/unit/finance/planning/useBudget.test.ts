@@ -213,3 +213,25 @@ describe('useBudget', () => {
     expect(budget()).toMatchObject({ loading: true, view: undefined })
   })
 })
+
+describe('useBudget depois de salvar', () => {
+  it('guarda o que foi salvo até uma leitura chegar, e só para o mês da gravação', async () => {
+    const state = { fail: false }
+    const { budget, rerender } = setup(call => (state.fail ? json(503, {}) : echo(call)))
+    await waitFor(() => expect(budget().loading).toBe(false))
+    state.fail = true
+    act(() => budget().reload('Limite salvo.'))
+    await waitFor(() => expect(budget().stale).toBe(true))
+    expect(budget().wrote).toBe('Limite salvo.')
+    act(() => budget().reload())
+    await waitFor(() => expect(budget().stale).toBe(true))
+    expect(budget().wrote).toBe('Limite salvo.')
+    rerender({ month: '2026-11', enabled: true })
+    expect(budget().wrote).toBeUndefined()
+    rerender({ month, enabled: true })
+    state.fail = false
+    act(() => budget().reload())
+    await waitFor(() => expect(budget().loading).toBe(false))
+    expect(budget().wrote).toBeUndefined()
+  })
+})
