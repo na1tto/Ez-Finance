@@ -270,6 +270,17 @@
     min-height: 31rem;
   }
 }
+/* Bloco lilás baixo de Lançamentos: uma faixa só no computador; no celular, o filtro em cima dos totais. */
+.stage .entries-hero {
+  display: grid;
+  gap: 0.75rem 2.5rem;
+}
+@media (width >= 64rem) {
+  .stage .entries-hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
 /* O logo tem medidas próprias, fora da escala do restante da interface. */
 .stage .brand {
   gap: 0.625rem;

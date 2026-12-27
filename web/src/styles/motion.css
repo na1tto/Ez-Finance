@@ -51,6 +51,10 @@
   .stage .choice-pill {
     transition: translate 280ms var(--ease-standard);
   }
+  /* Botão de importar, que enche conforme os lançamentos entram. */
+  .stage .import-progress {
+    transition: width 160ms linear;
+  }
   /* Pergunta ou erro que entra no lugar do botão de salvar, no rodapé do painel. */
   .stage .footer-turn {
     animation: footer-turn 240ms var(--ease-standard);
@@ -114,6 +118,12 @@
   }
   .stage .category-menu-up {
     transform-origin: bottom right;
+  }
+  .stage .category-menu-start {
+    transform-origin: top left;
+  }
+  .stage .category-menu-start.category-menu-up {
+    transform-origin: bottom left;
   }
   .stage .menu-chevron {
     transition: transform 180ms var(--ease-standard);

@@ -53,6 +53,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
       .getByRole('alert')
       .filter({ hasText: /^Não deu para carregar / })
       .waitFor()
+  const navigation = page.getByRole('navigation', { name: 'Navegação financeira', ...exact })
   const amount = () => amountField(page)
   const rows = () => page.locator(selectors.ledgerRows)
   async function totals(balance, income, expenses) {
@@ -77,7 +78,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       `Overflow horizontal detectado em ${width}x${height} (${file}).`,
     )
-    const box = await button(page, (await heading('Carteira').isVisible()) ? 'Registrar' : 'Entrar').boundingBox()
+    const box = await button(page, (await navigation.isVisible()) ? 'Registrar' : 'Entrar').boundingBox()
     assert(
       box && box.x >= 0 && box.x + box.width <= width,
       `Botão principal fora da viewport em ${width}x${height} (${file}).`,
@@ -129,7 +130,6 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   )
   await button(page, 'Tentar de novo').click()
   await empty()
-  const navigation = page.getByRole('navigation', { name: 'Navegação financeira', ...exact })
   await navigation.getByRole('button', { name: 'Planejamento', ...exact }).click()
   await heading('Planejamento').waitFor()
   await heading('Defina um limite para saber quanto ainda pode gastar.').waitFor()
@@ -145,12 +145,13 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   if (screenshots) await page.screenshot({ path: join(screenshots, 'planejamento-vazio-1280.png') })
   await button(page, 'Ver lançamentos de Alimentação').press('Enter')
   await heading('Lançamentos').waitFor()
-  await text('Nenhum lançamento para este filtro.').waitFor()
-  await button(page, 'Limpar categoria').press('Enter')
-  await text('Nenhum lançamento neste mês.').waitFor()
+  await empty()
+  await button(page, 'Importar extrato').waitFor()
   await navigation.getByRole('button', { name: 'Análises', ...exact }).press('Enter')
   await heading('Análises financeiras').waitFor()
   await heading('Fluxo de caixa').waitFor()
+  assert.equal(await chosenCategory(page), 'expense-food', 'O recorte de Planejamento deve seguir até Análises.')
+  await filterCategory(page, '')
   await navigation.getByRole('button', { name: 'Carteira', ...exact }).click()
   await heading('Carteira').waitFor()
   if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-vazio.png'), fullPage: true })
@@ -280,7 +281,15 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await navigation.getByRole('button', { name: 'Lançamentos', ...exact }).click()
   await heading('Lançamentos').waitFor()
   await text(expenseName).waitFor()
-  assert.equal(await page.locator('.totals').count(), 0, 'Visão de Lançamentos não deve exibir bloco de totais.')
+  assert.equal(await page.locator(selectors.balance).count(), 0, 'Lançamentos não deve exibir o saldo.')
+  assert.deepEqual(
+    (await page.locator(selectors.ledgerTotals).allTextContents()).map(clean),
+    ['R$ 0,00', 'R$ 35,90'],
+    'Lançamentos deve somar entradas e saídas da lista.',
+  )
+  await heading('1 lançamento').waitFor()
+  await layout(320, 568, 'lancamentos-lista-320.png')
+  await layout(390, 844, 'lancamentos-lista-390.png')
   await navigation.getByRole('button', { name: 'Carteira', ...exact }).click()
   await heading('Carteira').waitFor()
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')

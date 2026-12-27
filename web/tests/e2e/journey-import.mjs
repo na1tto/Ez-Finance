@@ -41,6 +41,7 @@ export async function browseImportJourney(browser, [a]) {
   const text = value => page.getByText(value, exact)
   const dialog = page.locator(selectors.transactionDialog)
   const previewRows = dialog.locator('li')
+  const group = name => dialog.getByRole('region', { name, exact: true })
   const ledgerRows = page.locator(selectors.ledgerRows)
   const balanceSelector = selectors.balanceSelector
   const readTotals = async () => (await page.locator(balanceSelector).allTextContents()).map(clean)
@@ -89,7 +90,7 @@ export async function browseImportJourney(browser, [a]) {
   ]
   const upload = () =>
     dialog
-      .getByLabel('Arquivo OFX', exact)
+      .getByLabel('Escolha o arquivo do extrato', exact)
       .setInputFiles({ name: 'extrato.ofx', mimeType: 'application/x-ofx', buffer: statement(lines) })
   const openImport = async () => {
     await button('Registrar').click()
@@ -105,12 +106,12 @@ export async function browseImportJourney(browser, [a]) {
   await upload()
   await previewRows.first().waitFor()
   assert.equal(await previewRows.count(), 3, 'Prévia OFX deve listar 3 transações.')
-  await dialog.getByText('3 transações · 0 já importadas · 1 bloqueada', exact).waitFor()
-  assert.equal(await text('Data futura').count(), 1, 'Prévia OFX deve marcar 1 transação como "Data futura".')
+  await group('Para importar 2').waitFor()
+  assert.equal(await text('data futura').count(), 1, 'Prévia OFX deve marcar 1 transação como "data futura".')
   assert.equal(
-    await previewRows.filter({ hasText: 'amanhã' }).getByRole('checkbox').isDisabled(),
-    true,
-    'Checkbox da transação de amanhã deve estar desabilitado.',
+    await group('Ficam de fora 1').locator('li').filter({ hasText: 'amanhã' }).locator('input, select').count(),
+    0,
+    'A transação de amanhã fica de fora, sem caixa nem categoria.',
   )
   assert.equal(
     await dialog.getByLabel(`Categoria de ${marker} mercado`, exact).count(),
@@ -149,24 +150,27 @@ export async function browseImportJourney(browser, [a]) {
     'Foco deve retornar ao botão "Registrar" após importar.',
   )
 
-  // 3) Mesmo arquivo de novo: tudo "Já importado", nada a gravar, descarte com confirmação.
+  // 3) Mesmo arquivo de novo: tudo "já importado", nada a gravar, descarte com confirmação.
   await openImport()
   await upload()
   await previewRows.first().waitFor()
   assert.equal(await previewRows.count(), 3, 'Reenvio do OFX deve listar novamente as 3 transações na prévia.')
   assert.equal(
-    await dialog.getByText('Já importado', exact).count(),
+    await dialog.getByText('já importado', exact).count(),
     2,
-    'Reenvio do OFX deve marcar 2 transações como "Já importado".',
+    'Reenvio do OFX deve marcar 2 transações como "já importado".',
   )
   assert.equal(
-    await text('Data futura').count(),
+    await text('data futura').count(),
     1,
-    'Reenvio do OFX deve manter 1 transação marcada como "Data futura".',
+    'Reenvio do OFX deve manter 1 transação marcada como "data futura".',
   )
-  const empty = button('Importar 0 lançamentos')
-  await empty.waitFor()
-  assert.equal(await empty.isDisabled(), true, 'Botão "Importar 0 lançamentos" deve ficar desabilitado.')
+  await dialog.getByText('Nada novo para importar neste extrato.', exact).waitFor()
+  assert.equal(
+    await dialog.getByRole('button', { name: /^(Importar \d|Marque)/ }).count(),
+    0,
+    'Sem nada a importar, não há botão de importar.',
+  )
   await button('Fechar').click()
   const discard = dialog.getByRole('group', { name: /^A prévia do extrato será descartada\./ })
   await discard.waitFor()

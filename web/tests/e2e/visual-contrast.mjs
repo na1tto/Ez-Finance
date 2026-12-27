@@ -63,6 +63,17 @@ try {
     ['category-extra', 'category-extra-tint', 3],
     ['category-yield', 'category-yield-tint', 3],
     ['category-income', 'category-income-tint', 3],
+    // Nome da categoria na pílula da importação.
+    [
+      'text-strong',
+      'category-food-tint category-transport-tint category-leisure-tint category-health-tint category-education-tint',
+      4.5,
+    ],
+    [
+      'text-strong',
+      'category-other-tint category-salary-tint category-extra-tint category-yield-tint category-income-tint',
+      4.5,
+    ],
   ]
   const rows = await page.evaluate(groups => {
     const sample = document.querySelector('.stage').appendChild(document.createElement('span'))

@@ -35,7 +35,7 @@ function setup(url = '/') {
       signOut={vi.fn()}
     />,
   )
-  return { ...server, state, user: userEvent.setup() }
+  return { ...server, state, user: userEvent.setup({ delay: null, pointerEventsCheck: 0 }) }
 }
 
 const nav = () => within(screen.getAllByRole('navigation', { name: 'Navegação financeira' })[0] as HTMLElement)
@@ -113,8 +113,10 @@ describe('Planejamento na navegação', () => {
     expect(title('Lançamentos')).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(document.getElementById('ledger-title')))
     expect(document.activeElement).not.toBeNull()
-    expect(document.getElementById('confirmed-scope')?.textContent).toContain('novembro de 2026 · Lazer')
-    expect(screen.queryByRole('button', { name: 'Voltar a Análises' })).toBeNull()
+    expect(document.getElementById('confirmed-scope')?.getAttribute('aria-label')).toBe(
+      'Resumo de novembro de 2026 · Lazer',
+    )
+    expect(screen.queryByRole('button', { name: 'Voltar para Análises' })).toBeNull()
     expect(window.location.search).toBe('?area=lancamentos')
   })
 

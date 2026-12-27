@@ -99,14 +99,14 @@ async function openImport(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Registrar' }))
   const dialog = screen.getByRole('dialog', { name: 'Novo lançamento' })
   await user.click(within(dialog).getByRole('button', { name: 'Importar extrato' }))
-  await user.upload(within(dialog).getByLabelText('Arquivo OFX'), statement())
-  await within(dialog).findByRole('checkbox', { name: 'Farmácia Bem' })
+  await user.upload(within(dialog).getByLabelText('Escolha o arquivo do extrato'), statement())
+  await within(dialog).findByRole('heading', { name: /^(Para importar|Ficam de fora) 2$/ })
   return dialog
 }
 
 // A pergunta do rodapé, no próprio painel.
 const question = () => screen.getByRole('group', { name: /^(Descartar|A prévia|O que não foi)/ })
-const ledger = () => screen.getByRole('heading', { name: /^(Lançamentos|Histórico do período)$/, level: 2 })
+const ledger = () => screen.getByRole('heading', { name: 'Lançamentos', level: 2 })
 const entry = (description: string) => screen.getByRole('button', { name: new RegExp(description) })
 
 describe('FinanceScreen', () => {
@@ -164,11 +164,11 @@ describe('FinanceScreen', () => {
     renderScreen()
     await user.click(await screen.findByRole('button', { name: 'Importar extrato' }))
     const dialog = screen.getByRole('dialog', { name: 'Importar extrato' })
-    await user.upload(within(dialog).getByLabelText('Arquivo OFX'), statement())
+    await user.upload(within(dialog).getByLabelText('Escolha o arquivo do extrato'), statement())
     await within(dialog).findByRole('checkbox', { name: 'Farmácia Bem' })
     await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
     await waitFor(() => expect(entry('Farmácia Bem')).toBeTruthy())
-    expect(document.activeElement).toBe(ledger())
+    await waitFor(() => expect(document.activeElement).toBe(ledger()))
   })
 
   it('sem conseguir reler depois de salvar no mês vazio, o foco vai a "Tentar de novo" e não repete a gravação', async () => {
@@ -311,8 +311,9 @@ describe('FinanceScreen', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Lançamentos' })).toBeTruthy()
     await waitFor(() => expect(document.getElementById('confirmed-scope')?.textContent).toContain('Alimentação'))
+    expect(screen.getByRole('heading', { level: 2, name: '1 lançamento' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Salário/ })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Voltar a Análises' }))
+    await user.click(screen.getByRole('button', { name: 'Voltar para Análises' }))
     await screen.findByRole('heading', { level: 1, name: 'Análises financeiras' })
 
     await user.click(nav().getByRole('button', { name: 'Planejamento' }))
@@ -320,7 +321,7 @@ describe('FinanceScreen', () => {
     const spending = await screen.findByRole('region', { name: 'Categorias por gasto' })
     await user.click(within(spending).getByRole('button', { name: 'Ver lançamentos de Alimentação' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Lançamentos' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Voltar a Análises' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Voltar para Análises' })).toBeNull()
 
     await user.click(nav().getByRole('button', { name: 'Configurações' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Configurações' })).toBeTruthy()
@@ -364,8 +365,9 @@ describe('FinanceScreen', () => {
     await user.type(within(dialog).getByLabelText('Descrição'), 'Rascunho')
     await user.click(within(dialog).getByRole('button', { name: 'Importar extrato' }))
     expect(within(dialog).queryByLabelText('Descrição')).toBeNull()
-    expect(within(dialog).getByLabelText('Arquivo OFX')).toBeTruthy()
-    expect(dialog.className).toContain('sm:min-w-[min(48rem,100%)]')
+    expect(within(dialog).getByLabelText('Escolha o arquivo do extrato')).toBeTruthy()
+    expect(dialog.className).toContain('sm:w-[28.75rem]')
+    expect(dialog.className).not.toContain('sm:min-w-')
     await user.click(within(dialog).getByRole('button', { name: 'Digitar lançamento' }))
     expect(within(dialog).getByLabelText<HTMLInputElement>('Descrição').value).toBe('Rascunho')
     expect(dialog.className).toContain('sm:w-[28.75rem]')
@@ -400,10 +402,9 @@ describe('FinanceScreen', () => {
     await waitFor(() => expect(entry('Farmácia Bem')).toBeTruthy())
 
     const dialog = await openImport(user)
-    expect(within(dialog).getAllByText('Já importado')).toHaveLength(2)
-    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Importar 0 lançamentos' }).disabled).toBe(
-      true,
-    )
+    expect(within(dialog).getAllByText('já importado')).toHaveLength(2)
+    expect(within(dialog).getByText('Tudo deste extrato já está no Ez Finance.')).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: /^(Importar \d|Marque)/ })).toBeNull()
     expect(calls.filter(call => call.method === 'POST')).toHaveLength(2)
   })
 
@@ -420,13 +421,14 @@ describe('FinanceScreen', () => {
 
     const release = holdPosts()
     await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
-    await within(dialog).findByRole('button', { name: 'Importando… 0 de 2' })
+    await within(dialog).findByRole('button', { name: 'Importando 0 de 2' })
+    expect(document.activeElement).toBe(within(dialog).getByRole('heading', { name: 'Importar extrato' }))
     expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Fechar' }).disabled).toBe(true)
     dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
     expect(screen.queryByRole('button', { name: 'Descartar' })).toBeNull()
     expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Digitar lançamento' }).disabled).toBe(true)
     release()
-    await within(dialog).findByRole('button', { name: 'Importando… 1 de 2' })
+    await within(dialog).findByRole('button', { name: 'Importando 1 de 2' })
     release()
     await screen.findByText('2 lançamentos importados.')
     expect(calls.filter(call => call.method === 'POST')).toHaveLength(2)
@@ -510,6 +512,7 @@ describe('FinanceScreen', () => {
     )
     await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
     await within(dialog).findByText('1 lançamento não foi importado.')
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Concluir' }))
     await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
     const confirm = question()
     expect(confirm.textContent).toContain('O lançamento já importado continua salvo.')
@@ -532,7 +535,8 @@ describe('FinanceScreen', () => {
       init?.method === 'POST' && ++posts === 2 ? Promise.resolve(json(503, {})) : serve(input, init),
     )
     await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
-    await within(dialog).findByText(/^A importação parou: 1 de 2/)
+    await within(dialog).findByText('1 entrou, 1 não. Tente de novo: não duplica.')
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Tentar de novo' }))
     await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
     const confirm = question()
     expect(confirm.textContent).toContain('O lançamento já importado continua salvo.')

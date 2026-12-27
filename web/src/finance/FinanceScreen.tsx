@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { TransactionEditor } from './editor/TransactionEditor'
 import { useTransactionEditor } from './editor/useTransactionEditor'
 import { useStatementImport } from './import/useStatementImport'
@@ -10,6 +10,7 @@ import { FinanceShell, type FinanceView } from './shell/FinanceShell'
 import { MonthPicker } from './shell/MonthPicker'
 import { AnalyticsReturn } from './summary/AnalyticsReturn'
 import { ScopeFilters } from './summary/ScopeFilters'
+import { Entries } from './summary/Entries'
 import { MonthlySummary } from './summary/MonthlySummary'
 import { Wallet } from './summary/Wallet'
 import { SettingsPanel } from './settings/SettingsPanel'
@@ -17,6 +18,7 @@ import { useComparison } from './useComparison'
 import { useMonthly } from './useMonthly'
 import type { Category, ExpenseCategory } from './model/categories'
 import { useBalanceCount } from './useBalanceCount'
+import { useDestination } from './useDestination'
 import { useReportMotion } from './useReportMotion'
 import { useSaveFocus } from './useSaveFocus'
 import { replaceArea, viewFromUrl } from '../routes'
@@ -57,7 +59,8 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
   })
   const comparison = useComparison({
     data: monthly.display?.whole,
-    enabled: view === 'wallet',
+    // Em Lançamentos, só o mês vazio fala do anterior.
+    enabled: view === 'wallet' || (view === 'transactions' && monthly.display?.whole.items.length === 0),
     token,
     lifetime,
     expire,
@@ -87,7 +90,7 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     category: Category | ''
     source: Category
   } | null>(null)
-  const [destination, setDestination] = useState<'ledger-title' | `category-${Category}` | null>(null)
+  const setDestination = useDestination(monthly.loading)
 
   const balanceVisual = useRef<HTMLSpanElement>(null)
 
@@ -98,15 +101,6 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     visualRef: balanceVisual,
   })
   const report = useReportMotion({ monthly, view, showEditor, saved: controller.saved, countedResult })
-
-  useEffect(() => {
-    if (monthly.loading || !destination) return
-    const target = document.getElementById(destination)
-    const fallback = document.getElementById(destination === 'ledger-title' ? 'monthly-title' : 'period-reading-title')
-    const focus = target ?? fallback ?? document.getElementById('monthly-title')
-    focus?.focus()
-    setDestination(null)
-  }, [monthly.loading, destination])
 
   function register(trigger: HTMLButtonElement) {
     saveFocus.cancel()
@@ -162,13 +156,15 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
   const month =
     view === 'settings' ? undefined : <MonthPicker month={monthly.query.month} selectMonth={monthly.selectMonth} />
 
-  const summary = {
+  const entries = {
     monthly,
     open: (id: string) => controller.choose({ action: 'open', id }),
     locked: Boolean(controller.busy),
+    comparison,
+    saved: controller.saved,
     register,
+    importStatement,
     report,
-    balanceVisual,
   }
 
   return (
@@ -176,16 +172,20 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
       view={view}
       select={select}
       onRegister={register}
+      back={
+        view === 'transactions' && analyticsOrigin ? (
+          <AnalyticsReturn
+            busy={Boolean(controller.busy)}
+            pending={Boolean(controller.pendingAction)}
+            back={returnToAnalytics}
+          />
+        ) : null
+      }
       month={month}
       toolbar={
-        view === 'settings' ? undefined : (
-          <ScopeFilters
-            query={monthly.query}
-            selectCategory={monthly.selectCategory}
-            categoryRef={categoryFilter}
-            monthOnly={view === 'planning' || view === 'wallet'}
-          />
-        )
+        view === 'analytics' ? (
+          <ScopeFilters query={monthly.query} selectCategory={monthly.selectCategory} categoryRef={categoryFilter} />
+        ) : undefined
       }
     >
       {view === 'planning' ? (
@@ -196,18 +196,17 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
       ) : view === 'settings' ? (
         <SettingsPanel email={email} busy={Boolean(controller.busy)} signOut={exit} />
       ) : view === 'wallet' ? (
-        <Wallet {...summary} comparison={comparison} saved={controller.saved} importStatement={importStatement} />
+        <Wallet {...entries} balanceVisual={balanceVisual} />
+      ) : view === 'transactions' ? (
+        <Entries {...entries} />
       ) : (
-        <>
-          {view === 'transactions' && analyticsOrigin ? (
-            <AnalyticsReturn
-              busy={Boolean(controller.busy)}
-              pending={Boolean(controller.pendingAction)}
-              back={returnToAnalytics}
-            />
-          ) : null}
-          <MonthlySummary {...summary} view={view} categoryFilter={categoryFilter} openCategory={openCategory} />
-        </>
+        <MonthlySummary
+          monthly={monthly}
+          report={report}
+          balanceVisual={balanceVisual}
+          categoryFilter={categoryFilter}
+          openCategory={openCategory}
+        />
       )}
       <TransactionEditor controller={controller} importer={importer} />
       <Toast toast={toast} duration={toastDuration} onExpire={expireToast} />

@@ -189,7 +189,7 @@ describe('useStatementImport', () => {
     await confirm()
     expect(state()).toMatchObject({
       phase: 'preview',
-      error: 'A importação parou: 1 de 3 lançamentos foram importados. "Tentar de novo" envia só os que faltam.',
+      error: '1 entrou, 2 não. Tente de novo: não duplica.',
     })
     expect(state().selectedCount).toBe(2)
     expect(state().progress).toEqual({ done: 1, total: 3 })
@@ -206,7 +206,7 @@ describe('useStatementImport', () => {
     await load()
     await confirm()
     expect(state().phase).toBe('preview')
-    expect(state().error).toMatch(/^A importação parou: 0 de 3/)
+    expect(state().error).toMatch(/^Nenhum entrou\. Tente de novo/)
     expect(state().rows.every(row => row.outcome === undefined)).toBe(true)
   })
 
@@ -389,7 +389,7 @@ describe('useStatementImport', () => {
       expect(sent()).toHaveLength(6)
       expect(wait).toHaveBeenCalledTimes(5)
       expect(state()).toMatchObject({ phase: 'preview', selectedCount: 3 })
-      expect(state().error).toMatch(/^A importação parou: 0 de 3/)
+      expect(state().error).toMatch(/^Nenhum entrou\. Tente de novo/)
     })
 
     it('esgotadas as esperas na prévia, mostra a falha de leitura', async () => {

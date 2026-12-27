@@ -4,34 +4,23 @@ import { monthLabel } from '../model/dates'
 import { MonthlyChart } from '../chart/MonthlyChart'
 import type { useMonthly } from '../useMonthly'
 import { useRetryFocus } from '../useRetryFocus'
-import { Icon } from '../../ui/Icon'
 import { feedback, info, notice, panel, secondary, summaryAction } from '../../ui/classes'
 import { BalanceCard } from './BalanceCard'
 import { BalanceHelp } from './BalanceHelp'
 import { CategoryReading } from './CategoryReading'
-import { Ledger } from './Ledger'
-import { LedgerEmpty } from './LedgerEmpty'
 import { Metric } from './Metric'
 
-// Análises e Lançamentos. A Carteira tem a própria tela, em Wallet.tsx.
+// Análises. A Carteira e Lançamentos têm as próprias telas, em Wallet.tsx e Entries.tsx.
 export function MonthlySummary({
   monthly,
-  open,
-  locked,
-  view,
   categoryFilter,
   openCategory,
-  register,
   report,
   balanceVisual,
 }: {
   monthly: ReturnType<typeof useMonthly>
-  open: (id: string) => void
-  locked: boolean
-  view: 'analytics' | 'transactions'
   categoryFilter: RefObject<HTMLSelectElement | null>
   openCategory: (category: Category) => void
-  register: (trigger: HTMLButtonElement) => void
   report: Ref<HTMLDivElement>
   balanceVisual: Ref<HTMLSpanElement>
 }) {
@@ -40,7 +29,7 @@ export function MonthlySummary({
   const scope = useRef<HTMLDivElement>(null)
   const [balanceHelpOpen, setBalanceHelpOpen] = useState(false)
   const retryButton = useRef<HTMLButtonElement>(null)
-  const retry = useRetryFocus({ reading: monthly, view, retryButton, scope })
+  const retry = useRetryFocus({ reading: monthly, view: 'analytics', retryButton, scope })
   const filtered = Boolean(display?.query.category)
   // O botão some ao limpar: o foco passa antes para o filtro.
   function clearCategory() {
@@ -112,45 +101,20 @@ export function MonthlySummary({
               </button>
             )}
           </div>
-          {view === 'transactions' ? (
-            <Ledger
-              title="Histórico do período"
-              actions={
-                <div className="flex flex-wrap items-center gap-3">
-                  {data.items.length ? (
-                    <p className="type-ui text-(--text-muted)">
-                      {data.items.length === 1 ? '1 lançamento' : `${data.items.length} lançamentos`}
-                    </p>
-                  ) : null}
-                  <span className="inline-flex items-center gap-2 rounded-lg border border-(--border-subtle) px-3 py-2 type-micro font-bold text-(--text-muted)">
-                    <Icon name="export" className="size-4" /> Exportação em breve
-                  </span>
-                </div>
-              }
+          <dl className="totals grid gap-3 tabular-nums sm:grid-cols-2 lg:grid-cols-[minmax(0,1.35fr)_repeat(2,minmax(0,1fr))]">
+            <BalanceCard cents={data.totals.balanceCents} visual={balanceVisual} />
+            <Metric name="Receitas" cents={data.totals.incomeCents} />
+            <Metric name="Despesas" cents={data.totals.expenseCents} />
+          </dl>
+          <BalanceHelp open={balanceHelpOpen} onOpenChange={setBalanceHelpOpen} />
+          <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <MonthlyChart data={data} />
+            <CategoryReading
               items={data.items}
-              empty={<LedgerEmpty filtered={filtered} register={monthly.failed ? undefined : register} />}
-              stale={monthly.failed}
-              open={open}
-              locked={locked}
+              category={display.query.category}
+              openCategory={monthly.failed ? undefined : openCategory}
             />
-          ) : (
-            <>
-              <dl className="totals grid gap-3 tabular-nums sm:grid-cols-2 lg:grid-cols-[minmax(0,1.35fr)_repeat(2,minmax(0,1fr))]">
-                <BalanceCard cents={data.totals.balanceCents} visual={balanceVisual} />
-                <Metric name="Receitas" cents={data.totals.incomeCents} />
-                <Metric name="Despesas" cents={data.totals.expenseCents} />
-              </dl>
-              <BalanceHelp open={balanceHelpOpen} onOpenChange={setBalanceHelpOpen} />
-              <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                <MonthlyChart data={data} />
-                <CategoryReading
-                  items={data.items}
-                  category={display.query.category}
-                  openCategory={monthly.failed ? undefined : openCategory}
-                />
-              </div>
-            </>
-          )}
+          </div>
         </div>
       ) : null}
     </section>

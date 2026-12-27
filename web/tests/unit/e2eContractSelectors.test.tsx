@@ -23,6 +23,7 @@ type Contract = {
     | 'balance'
     | 'balanceFinal'
     | 'balanceSelector'
+    | 'ledgerTotals'
     | 'transactionDialog',
     string
   >
@@ -101,8 +102,11 @@ describe('contrato de seletores das jornadas E2E', () => {
     ])
       found(selector)
     expect(document.querySelectorAll(selectors.balanceSelector)).toHaveLength(3)
-    // A leitura do período e o atalho por categoria ficam em Análises.
     const nav = within(screen.getAllByRole('navigation', { name: 'Navegação financeira' })[0] as HTMLElement)
+    await userEvent.setup().click(nav.getByRole('button', { name: 'Lançamentos' }))
+    for (const selector of [`#${ids.ledgerTitle}`, `#${ids.confirmedScope}`, `#${ids.walletCategory}`]) found(selector)
+    expect(document.querySelectorAll(selectors.ledgerTotals)).toHaveLength(2)
+    // A leitura do período e o atalho por categoria ficam em Análises.
     await userEvent.setup().click(nav.getByRole('button', { name: 'Análises' }))
     for (const selector of [`#${ids.periodReadingTitle}`, `#${ids.summaryCategory}`, categorySelector(item.categoryId)])
       found(selector)

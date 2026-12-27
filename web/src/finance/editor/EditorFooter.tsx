@@ -1,5 +1,8 @@
 import { primary, roundButton } from '../../ui/classes'
 import { Icon } from '../../ui/Icon'
+import { ImportFooter } from '../import/ImportFooter'
+import { isLeftOut } from '../import/importText'
+import type { useStatementImport } from '../import/useStatementImport'
 import { inPanel } from './editorState'
 import { FooterQuestion } from './FooterQuestion'
 import type { useTransactionEditor } from './useTransactionEditor'
@@ -8,20 +11,22 @@ type Props = {
   /** Formulário que o botão de salvar envia. */
   form: string
   controller: ReturnType<typeof useTransactionEditor>
-  importing: boolean
+  /** Presente enquanto o painel mostra a importação de extrato. */
+  importer: ReturnType<typeof useStatementImport> | undefined
   /** Aviso próprio do descarte, quando há prévia de extrato. */
   discard: string | undefined
 }
 
 // Rodapé fixo: salvar, perguntas, envio e erro trocam de lugar no mesmo espaço. O que não couber nele cresce para
 // cima, por cima do formulário, sem mover nenhum campo.
-export function EditorFooter({ form, controller, importing, discard }: Props) {
+export function EditorFooter({ form, controller, importer, discard }: Props) {
   const { editor, draft, busy, error, pendingAction, confirmation, choose } = controller
   const { submitButton, verifyButton, deleteButton } = controller.focus
   const editing = editor.mode === 'edit'
   const asking = inPanel(confirmation)
-  // A importação tem a própria ação no meio do painel: o rodapé dela só aparece para perguntar.
-  const idle = importing || editor.mode === 'loading' || (editor.mode === 'error' && editor.unavailable)
+  // Na importação, só há o que fazer depois da leitura e se sobrar algo para importar.
+  const empty = importer && (importer.phase === 'reading' || importer.rows.every(isLeftOut))
+  const idle = empty || editor.mode === 'loading' || (editor.mode === 'error' && editor.unavailable)
   if (idle && !asking) return null
 
   const action = `${primary} min-h-12.5! flex-1 short:min-h-11!`
@@ -47,6 +52,8 @@ export function EditorFooter({ form, controller, importing, discard }: Props) {
             onKeep={controller.cancelConfirmation}
             onAct={controller.confirm}
           />
+        ) : importer ? (
+          <ImportFooter importer={importer} action={action} />
         ) : editor.mode === 'error' ? (
           <button type="button" className={action} onClick={controller.retryRead}>
             Tentar carregar novamente
@@ -93,7 +100,7 @@ export function EditorFooter({ form, controller, importing, discard }: Props) {
           </>
         )}
         <p role="status" className="sr-only">
-          {busy}
+          {importer?.saving ? 'Importando lançamentos…' : busy}
         </p>
       </div>
     </div>

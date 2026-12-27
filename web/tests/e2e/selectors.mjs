@@ -9,7 +9,7 @@ export const ids = {
   periodReadingTitle: 'period-reading-title',
   transactionDialog: 'transaction-dialog',
   confirmedScope: 'confirmed-scope',
-  // Análises e Lançamentos filtram por um select; a Carteira, por um menu no cabeçalho da lista.
+  // Análises filtra por um select; a Carteira e Lançamentos, por um menu.
   summaryCategory: 'summary-category',
   walletCategory: 'wallet-category',
 }
@@ -27,6 +27,8 @@ export const selectors = {
   balanceFinal: '[data-balance-final]',
   // Saldo final, entradas e saídas, nessa ordem; a linha de comparação não é um total.
   balanceSelector: '[data-balance-final], .totals > :not([data-balance]) dd:not([data-comparison])',
+  // Entradas e saídas do que está na lista, em Lançamentos.
+  ledgerTotals: '.totals [data-total-final]',
   comparisonPending: '[data-comparison="pending"]',
   transactionDialog: `#${ids.transactionDialog}`,
   confirmedScope: `#${ids.confirmedScope}`,

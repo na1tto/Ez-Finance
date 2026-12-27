@@ -87,6 +87,8 @@ describe('filtro da lista', () => {
   it('não relê nem carrega; "Limpar" desfaz e devolve o foco', async () => {
     const { user, reads } = setup()
     await ready()
+    // A comparação com o mês anterior chega depois e também muda o topo.
+    await waitFor(() => expect(document.querySelector('[data-comparison="ready"]')).toBeTruthy())
     const top = document.querySelector('.wallet-hero')?.textContent
     await user.click(filter())
     await user.click(screen.getByRole('menuitemradio', { name: 'Rendimentos' }))
@@ -156,7 +158,7 @@ describe('situações da Carteira', () => {
     const { user } = setup([])
     await user.click(await screen.findByRole('button', { name: 'Importar extrato' }))
     const dialog = screen.getByRole('dialog', { name: 'Importar extrato' })
-    expect(within(dialog).getByLabelText('Arquivo OFX')).toBeTruthy()
+    expect(within(dialog).getByLabelText('Escolha o arquivo do extrato')).toBeTruthy()
   })
 
   it('falha sem leitura anterior não mostra valor nenhum', async () => {
