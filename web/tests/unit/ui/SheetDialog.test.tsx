@@ -12,6 +12,7 @@ function Editor({ saving = false, dismiss }: { saving?: boolean; dismiss: () => 
       <SheetDialog
         open
         labelledBy="titulo"
+        header="Topo"
         locked={saving}
         dismiss={() => {
           dismiss()
@@ -122,7 +123,7 @@ it('pedido sem tecla passa por quem usa; cancelar a escolha de um arquivo não �
 it('fechado, não captura Escape', () => {
   const dismiss = vi.fn()
   const panel = (open: boolean) => (
-    <SheetDialog open={open} labelledBy="titulo" dismiss={dismiss}>
+    <SheetDialog open={open} labelledBy="titulo" header="Topo" dismiss={dismiss}>
       <h2 id="titulo">Rascunho</h2>
     </SheetDialog>
   )
@@ -134,24 +135,21 @@ it('fechado, não captura Escape', () => {
   expect(dismiss).not.toHaveBeenCalled()
 })
 
-it('com cabeçalho, só o meio rola; sem ele, o painel segue inteiro rolável', () => {
-  const panel = (header?: string) => (
+it('cabeçalho e rodapé ficam parados; só o meio rola', () => {
+  render(
     <SheetDialog
       open
       labelledBy="titulo"
       dismiss={vi.fn()}
-      header={header}
+      header="Topo"
       footer={<button className="acao">Salvar</button>}
     >
       <h2 id="titulo">Rascunho</h2>
-    </SheetDialog>
+    </SheetDialog>,
   )
-  const { rerender } = render(panel('Topo'))
-  const body = () => document.querySelector('[data-sheet-body]')
-  expect(body()?.textContent).toBe('Rascunho')
+  const body = document.querySelector('[data-sheet-body]')
+  expect(body?.textContent).toBe('Rascunho')
+  expect(body?.className).toContain('overflow-y-auto')
+  expect(sheet().className).toContain('overflow-hidden')
   expect(sheet().textContent).toBe('TopoRascunhoSalvar')
-  rerender(panel())
-  expect(body()).toBeNull()
-  expect(sheet().textContent).toBe('Rascunho')
-  expect(sheet().className).toContain('max-h-[88dvh]')
 })

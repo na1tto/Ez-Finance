@@ -26,7 +26,7 @@ function wrapTab(event: KeyboardEvent<HTMLDialogElement>) {
 
 // Painel de formulário: encostado à direita a partir de 640 px, ancorado na base no celular. Tab não sai dele
 // e clicar fora não fecha; Escape só pede o fechamento, e quem usa decide.
-// Com `header`, vira um painel de altura fixa em três partes: cabeçalho e rodapé parados, e só o meio rola.
+// Três partes: cabeçalho e rodapé parados, e só o meio rola.
 export function SheetDialog({
   id,
   open,
@@ -46,8 +46,7 @@ export function SheetDialog({
   locked?: boolean
   /** Classes próprias de quem usa. */
   className?: string
-  header?: ReactNode
-  /** Só com `header`. */
+  header: ReactNode
   footer?: ReactNode
   children: ReactNode
 }) {
@@ -72,9 +71,6 @@ export function SheetDialog({
     return () => document.removeEventListener('keydown', hold)
   }, [open, locked, dismiss])
 
-  const shape = header
-    ? 'h-[min(95dvh,45.625rem)] max-h-none flex-col overflow-hidden p-0 open:flex'
-    : 'max-h-[88dvh] overscroll-contain p-4 sm:p-6'
   return (
     <dialog
       ref={modal}
@@ -87,22 +83,16 @@ export function SheetDialog({
         event.preventDefault()
         if (!locked) dismiss()
       }}
-      className={`sheet inset-x-0 top-auto bottom-0 w-full max-w-none rounded-b-none shadow-lg backdrop:bg-(--surface-backdrop) sm:start-auto sm:top-0 sm:h-dvh sm:max-h-none sm:w-[28.75rem] sm:rounded-tr-none sm:rounded-bl-lg ${shape} ${className} ${panel}`}
+      className={`sheet inset-x-0 top-auto bottom-0 w-full max-w-none rounded-b-none shadow-lg backdrop:bg-(--surface-backdrop) sm:start-auto sm:top-0 sm:h-dvh sm:max-h-none sm:w-[28.75rem] sm:rounded-tr-none sm:rounded-bl-lg h-[min(95dvh,45.625rem)] max-h-none flex-col overflow-hidden p-0 open:flex ${className} ${panel}`}
     >
-      {header ? (
-        <>
-          {header}
-          <div
-            data-sheet-body
-            className="relative min-h-0 flex-1 scroll-py-4 overflow-y-auto overscroll-contain px-4 pb-4 sm:px-6"
-          >
-            {children}
-          </div>
-          {footer}
-        </>
-      ) : (
-        children
-      )}
+      {header}
+      <div
+        data-sheet-body
+        className="relative min-h-0 flex-1 scroll-py-4 overflow-y-auto overscroll-contain px-4 pb-4 sm:px-6"
+      >
+        {children}
+      </div>
+      {footer}
     </dialog>
   )
 }
