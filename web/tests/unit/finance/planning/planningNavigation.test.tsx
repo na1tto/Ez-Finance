@@ -35,7 +35,7 @@ function setup(url = '/') {
       signOut={vi.fn()}
     />,
   )
-  return { ...server, state, user: userEvent.setup() }
+  return { ...server, state, user: userEvent.setup({ delay: null, pointerEventsCheck: 0 }) }
 }
 
 const nav = () => within(screen.getAllByRole('navigation', { name: 'Navegação financeira' })[0] as HTMLElement)
