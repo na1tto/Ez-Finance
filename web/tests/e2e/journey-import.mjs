@@ -150,7 +150,7 @@ export async function browseImportJourney(browser, [a]) {
     'Foco deve retornar ao botão "Registrar" após importar.',
   )
 
-  // 3) Mesmo arquivo de novo: tudo "já importado", nada a gravar, descarte com confirmação.
+  // 3) Mesmo arquivo de novo: tudo "já importado", nada a gravar; sem nada a perder, fecha sem perguntar.
   await openImport()
   await upload()
   await previewRows.first().waitFor()
@@ -172,16 +172,13 @@ export async function browseImportJourney(browser, [a]) {
     'Sem nada a importar, não há botão de importar.',
   )
   await button('Fechar').click()
-  const discard = dialog.getByRole('group', { name: /^A prévia do extrato será descartada\./ })
-  await discard.waitFor()
-  await discard.getByRole('button', { name: 'Descartar', exact: true }).click()
   await dialog.waitFor({ state: 'hidden' })
   assert.equal(writes.length, 2, 'Reenviar o mesmo extrato não grava de novo.')
   await totals(income0 + 10000, expense0 + 1234)
   assert.equal(
     await ledgerRows.filter({ hasText: marker }).count(),
     2,
-    'Extrato deve continuar com exatamente 2 lançamentos do marcador após descartar reenvio.',
+    'Extrato deve continuar com exatamente 2 lançamentos do marcador após fechar o reenvio.',
   )
   assert.deepEqual(exceptions, [], 'Não deve haver pageerrors durante a jornada de importação.')
   console.log('OK E3 IMPORT: PASS')

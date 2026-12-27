@@ -407,18 +407,26 @@ describe('FinanceScreen', () => {
     expect(within(dialog).getByText('Tudo deste extrato já está no Ez Finance.')).toBeTruthy()
     expect(within(dialog).queryByRole('button', { name: /^(Importar \d|Marque)/ })).toBeNull()
     expect(calls.filter(call => call.method === 'POST')).toHaveLength(2)
+
+    // Sem nada a perder, fecha direto.
+    await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
+    expect((document.getElementById('transaction-dialog') as HTMLDialogElement | null)?.open).toBe(false)
   })
 
-  it('protege a prévia ao fechar', async () => {
+  it('protege as linhas ajustadas ao fechar', async () => {
     const user = userEvent.setup()
     const { calls } = api([])
     renderScreen()
     await screen.findByText(/^Nada em .+ ainda$/)
     const dialog = await openImport(user)
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Farmácia Bem' }))
     await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
     const confirm = question()
+    expect(confirm.textContent).toContain('A prévia do extrato será descartada. Nenhum lançamento foi importado.')
     await user.click(within(confirm).getByRole('button', { name: 'Continuar' }))
-    expect(within(dialog).getByRole('checkbox', { name: 'Farmácia Bem' })).toBeTruthy()
+    const adjusted = within(dialog).getByRole<HTMLInputElement>('checkbox', { name: 'Farmácia Bem' })
+    expect(adjusted.checked).toBe(false)
+    await user.click(adjusted)
 
     const release = holdPosts()
     await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
@@ -515,21 +523,20 @@ describe('FinanceScreen', () => {
     await within(dialog).findByText('1 lançamento não foi importado.')
     expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Concluir' }))
     await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
-    const confirm = question()
-    expect(confirm.textContent).toContain('O lançamento já importado continua salvo.')
-    expect(confirm.textContent).not.toContain('formulário')
-    await user.click(within(confirm).getByRole('button', { name: 'Descartar' }))
+    expect((document.getElementById('transaction-dialog') as HTMLDialogElement | null)?.open).toBe(false)
     await screen.findByText('1 lançamento importado.')
     await waitFor(() => expect(entry('Farmácia Bem')).toBeTruthy())
     expect(screen.queryByRole('button', { name: /Padaria Central/ })).toBeNull()
   })
 
-  it('fechar depois de uma parada relê o mês e anuncia o que já foi importado', async () => {
+  it('fechar depois de uma parada pergunta pela linha ajustada e anuncia o que já foi importado', async () => {
     const user = userEvent.setup()
     api([])
     renderScreen()
     await screen.findByText(/^Nada em .+ ainda$/)
     const dialog = await openImport(user)
+    for (const name of ['Farmácia Bem', 'Padaria Central'])
+      await user.selectOptions(within(dialog).getByLabelText(`Categoria de ${name}`), 'expense-health')
     const { fetch, serve } = servedFetch()
     let posts = 0
     fetch.mockImplementation((input, init) =>
@@ -541,12 +548,13 @@ describe('FinanceScreen', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
     const confirm = question()
     expect(confirm.textContent).toContain('O lançamento já importado continua salvo.')
+    expect(confirm.textContent).not.toContain('formulário')
     await user.click(within(confirm).getByRole('button', { name: 'Descartar' }))
     await screen.findByText('1 lançamento importado.')
     await waitFor(() => expect(entry('Padaria Central')).toBeTruthy())
   })
 
-  it('fechar uma prévia sem nada importado avisa o descarte e não anuncia', async () => {
+  it('fechar uma prévia sem ajustes não pergunta, não relê e não anuncia', async () => {
     const user = userEvent.setup()
     const { calls } = api([])
     renderScreen()
@@ -558,9 +566,7 @@ describe('FinanceScreen', () => {
     await waitFor(() => expect(calls.map(call => call.path)).toContain(comparison))
     const reads = calls.length
     await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
-    const confirm = question()
-    expect(confirm.textContent).toContain('A prévia do extrato será descartada. Nenhum lançamento foi importado.')
-    await user.click(within(confirm).getByRole('button', { name: 'Descartar' }))
+    expect((document.getElementById('transaction-dialog') as HTMLDialogElement | null)?.open).toBe(false)
     expect(screen.queryByText(/importad/)).toBeNull()
     expect(calls).toHaveLength(reads)
   })

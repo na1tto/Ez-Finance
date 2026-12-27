@@ -1,4 +1,4 @@
-// Texto da confirmação de descarte quando há prévia de extrato: o que já foi
+// Texto da confirmação de descarte quando há extrato ajustado: o que já foi
 // importado está gravado e não é desfeito ao fechar.
 export function discardNotice(created: number, dirty: boolean) {
   const preview =

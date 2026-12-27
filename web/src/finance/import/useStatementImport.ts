@@ -5,7 +5,16 @@ import { decodeOfx, parseOfx } from '../model/ofx'
 import { buildImportRows, defaultCategory, monthsCovered } from '../model/statementImport'
 import type { Category } from '../model/categories'
 import type { Item } from '../model/transaction'
-import { isAborted, isPending, retryRateLimited, runImport, sleep, type PreviewRow, type Wait } from './importRun'
+import {
+  isAborted,
+  isAdjusted,
+  isPending,
+  retryRateLimited,
+  runImport,
+  sleep,
+  type PreviewRow,
+  type Wait,
+} from './importRun'
 
 export type { PreviewRow } from './importRun'
 export type ImportPhase = 'idle' | 'reading' | 'preview' | 'saving' | 'review'
@@ -193,7 +202,8 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
     progress,
     selectedCount,
     created: rows.filter(row => row.outcome === 'created').length,
-    guarded: phase !== 'idle',
+    // Só o que se perderia ao fechar: o envio em curso ou uma linha ajustada.
+    guarded: phase === 'saving' || (phase === 'preview' && rows.some(isAdjusted)),
     saving: phase === 'saving',
     chooseFile,
     toggle: (id: string) => {

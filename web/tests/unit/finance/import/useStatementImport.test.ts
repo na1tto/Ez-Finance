@@ -301,13 +301,25 @@ describe('useStatementImport', () => {
     expect(expire).toHaveBeenCalledExactlyOnceWith('token-a')
   })
 
-  it('só altera linhas na prévia e expõe guarded e saving por fase', async () => {
+  it('só protege a prévia enquanto houver linha ajustada', async () => {
     const { state, load } = setup()
     expect(state()).toMatchObject({ guarded: false, saving: false, mode: 'manual' })
     act(() => state().setMode('import'))
     expect(state().mode).toBe('import')
     await load()
-    expect(state()).toMatchObject({ guarded: true, saving: false, progress: { done: 0, total: 3 } })
+    expect(state()).toMatchObject({ guarded: false, saving: false, progress: { done: 0, total: 3 } })
+    const [first] = state().rows
+    if (!first) throw new Error('a prévia veio vazia')
+    const { id, categoryId } = first
+    act(() => state().toggle(id))
+    expect(state().guarded).toBe(true)
+    act(() => state().toggle(id))
+    expect(state().guarded).toBe(false)
+    act(() => state().setCategory(id, 'expense-health'))
+    expect(state().guarded).toBe(true)
+    act(() => state().setCategory(id, categoryId))
+    expect(state().guarded).toBe(false)
+    act(() => state().toggle(id))
     act(() => state().reset())
     expect(state()).toMatchObject({ phase: 'idle', mode: 'manual', rows: [], guarded: false })
   })

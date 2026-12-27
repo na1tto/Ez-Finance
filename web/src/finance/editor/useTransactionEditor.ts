@@ -21,7 +21,7 @@ type Options = {
   expire: (token: string) => void
   signOut: () => void
   onSaved: (result: Saved) => void
-  /** Há outro trabalho no diálogo (prévia de importação) que fechar descartaria. */
+  /** Há outro trabalho no diálogo (extrato ajustado ou em envio) que fechar descartaria. */
   guarded: boolean
   onClose: () => void
 }
