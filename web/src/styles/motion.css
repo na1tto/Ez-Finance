@@ -1,0 +1,254 @@
+/*
+ * Movimento do painel lateral (SheetDialog), do destaque (goTo) e do cartão da entrada (web/src/auth).
+ * As cores vêm dos papéis de theme.css.
+ */
+.stage {
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* O painel entra pela borda em que fica: a de baixo no celular, a da direita a partir de 640 px. */
+.stage .sheet {
+  --sheet-from: translateY(100%);
+}
+@media (min-width: 40rem) {
+  .stage .sheet {
+    --sheet-from: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage .sheet[open] {
+    animation: sheet-in 280ms var(--ease-standard);
+  }
+  .stage .sheet[open]::backdrop {
+    animation: sheet-backdrop-in 280ms var(--ease-standard);
+  }
+  .stage .toast-pill {
+    animation: toast-in 200ms var(--ease-standard);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: var(--sheet-from);
+  }
+}
+@keyframes sheet-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Escolha em pílula de duas partes: a parte branca desliza até a opção marcada. */
+.stage .choice-pill {
+  box-shadow: var(--shadow-pill);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage .choice-pill {
+    transition: translate 280ms var(--ease-standard);
+  }
+  /* Botão de importar, que enche conforme os lançamentos entram. */
+  .stage .import-progress {
+    transition: width 160ms linear;
+  }
+  /* Pergunta ou erro que entra no lugar do botão de salvar, no rodapé do painel. */
+  .stage .footer-turn {
+    animation: footer-turn 240ms var(--ease-standard);
+  }
+}
+@keyframes footer-turn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* O anel se soma à sombra que o destino já tiver. */
+.stage .go-to-target {
+  --highlight-ring: max(3px, 0.24vmax);
+  animation:
+    highlight-ring 1.8s var(--ease-standard),
+    highlight-tint 1.8s var(--ease-standard);
+  animation-composition: add, replace;
+}
+/* `content-visibility: auto`, nas linhas longe do topo do extrato, recortaria o anel. */
+.stage :has(> .go-to-target) {
+  content-visibility: visible;
+}
+/* Parado: aparece inteiro e some de uma vez no fim, sem crescer nem se espalhar. */
+@media (prefers-reduced-motion: reduce) {
+  .stage .go-to-target {
+    animation-timing-function: step-end;
+  }
+}
+@keyframes highlight-ring {
+  from {
+    box-shadow: 0 0 0 0 var(--border-selected);
+  }
+  14%,
+  52% {
+    box-shadow: 0 0 0 var(--highlight-ring) var(--border-selected);
+  }
+  to {
+    box-shadow: 0 0 0 calc(var(--highlight-ring) * 1.4) transparent;
+  }
+}
+@keyframes highlight-tint {
+  14%,
+  52% {
+    background-color: var(--surface-selected);
+  }
+}
+
+/* Carteira e Análises: a barra cresce de `--bar-from` até o valor novo e o menu abre a partir do botão. */
+.stage [aria-expanded='true'] > .menu-chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage .category-bar {
+    animation: category-bar-in 560ms var(--ease-standard) backwards;
+  }
+  .stage .category-menu {
+    animation: category-menu-in 160ms var(--ease-standard);
+    transform-origin: top right;
+  }
+  .stage .category-menu-up {
+    transform-origin: bottom right;
+  }
+  .stage .category-menu-start {
+    transform-origin: top left;
+  }
+  .stage .category-menu-start.category-menu-up {
+    transform-origin: bottom left;
+  }
+  .stage .menu-chevron {
+    transition: transform 180ms var(--ease-standard);
+  }
+}
+/* Planejamento: o anel cresce de `--ring-from` até o valor novo. */
+@media (prefers-reduced-motion: no-preference) {
+  .stage .progress-ring {
+    animation: progress-ring-in 700ms var(--ease-standard) backwards;
+  }
+}
+@keyframes progress-ring-in {
+  from {
+    stroke-dasharray: var(--ring-from);
+  }
+}
+@keyframes category-bar-in {
+  from {
+    width: var(--bar-from);
+  }
+}
+@keyframes category-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/*
+ * Entrada. Ao trocar de aba, a tela nova nasce com `auth-switched` (auth/useAccessMode.ts) e cada peça parte de onde a
+ * outra aba a deixou. `--from-side` é o lado de onde vem o conteúdo novo: 1, da direita, ao criar conta; -1 ao entrar.
+ */
+.stage .auth-access {
+  --from-side: -1;
+  --pair-from: 1fr;
+  --pair-gap-from: 0.5rem;
+}
+.stage .auth-access[data-signup] {
+  --from-side: 1;
+  --pair-from: 0fr;
+  --pair-gap-from: 0;
+}
+/* O campo de confirmação só aparece: quem o traz é a coluna que abre. */
+.stage .auth-pair .auth-now {
+  --from-side: 0;
+}
+.stage .auth-ring {
+  stroke-dasharray: 100;
+}
+/* O tique e o preenchimento aparecem quando o requisito é atendido. */
+.stage .auth-requirement path {
+  stroke: var(--surface-raised);
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+}
+.stage .auth-requirement[data-met] circle {
+  fill: currentColor;
+}
+.stage .auth-requirement[data-met] path {
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage .auth-switched .auth-pill {
+    animation: auth-pill 280ms var(--ease-standard);
+  }
+  .stage .auth-switched .auth-now {
+    animation: auth-now 280ms var(--ease-standard) 70ms backwards;
+  }
+  .stage .auth-switched .auth-away {
+    animation: auth-away 100ms var(--ease-standard);
+  }
+  .stage .auth-switched .auth-pair {
+    animation: auth-pair 280ms var(--ease-standard);
+  }
+  .stage .auth-access {
+    transition:
+      opacity 100ms var(--ease-standard),
+      visibility 0s 100ms;
+  }
+  .stage .auth-opening {
+    animation: auth-opening 200ms var(--ease-standard) 70ms backwards;
+  }
+  .stage .auth-opening .auth-ring {
+    animation: auth-ring 800ms var(--ease-standard) 120ms backwards;
+  }
+  .stage .auth-requirement :is(circle, path) {
+    transition:
+      fill 150ms var(--ease-standard),
+      stroke-dashoffset 200ms var(--ease-standard);
+  }
+}
+@keyframes auth-pill {
+  from {
+    translate: calc(50% - 50% * var(--from-side));
+  }
+}
+@keyframes auth-now {
+  from {
+    opacity: 0;
+    transform: translateX(calc(14px * var(--from-side)));
+  }
+}
+@keyframes auth-away {
+  from {
+    visibility: visible;
+  }
+  to {
+    visibility: visible;
+    opacity: 0;
+    transform: translateX(calc(-14px * var(--from-side)));
+  }
+}
+@keyframes auth-pair {
+  from {
+    grid-template-columns: 1fr var(--pair-from);
+    column-gap: var(--pair-gap-from);
+  }
+}
+@keyframes auth-opening {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes auth-ring {
+  from {
+    stroke-dashoffset: 100;
+  }
+}

@@ -1,6 +1,6 @@
 import { categoriesFor, type Category } from './categories.ts'
 import { today } from './dates.ts'
-import { amountRange, amountText, parseAmountInRange } from './money.ts'
+import { amountText, parseAmountInRange } from './money.ts'
 
 export type Draft = { description: string; amount: string; date: string; category: string }
 export type Kind = 'income' | 'expense'
@@ -52,25 +52,33 @@ export function draftFromItem(item: Item): TransactionDraft {
   }
 }
 
-export function normalizeTransaction(
-  draft: TransactionDraft,
-  maximumDate: string,
-): TransactionFields | { field: keyof Draft; message: string } {
+export type Invalid = { field: keyof Draft; message: string }
+
+/** Todos os campos inválidos, na ordem da tela. As mensagens cabem ao lado do rótulo em 320 px. */
+export function invalidFields(draft: TransactionDraft, maximumDate: string) {
+  const found: Invalid[] = []
+  const amount = draft.amount.trim()
+  if (parseAmountInRange(amount) === null)
+    found.push({ field: 'amount', message: amount ? 'De 0,01 a 999.999,99.' : 'Informe um valor.' })
   const description = draft.description.trim()
-  if (!description) return { field: 'description', message: 'Informe uma descrição.' }
-  if (isDescriptionTooLong(description))
-    return { field: 'description', message: `Use uma descrição de ${descriptionLimit}.` }
-  const amountCents = parseAmountInRange(draft.amount)
-  if (amountCents === null) return { field: 'amount', message: amountRange }
-  const date = draft.date
-  if (!isRecordedDate(date, maximumDate)) {
-    return { field: 'date', message: 'Informe uma data válida, até hoje.' }
+  if (!description) found.push({ field: 'description', message: 'Informe uma descrição.' })
+  else if (isDescriptionTooLong(description)) found.push({ field: 'description', message: `Use ${descriptionLimit}.` })
+  if (!Object.hasOwn(categoriesFor(draft.kind), draft.category))
+    found.push({ field: 'category', message: 'Escolha uma categoria.' })
+  if (!isRecordedDate(draft.date, maximumDate))
+    found.push({ field: 'date', message: 'Informe uma data válida, até hoje.' })
+  return found
+}
+
+/** O lançamento pronto para gravar, ou o primeiro campo inválido. */
+export function normalizeTransaction(draft: TransactionDraft, maximumDate: string): TransactionFields | Invalid {
+  const [invalid] = invalidFields(draft, maximumDate)
+  if (invalid) return invalid
+  return {
+    kind: draft.kind,
+    description: draft.description.trim(),
+    amountCents: parseAmountInRange(draft.amount) as number,
+    occurredOn: draft.date,
+    categoryId: draft.category as Category,
   }
-  if (!Object.hasOwn(categoriesFor(draft.kind), draft.category)) {
-    return {
-      field: 'category',
-      message: draft.kind === 'expense' ? 'Escolha uma categoria de despesa.' : 'Escolha uma categoria de receita.',
-    }
-  }
-  return { kind: draft.kind, description, amountCents, occurredOn: date, categoryId: draft.category as Category }
 }

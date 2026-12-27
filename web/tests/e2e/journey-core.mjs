@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { clean, comparisonSettled, exact, selectors } from './selectors.mjs'
+import {
+  amountField,
+  chooseCategory,
+  chosenCategory,
+  clean,
+  comparisonSettled,
+  dateField,
+  discardQuestion,
+  exact,
+  filterCategory,
+  formGeometry,
+  ids,
+  readWeeks,
+  selectors,
+  signOut,
+} from './selectors.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, ...exact })
 
@@ -29,8 +44,18 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   })
   const heading = title => page.getByRole('heading', { name: title, ...exact })
   const text = value => page.getByText(value, exact)
-  const empty = () => text('Nenhum lançamento neste mês.').waitFor()
-  const amount = () => page.getByLabel('Valor (R$)', exact)
+  // Mês sem lançamento: a Carteira diz isso no bloco lilás, sem total nenhum.
+  const empty = async (tab = page) => {
+    await tab.getByRole('heading', { name: /^Nada em .+ ainda$/ }).waitFor()
+    assert.equal(await tab.locator(selectors.totals).count(), 0, 'Mês vazio não deve exibir totais na Carteira.')
+  }
+  const loadFailure = () =>
+    page
+      .getByRole('alert')
+      .filter({ hasText: /^Não deu para carregar / })
+      .waitFor()
+  const navigation = page.getByRole('navigation', { name: 'Navegação financeira', ...exact })
+  const amount = () => amountField(page)
   const rows = () => page.locator(selectors.ledgerRows)
   async function totals(balance, income, expenses) {
     assert.deepEqual(
@@ -40,8 +65,8 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     )
   }
   async function login(user, keyboard = false) {
-    await heading('Entre na sua conta').waitFor()
-    await page.getByLabel('Email', exact).fill(user.email)
+    await heading('Bom te ver de novo').waitFor()
+    await page.getByLabel('E-mail', exact).fill(user.email)
     const password = page.getByLabel('Senha', exact)
     await password.fill(user.password)
     if (keyboard) await password.press('Enter')
@@ -54,7 +79,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       `Overflow horizontal detectado em ${width}x${height} (${file}).`,
     )
-    const box = await button(page, (await heading('Resumo mensal').isVisible()) ? 'Registrar' : 'Entrar').boundingBox()
+    const box = await button(page, (await navigation.isVisible()) ? 'Registrar' : 'Entrar').boundingBox()
     assert(
       box && box.x >= 0 && box.x + box.width <= width,
       `Botão principal fora da viewport em ${width}x${height} (${file}).`,
@@ -68,14 +93,19 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   }
   const expenseName = 'Almoço de teste — ReembolsoCorporativoSemEspaçosParaTestarALeituraEmTelaEstreita'
   await page.goto(origin)
-  await heading('Entre na sua conta').waitFor()
+  await heading('Bom te ver de novo').waitFor()
   await layout(320, 720, 'entrada-320.png')
   await layout(1280, 900, 'entrada-1280.png')
-  await page.keyboard.press('Tab')
-  assert.equal(
-    await page.evaluate(() => document.activeElement.name),
-    'email',
-    'Primeiro Tab na tela de entrada deve focar o campo de email.',
+  const focused = () => page.evaluate(() => document.activeElement.name || document.activeElement.textContent)
+  const stops = []
+  for (let stop = 0; stop < 3; stop += 1) {
+    await page.keyboard.press('Tab')
+    stops.push(await focused())
+  }
+  assert.deepEqual(
+    stops,
+    ['Entrar', 'Criar conta', 'email'],
+    'O Tab na tela de entrada deve passar pelas abas e chegar ao campo de email.',
   )
   assert.notEqual(
     await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle),
@@ -83,7 +113,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     'Campo de email deve exibir outline de foco visível.',
   )
   await login({ ...a, password: 'incorreta-ficticia' }, true)
-  await text('Não foi possível entrar. Confira o email e a senha da conta de teste.').waitFor()
+  await text('Não foi possível entrar. Confira o e-mail e a senha.').waitFor()
   assert.equal(
     await page.getByLabel('Senha', exact).inputValue(),
     '',
@@ -92,55 +122,69 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   const getPattern = '**/v1/monthly?*'
   await page.route(getPattern, route => route.abort('connectionreset'), { times: 1 })
   await login(a, true)
-  await heading('Resumo mensal').waitFor()
-  await text('Não foi possível carregar o resumo.').waitFor()
+  await heading('Carteira').waitFor()
+  await loadFailure()
   assert.equal(
     await page.locator('.totals').count(),
     0,
     'Totais não devem ser exibidos quando o resumo falha ao carregar.',
   )
-  await button(page, 'Tentar novamente').click()
+  await button(page, 'Tentar de novo').click()
   await empty()
-  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
-  const navigation = page.getByRole('navigation', { name: 'Navegação financeira', ...exact })
   await navigation.getByRole('button', { name: 'Planejamento', ...exact }).click()
   await heading('Planejamento').waitFor()
-  await heading('Defina um limite para saber quanto ainda pode gastar.').waitFor()
-  const spending = page.getByRole('region', { name: 'Categorias por gasto', ...exact })
+  await heading('Quanto você quer gastar por mês?').waitFor()
+  const spending = page.getByRole('region', { name: 'Ainda sem limite', ...exact })
   assert.deepEqual(
-    (await spending.getByRole('listitem').locator('strong').allTextContents()).map(clean),
-    Array(6).fill('R$ 0,00'),
-    'Planejamento sem lançamentos deve listar as seis categorias de despesa, todas zeradas.',
+    (await spending.getByRole('listitem').allTextContents()).map(row => /Nenhum gasto ainda/.test(row)),
+    Array(6).fill(true),
+    'Planejamento sem lançamentos deve listar as seis categorias de despesa, todas sem gasto.',
   )
   assert.equal(await heading('Com limite').count(), 0, 'Sem limite definido não deve haver lista "Com limite".')
-  assert.equal(await page.locator('[data-budget-bar]').count(), 0, 'Sem limite definido não deve haver barra.')
-  assert.equal(await page.getByText(/Restam|Sobraram/).count(), 0, 'Sem limite definido não deve haver valor restante.')
+  assert.equal(await page.locator('[data-ring]').count(), 0, 'Sem limite definido não deve haver anel.')
+  assert.equal(
+    await page.getByText(/Restam|Sobraram|Sobrou/).count(),
+    0,
+    'Sem limite definido não deve haver valor restante.',
+  )
   if (screenshots) await page.screenshot({ path: join(screenshots, 'planejamento-vazio-1280.png') })
   await button(page, 'Ver lançamentos de Alimentação').press('Enter')
   await heading('Lançamentos').waitFor()
-  await text('Nenhum lançamento para este filtro.').waitFor()
-  await button(page, 'Limpar categoria').press('Enter')
   await empty()
+  await button(page, 'Importar extrato').waitFor()
   await navigation.getByRole('button', { name: 'Análises', ...exact }).press('Enter')
-  await heading('Análises financeiras').waitFor()
-  await heading('Fluxo de caixa').waitFor()
+  await heading('Análises').waitFor()
+  await empty()
+  assert.equal(await chosenCategory(page), 'expense-food', 'O recorte de Planejamento deve seguir até Análises.')
+  await filterCategory(page, '')
   await navigation.getByRole('button', { name: 'Carteira', ...exact }).click()
-  await heading('Resumo mensal').waitFor()
+  await heading('Carteira').waitFor()
   if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-vazio.png'), fullPage: true })
-  await button(page, 'Ir para o formulário').press('Enter')
-  await page.waitForFunction(() => document.activeElement.name === 'description')
+  await button(page, 'Registrar lançamento').press('Enter')
+  await page.waitForFunction(() => document.activeElement.name === 'amount')
 
+  const resting = await formGeometry(page)
   await button(page, 'Salvar despesa').click()
-  await text('Informe uma descrição.').waitFor()
+  for (const message of ['Informe um valor.', 'Informe uma descrição.', 'Escolha uma categoria.'])
+    await text(message).waitFor()
   assert.equal(
     await page.evaluate(() => document.activeElement.name),
-    'description',
-    'Validação de descrição vazia deve devolver foco ao campo description.',
+    'amount',
+    'Validação deve levar o foco ao primeiro campo com erro.',
   )
+  assert.deepEqual(await formGeometry(page), resting, 'Os erros não podem mover nenhum campo.')
+  await page.getByRole('radio', { name: 'Despesa', ...exact }).press('ArrowRight')
+  await button(page, 'Salvar receita').waitFor()
+  assert.deepEqual(await formGeometry(page), resting, 'Trocar para receita não pode mover nenhum campo.')
+  await page.keyboard.press('Escape')
+  await discardQuestion(page).waitFor()
+  assert.deepEqual(await formGeometry(page), resting, 'A pergunta do rodapé não pode mover nenhum campo.')
+  await page.keyboard.press('Escape')
+  await page.getByRole('radio', { name: 'Receita', ...exact }).press('ArrowLeft')
   async function fillExpense(description) {
     await page.getByLabel('Descrição', exact).fill(description)
     await amount().fill('35,90')
-    await page.getByLabel('Categoria', exact).selectOption('expense-food')
+    await chooseCategory(page, 'expense-food')
   }
   await fillExpense(expenseName)
   const normalPost = page.waitForResponse(response => response.url() === `${origin}/v1/expenses`)
@@ -164,7 +208,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   const replayName = 'Almoço — teste de replay'
   await button(page, 'Registrar').press('Enter')
   await fillExpense(replayName)
-  await page.getByLabel('Data', exact).fill(`${previousMonth}-01`)
+  await dateField(page).fill(`${previousMonth}-01`)
 
   const bodies = []
   const statuses = []
@@ -185,6 +229,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
       await route.abort('connectionreset')
     } else await route.fulfill({ response })
   })
+  const filled = await formGeometry(page)
   try {
     await button(page, 'Salvar despesa').focus()
     await page.keyboard.press('Enter')
@@ -193,6 +238,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
       await button(page, 'Salvando…').isDisabled(),
       'Botão "Salvando…" deve permanecer desabilitado durante envio.',
     )
+    assert.deepEqual(await formGeometry(page), filled, 'O envio não pode mover nenhum campo.')
     assert(await button(page, 'Fechar').isDisabled(), 'Botão "Fechar" deve permanecer desabilitado durante envio.')
     await page.locator('.expense form').evaluate(form => {
       form.requestSubmit()
@@ -208,6 +254,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     releaseFirst()
   }
   await page.getByRole('alert').filter({ hasText: 'Não foi possível confirmar a gravação.' }).waitFor()
+  assert.deepEqual(await formGeometry(page), filled, 'A falha no rodapé não pode mover nenhum campo.')
   assert.equal(await amount().inputValue(), '35,90', 'Valor deve ser preservado para retry após perda de confirmação.')
   assert.equal(
     await page.getByLabel('Descrição', exact).inputValue(),
@@ -234,34 +281,47 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await button(page, 'Mês atual').click()
   await text(expenseName).waitFor()
   await layout(320, 720, 'resumo-320.png')
-  const menu = button(page, 'Abrir navegação')
-  await menu.press('Enter')
-  const drawer = page.getByRole('dialog', { name: 'Menu financeiro', ...exact })
-  await drawer.waitFor()
-  if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-menu-320.png') })
-  await page.keyboard.press('Escape')
-  await drawer.waitFor({ state: 'hidden' })
-  assert(
-    await menu.evaluate(node => node === document.activeElement),
-    'Fechar drawer com Escape deve devolver foco ao botão "Abrir navegação".',
-  )
-  await menu.press('Enter')
-  await drawer.getByRole('button', { name: 'Lançamentos', ...exact }).click()
+  assert.equal(await button(page, 'Abrir navegação').count(), 0, 'O menu em gaveta não deve mais existir.')
+  assert.equal(await navigation.count(), 1, 'Deve existir apenas uma navegação para o leitor de tela.')
+  await navigation.getByRole('button', { name: 'Lançamentos', ...exact }).click()
   await heading('Lançamentos').waitFor()
   await text(expenseName).waitFor()
-  assert.equal(await page.locator('.totals').count(), 0, 'Visão de Lançamentos não deve exibir bloco de totais.')
-  await menu.press('Enter')
-  await drawer.getByRole('button', { name: 'Carteira', ...exact }).click()
-  await heading('Resumo mensal').waitFor()
-  await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
-  assert.equal(
-    await page
-      .getByRole('list', { name: 'Movimentação por faixa de dias' })
-      .getByText(/despesas R\$\s35,90/)
-      .count(),
-    1,
-    'Gráfico de movimentação deve exibir despesa de R$ 35,90.',
+  assert.equal(await page.locator(selectors.balance).count(), 0, 'Lançamentos não deve exibir o saldo.')
+  assert.deepEqual(
+    (await page.locator(selectors.ledgerTotals).allTextContents()).map(clean),
+    ['R$ 0,00', 'R$ 35,90'],
+    'Lançamentos deve somar entradas e saídas da lista.',
   )
+  await heading('1 lançamento').waitFor()
+  await layout(320, 568, 'lancamentos-lista-320.png')
+  await layout(390, 844, 'lancamentos-lista-390.png')
+  await navigation.getByRole('button', { name: 'Carteira', ...exact }).click()
+  await heading('Carteira').waitFor()
+  await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
+  await navigation.getByRole('button', { name: 'Análises', ...exact }).click()
+  await heading('Análises').waitFor()
+  assert.deepEqual(
+    (await page.locator(selectors.analyticsTotals).allTextContents()).map(clean),
+    ['R$ 35,90', 'R$ 0,00', '-R$ 35,90', 'R$ 35,90'],
+    'Análises deve mostrar o gasto, o que entrou, o que faltou e o maior gasto do mês.',
+  )
+  const weeks = await readWeeks(page)
+  assert.deepEqual(
+    weeks.filter(week => week.income || week.expense).map(({ income, expense }) => [income, expense]),
+    [[0, 3590]],
+    'Semana a semana deve ter a despesa de R$ 35,90 em uma faixa só.',
+  )
+  const tabReaches = async (name, message) => {
+    await page.keyboard.press('Tab')
+    const label = clean(await page.evaluate(() => document.activeElement.textContent))
+    if (typeof name === 'string') assert.equal(label, name, message)
+    else assert.match(label, name, message)
+  }
+  await button(page, 'Próximo mês').focus()
+  for (const name of ['Ver lançamentos', /^Alimentação R\$ 35,90$/])
+    await tabReaches(name, `Em Análises, o Tab seguinte deve focar "${name}".`)
+  await navigation.getByRole('button', { name: 'Carteira', ...exact }).click()
+  await heading('Carteira').waitFor()
   const entry = page.getByRole('button', { name: expenseName, ...exact })
   async function readableEntry() {
     const { lines, amountLines } = await entry.evaluate(node => {
@@ -276,33 +336,20 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     assert.equal(amountLines, 1, 'Os centavos devem ficar na mesma linha que o valor.')
   }
   await readableEntry()
-  await page.getByLabel('Categoria do resumo', exact).focus()
-  await page.keyboard.press('Tab')
-  assert.equal(
-    await page.evaluate(() => document.activeElement.textContent.trim()),
-    'Como o saldo é calculado?',
-    'Tab após filtro de categoria deve focar "Como o saldo é calculado?".',
-  )
+  await button(page, 'Próximo mês').focus()
+  await tabReaches(/^Alimentação R\$ 35,90$/, 'Tab após o mês deve focar o maior gasto.')
+  await tabReaches('Categorias', 'Tab após os maiores gastos deve focar o filtro da lista.')
   await page.keyboard.press('Tab')
   assert(
     await entry.evaluate(node => node === document.activeElement && getComputedStyle(node).outlineStyle !== 'none'),
-    'Próximo Tab deve focar o lançamento com outline de foco visível.',
+    'Tab após o filtro deve focar o lançamento com outline de foco visível.',
   )
   await page.keyboard.press('Enter')
-  await page.waitForFunction(() => document.activeElement.name === 'description')
-  await button(page, 'Cancelar').press('Enter')
+  await page.waitForFunction(() => document.activeElement.name === 'amount')
+  await button(page, 'Fechar').press('Enter')
   await entry.evaluate(node => {
     if (node !== document.activeElement) throw new Error('O foco não voltou ao lançamento.')
   })
-  for (const [name, message] of [
-    [/^Alimentação R\$\s35,90$/, 'Tab após o extrato deve focar a maior despesa.'],
-    ['Ver valores do gráfico', 'Próximo Tab deve focar "Ver valores do gráfico".'],
-  ]) {
-    await page.keyboard.press('Tab')
-    const label = await page.evaluate(() => document.activeElement.textContent.trim())
-    if (typeof name === 'string') assert.equal(label, name, message)
-    else assert.match(label, name, message)
-  }
   await layout(1280, 900, 'resumo-1280.png')
   if (screenshots) {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -329,12 +376,12 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   )
   await readableEntry()
   await button(page, 'Registrar').press('Enter')
-  await page.getByLabel('Descrição', exact).focus()
+  await amount().focus()
   await page.keyboard.press('Tab')
   assert.equal(
     await page.evaluate(() => document.activeElement.name),
-    'amount',
-    'Tab após descrição no diálogo de registro deve focar o campo amount.',
+    'description',
+    'Tab após o valor no painel de registro deve focar a descrição.',
   )
   await page.keyboard.press('Escape')
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
@@ -371,7 +418,10 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     { times: 1 },
   )
   await button(page, 'Próximo mês').click()
-  await text('Carregando resumo…').waitFor()
+  await page
+    .getByRole('status')
+    .filter({ hasText: /^Carregando .+…$/ })
+    .waitFor({ state: 'attached' })
   try {
     await readStarted
     assert.equal(
@@ -383,40 +433,42 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   } finally {
     releaseRead()
   }
-  await text('Não foi possível carregar o resumo.').waitFor()
+  await loadFailure()
   assert.match(
-    await page.locator('.report .state-box').innerText(),
-    /^Exibindo dados anteriores:/,
+    clean(await page.locator('.report').getByRole('alert').innerText()),
+    /Esta é a última versão de .+ que chegou\.$/,
     'Banner de erro deve sinalizar que dados exibidos são anteriores.',
   )
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
+  assert.equal(await entry.count(), 0, 'Linha de dado anterior não deve abrir o lançamento.')
   if (screenshots) await page.screenshot({ path: join(screenshots, 'resumo-erro.png'), fullPage: true })
-  await button(page, 'Tentar novamente').click()
+  await button(page, 'Tentar de novo').click()
   await empty()
-  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
   await button(page, 'Mês atual').click()
   await text(expenseName).waitFor()
-  await page.getByLabel('Categoria do resumo').selectOption('income-salary')
+  await comparisonSettled(page)
+  const filterReads = []
+  const watchReads = request => request.url().includes('/v1/monthly?') && filterReads.push(request.url())
+  page.on('request', watchReads)
+  await filterCategory(page, 'income-salary')
   await text('Nenhum lançamento para este filtro.').waitFor()
-  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
-  await button(page, 'Limpar categoria').press('Enter')
+  await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
+  await button(page, 'Limpar').press('Enter')
   await text(expenseName).waitFor()
   assert.equal(
     await page.evaluate(() => document.activeElement.id),
-    'summary-category',
-    'Limpar categoria deve devolver foco ao select #summary-category.',
+    ids.walletCategory,
+    'Limpar deve devolver foco ao botão do filtro.',
   )
-  assert.equal(
-    await page.getByLabel('Categoria do resumo').inputValue(),
-    '',
-    'Filtro de categoria deve estar limpo após clicar em "Limpar categoria".',
-  )
+  assert.equal(await chosenCategory(page), '', 'Filtro de categoria deve estar limpo após clicar em "Limpar".')
+  page.off('request', watchReads)
+  assert.deepEqual(filterReads, [], 'Escolher e limpar categoria não deve reler o mês.')
   console.log('OK: carregamento, erro com recorte antigo identificado, retry, vazio e filtros de mês/categoria.')
 
   await button(page, 'Registrar').press('Enter')
   await page.getByLabel('Descrição', exact).fill('Rascunho privado')
   await page.keyboard.press('Escape')
-  const discard = page.getByRole('dialog', { name: 'Descartar alterações?' })
+  const discard = discardQuestion(page)
   await discard.waitFor()
   await page.keyboard.press('Escape')
   await discard.waitFor({ state: 'hidden' })
@@ -426,19 +478,18 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     'Cancelar descarte deve preservar o rascunho digitado.',
   )
   await button(page, 'Fechar').press('Enter')
-  await button(page, 'Descartar alterações').press('Enter')
-  await button(page, 'Sair').click()
-  await heading('Entre na sua conta').waitFor()
+  await button(page, 'Descartar').press('Enter')
+  await signOut(page)
+  await heading('Bom te ver de novo').waitFor()
   assert.equal(
     await page.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null),
     true,
     'Token local de sessão deve ser removido após logout.',
   )
-  assert.equal(await heading('Resumo mensal').count(), 0, 'Resumo mensal não deve permanecer visível após logout.')
+  assert.equal(await heading('Carteira').count(), 0, 'Carteira não deve permanecer visível após logout.')
   await page.reload()
   await login(b)
   await empty()
-  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
   // Reload acima proves logout persisted; exercise a genuine late read without navigating below.
   await button(page, 'Registrar').press('Enter')
   assert.equal(
@@ -447,36 +498,35 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     'Formulário deve abrir sem rascunho da conta anterior.',
   )
   await page.keyboard.press('Escape')
-  assert.equal(
-    await page.getByLabel('Categoria do resumo').inputValue(),
-    '',
-    'Filtro de categoria deve resetar ao trocar de conta.',
-  )
   assert.equal(await text(expenseName).count(), 0, 'Lançamento da conta A não deve aparecer para a conta B.')
-  await button(page, 'Sair').click()
+  await navigation.getByRole('button', { name: 'Análises', ...exact }).press('Enter')
+  assert.equal(await chosenCategory(page), '', 'Filtro de categoria deve resetar ao trocar de conta.')
+  await empty()
+  await navigation.getByRole('button', { name: 'Carteira', ...exact }).press('Enter')
+  await signOut(page)
   await login(a)
   await text(expenseName).waitFor()
   await comparisonSettled(page)
   await page.evaluate(() => {
     window.holdNextMonthly = true
   })
-  await page.getByLabel('Categoria do resumo').selectOption('expense-food')
+  await button(page, 'Mês anterior').click()
   await page.waitForFunction(() => Boolean(window.releaseOldMonthly))
-  await button(page, 'Sair').click()
+  await signOut(page)
   await login(b)
   await empty()
   await page.evaluate(() => window.releaseOldMonthly())
   await page.waitForFunction(() => window.oldMonthlyReleased === true)
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   await empty()
-  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
-  assert.equal(await text(expenseName).count(), 0, 'Resposta atrasada da conta A não deve contaminar a conta B.')
+  for (const name of [expenseName, replayName])
+    assert.equal(await text(name).count(), 0, 'Resposta atrasada da conta A não deve contaminar a conta B.')
   const otherTab = await browser.newPage()
   await otherTab.goto(origin)
-  await otherTab.getByText('Nenhum lançamento neste mês.', exact).waitFor()
-  await button(otherTab, 'Sair').click()
-  await heading('Entre na sua conta').waitFor()
-  assert.equal(await heading('Resumo mensal').count(), 0, 'Logout na outra aba deve encerrar o Resumo mensal.')
+  await empty(otherTab)
+  await signOut(otherTab)
+  await heading('Bom te ver de novo').waitFor()
+  assert.equal(await heading('Carteira').count(), 0, 'Logout na outra aba deve encerrar a Carteira.')
   await otherTab.close()
   assert.deepEqual(exceptions, [], 'Não deve haver pageerrors durante a jornada principal.')
   console.log(

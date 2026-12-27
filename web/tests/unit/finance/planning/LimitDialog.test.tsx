@@ -72,7 +72,7 @@ const dialog = () => {
   if (!found) throw new Error('Nenhum diálogo aberto')
   return found
 }
-const input = () => screen.getByLabelText<HTMLInputElement>('Limite por mês (R$)')
+const input = () => screen.getByLabelText<HTMLInputElement>('Quanto por mês?')
 const press = (name: string) => within(dialog()).getByRole('button', { name })
 const alertText = async () => plain((await within(dialog()).findByRole('alert')).textContent ?? '')
 const closed = () => waitFor(() => expect(opened()).toBeNull())
@@ -119,12 +119,12 @@ describe('limite da categoria', () => {
     const shown = screen.getByRole('dialog', { name: 'Limite de Alimentação' })
     expect(document.activeElement).toBe(input())
     expect(input().value).toBe('800,00')
-    expect(shown.textContent).toContain('Vale a partir de dezembro de 2026. Meses anteriores não mudam.')
+    expect(shown.textContent).toContain('Vale a partir de dezembro. Os meses anteriores não mudam.')
     expect(
       within(shown)
         .getAllByRole('button')
-        .map(button => button.textContent),
-    ).toEqual(['Cancelar', 'Salvar limite', 'Remover limite'])
+        .map(button => button.getAttribute('aria-label') ?? button.textContent),
+    ).toEqual(['Fechar', 'Remover limite', 'Salvar limite'])
 
     await context.user.keyboard('90000{Enter}')
     await closed()
@@ -137,7 +137,7 @@ describe('limite da categoria', () => {
     expect(context.reads()).toHaveLength(2)
   })
 
-  it('define o primeiro limite da categoria e leva o foco ao grupo em que ela entrou', async () => {
+  it('define o primeiro limite da categoria e leva o foco ao cartão dela', async () => {
     const { user, writes } = setup()
     await user.click(await screen.findByRole('button', { name: 'Definir limite de Outros' }))
     expect(screen.getByRole('dialog', { name: 'Limite de Outros' })).toBeTruthy()
@@ -149,29 +149,29 @@ describe('limite da categoria', () => {
     await user.click(press('Salvar limite'))
     await closed()
     expect(writes()).toMatchObject([{ path: '/v1/budgets/expense-other', body: { month, limitCents: 150000 } }])
-    await focused('limited-title')
+    await focused('limit-expense-other')
+    expect(document.getElementById('budget-line-expense-other')?.classList).toContain('go-to-target')
   })
 
   it.each([
-    ['vai para "Sem limite"', limits, 'Sem limite'],
-    ['some com o grupo quando era o único', limits.slice(1, 2), 'Categorias por gasto'],
-  ])('remove sem confirmação e a categoria %s, com o foco no título', async (_, initial, group) => {
+    ['entre outras', limits],
+    ['quando era o único', limits.slice(1, 2)],
+  ])('remove sem confirmação %s, com foco e destaque na linha em que a categoria ficou', async (_, initial) => {
     const context = setup(initial)
     await edit(context)
     await context.user.click(press('Remover limite'))
     await closed()
     expect(context.writes()).toMatchObject([{ method: 'DELETE', path: `/v1/budgets/expense-food?month=${month}` }])
     expect(screen.getByText('Limite removido.')).toBeTruthy()
-    await focused('unlimited-title')
-    expect(document.activeElement?.textContent).toBe(group)
-    expect(screen.getByRole('button', { name: 'Definir limite de Alimentação' })).toBeTruthy()
+    await focused('define-limit-expense-food')
+    expect(document.getElementById('budget-line-expense-food')?.classList).toContain('go-to-target')
   })
 
   it.each([
-    ['', 'Informe um valor maior que zero.'],
-    ['0', 'Informe um valor maior que zero.'],
-    ['100000000', 'Informe um valor de R$ 0,01 a R$ 999.999,99.'],
-    ['abc', 'Informe um valor de R$ 0,01 a R$ 999.999,99.'],
+    ['', 'Informe um valor.'],
+    ['0', 'Informe um valor.'],
+    ['100000000', 'Até 999.999,99.'],
+    ['abc', 'Até 999.999,99.'],
   ])('valor "%s" não é enviado e o erro fica no campo', async (value, message) => {
     const context = setup()
     await edit(context, value)
@@ -194,11 +194,11 @@ describe('limite da categoria', () => {
     expect(context.writes()[0]?.body).toEqual({ month, limitCents: 99999999 })
   })
 
-  it.each(['Cancelar', 'Escape'])('%s fecha sem gravar nem reler e devolve o foco à linha', async way => {
+  it.each(['Fechar', 'Escape'])('%s fecha sem gravar nem reler e devolve o foco à linha', async way => {
     const context = setup()
     await edit(context, '1')
     if (way === 'Escape') escape()
-    else await context.user.click(press('Cancelar'))
+    else await context.user.click(press('Fechar'))
     await closed()
     expect(document.activeElement).toBe(await row(food))
     expect(context.writes()).toHaveLength(0)
@@ -207,22 +207,38 @@ describe('limite da categoria', () => {
     expect(input().value).toBe('800,00')
   })
 
+  it('uma frase acompanha o valor digitado, na mesma região', async () => {
+    const context = setup()
+    await edit(context)
+    const reading = document.getElementById('limit-reading')
+    const says = () => plain(reading?.textContent ?? '')
+    expect(reading?.getAttribute('aria-live')).toBe('polite')
+    expect(says()).toBe('Restam R$ 87,60 em dezembro, R$ 8,76 por dia.')
+    await context.user.clear(input())
+    expect(says()).toBe('Em dezembro, R$ 712,40 até aqui.')
+    await context.user.type(input(), '71240')
+    expect(says()).toBe('Dezembro já usou esse valor inteiro.')
+    await context.user.clear(input())
+    await context.user.type(input(), '70740')
+    expect(says()).toBe('Dezembro já passou R$ 5,00 desse valor.')
+  })
+
   it('clicar fora não fecha e Tab não sai do diálogo', async () => {
     const context = setup()
     await edit(context)
     fireEvent.click(dialog())
     expect(dialog()).toBeTruthy()
-    input().focus()
+    press('Fechar').focus()
     await context.user.tab({ shift: true })
-    expect(document.activeElement).toBe(press('Remover limite'))
+    expect(document.activeElement).toBe(press('Salvar limite'))
     await context.user.tab()
-    expect(document.activeElement).toBe(input())
+    expect(document.activeElement).toBe(press('Fechar'))
   })
 
   it.each([
     ['Salvar limite', 'Salvando…'],
     ['Remover limite', 'Removendo…'],
-  ])('"%s" mostra "%s" e bloqueia reenvio, Cancelar e Escape até a resposta', async (action, label) => {
+  ])('"%s" mostra "%s" e bloqueia reenvio, Fechar e Escape até a resposta', async (action, label) => {
     const context = setup()
     const release = hold(context)
     await edit(context, '90000')
@@ -264,8 +280,8 @@ describe('limite da categoria', () => {
     await context.user.click(press('Salvar limite'))
     await alertText()
     vi.setSystemTime(new Date('2027-01-01T15:00:00Z'))
-    await context.user.click(press('Cancelar'))
-    await focused('limited-title')
+    await context.user.click(press('Fechar'))
+    await focused('budget-summary')
     expect(context.reads()).toHaveLength(2)
     expect(screen.queryByRole('button', { name: /Definir limite|gasto de/ })).toBeNull()
   })
@@ -404,11 +420,11 @@ describe('limite da categoria', () => {
     })
 
     it.each([
-      ['o primeiro limite', 'define-limit-expense-other', 'Salvar limite', 'limited-title'],
-      ['a remoção', 'limit-expense-food', 'Remover limite', 'unlimited-title'],
+      ['o primeiro limite', 'define-limit-expense-other', 'Salvar limite', 'limit-expense-other'],
+      ['a remoção', 'limit-expense-food', 'Remover limite', 'define-limit-expense-food'],
     ])(
-      'se %s valeu sem confirmação, fechar leva o foco ao grupo atual da categoria',
-      async (_, opener, action, group) => {
+      'se %s valeu sem confirmação, fechar leva o foco ao lugar atual da categoria',
+      async (_, opener, action, place) => {
         const context = setup()
         context.next.write.push(apply => {
           apply()
@@ -425,8 +441,8 @@ describe('limite da categoria', () => {
         context.next.read.push(json(503, {}))
         await context.user.click(press(action))
         expect(await alertText()).toBe(unconfirmed)
-        await context.user.click(press('Cancelar'))
-        await focused(group)
+        await context.user.click(press('Fechar'))
+        await focused(place)
       },
     )
 
@@ -440,7 +456,7 @@ describe('limite da categoria', () => {
       context.next.read.push(json(503, {}))
       await context.user.click(press('Salvar limite'))
       await alertText()
-      await context.user.click(press('Cancelar'))
+      await context.user.click(press('Fechar'))
       const changed = await row('Alimentação, restam R$ 187,60, gasto de R$ 712,40 de R$ 900,00')
       await waitFor(() => expect(document.activeElement).toBe(changed))
       expect(screen.queryByText('Limite salvo.')).toBeNull()
@@ -463,9 +479,10 @@ describe('limite da categoria', () => {
     await context.user.click(press('Salvar limite'))
     await closed()
     expect(screen.getByText('Limite salvo.')).toBeTruthy()
-    expect((await screen.findByRole('alert')).textContent).toBe('Não foi possível carregar o orçamento.')
-    expect(document.body.textContent).toContain('Exibindo dados anteriores')
-    const again = screen.getByRole('button', { name: 'Tentar novamente' })
+    const failure = plain((await screen.findByRole('alert')).textContent ?? '')
+    expect(failure).toContain('Limite salvo. Não deu para atualizar a tela')
+    expect(failure).toContain('Esta é a última versão de dezembro que chegou.')
+    const again = screen.getByRole('button', { name: 'Tentar de novo' })
     await waitFor(() => expect(document.activeElement).toBe(again))
     await context.user.click(again)
     await row('Alimentação, restam R$ 187,60, gasto de R$ 712,40 de R$ 900,00')

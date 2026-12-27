@@ -13,7 +13,12 @@ type Restore = (failed: boolean) => void
 // o tenha movido para outro controle nesse meio-tempo.
 export function useReloadFocus({ reading, view }: { reading: Reading; view: string }) {
   const { query } = reading
-  const retryFocus = useRef<{ query: typeof query; listener: AbortController; restore: Restore } | null>(null)
+  const retryFocus = useRef<{
+    from: typeof query
+    query: typeof query
+    listener: AbortController
+    restore: Restore
+  } | null>(null)
 
   useEffect(
     () => () => {
@@ -25,7 +30,8 @@ export function useReloadFocus({ reading, view }: { reading: Reading; view: stri
 
   useEffect(() => {
     const attempt = retryFocus.current
-    if (!attempt) return
+    // O clique pode chegar antes dos efeitos da falha: com a consulta de onde ele partiu, a releitura nem começou.
+    if (!attempt || attempt.from === query) return
     const matches =
       query.month === attempt.query.month &&
       query.category === attempt.query.category &&
@@ -37,10 +43,11 @@ export function useReloadFocus({ reading, view }: { reading: Reading; view: stri
     if (eligible) attempt.restore(reading.failed)
   }, [query, reading.loading, reading.failed])
 
-  return function reload(trigger: HTMLButtonElement, restore: Restore) {
+  // `start` troca a releitura padrão, para quem precisa contar o motivo dela.
+  return function reload(trigger: HTMLButtonElement, restore: Restore, start = reading.reload) {
     retryFocus.current?.listener.abort()
     const listener = new AbortController()
-    retryFocus.current = { query: { ...query, revision: query.revision + 1 }, listener, restore }
+    retryFocus.current = { from: query, query: { ...query, revision: query.revision + 1 }, listener, restore }
     // A removed button leaves focus on body; moving to another control cancels the handoff.
     document.addEventListener(
       'focusin',
@@ -49,7 +56,7 @@ export function useReloadFocus({ reading, view }: { reading: Reading; view: stri
       },
       { signal: listener.signal },
     )
-    reading.reload()
+    start()
   }
 }
 

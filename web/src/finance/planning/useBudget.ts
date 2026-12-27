@@ -27,6 +27,8 @@ export function useBudget({
   const query = useMemo<Query>(() => ({ month, revision, enabled }), [month, revision, enabled])
   const [result, setResult] = useState<Reading>()
   const [confirmed, setConfirmed] = useState<Reading['data']>()
+  /** Gravação já confirmada que esta releitura ainda não mostrou. */
+  const [wrote, setWrote] = useState<{ month: string; message: string }>()
   const asked = useRef<Query>(undefined)
 
   useEffect(() => {
@@ -52,6 +54,7 @@ export function useBudget({
           if (signal.aborted) return
           const data = { month: query.month, view: buildBudget(monthly, budget) }
           setConfirmed(data)
+          setWrote(undefined)
           setResult({ query, data })
         })
         .catch(() => {
@@ -77,6 +80,12 @@ export function useBudget({
     loading: enabled && !current,
     failed,
     stale: failed && confirmed !== undefined,
-    reload: () => setRevision(previous => previous + 1),
+    /** O que foi salvo antes desta leitura, enquanto nenhuma chegou depois. */
+    wrote: wrote?.month === month ? wrote.message : undefined,
+    /** `message` diz o que acabou de ser salvo, para uma falha de leitura não parecer falha de gravação. */
+    reload: (message?: string) => {
+      if (message) setWrote({ month, message })
+      setRevision(previous => previous + 1)
+    },
   }
 }

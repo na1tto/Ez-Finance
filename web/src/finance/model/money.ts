@@ -6,7 +6,8 @@ export function parseAmount(value: string) {
   return Number(whole.replaceAll('.', '')) * 100 + Number(fraction.padEnd(2, '0'))
 }
 
-export const amountRange = 'Informe um valor de R$ 0,01 a R$ 999.999,99.'
+// Curta: divide a linha com o rótulo do valor, mesmo em 320 px.
+export const amountRange = 'Até 999.999,99.'
 /** Centavos do texto, se couberem na faixa que um lançamento ou um limite aceita. */
 export function parseAmountInRange(value: string) {
   const cents = parseAmount(value)
@@ -25,4 +26,12 @@ export function balanceSign(cents: number) {
 
 export function money(cents: number) {
   return `${cents < 0 ? '-' : ''}R$\u00a0${amountText(Math.abs(cents))}`
+}
+
+/** O mesmo texto de `money`, em três partes: moeda, inteiro e centavos. */
+export function moneyParts(cents: number): [string, string, string] {
+  const text = money(cents)
+  const start = text.indexOf('\u00a0') + 1
+  const decimal = text.lastIndexOf(',')
+  return [text.slice(0, start), text.slice(start, decimal), text.slice(decimal)]
 }

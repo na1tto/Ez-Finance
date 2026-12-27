@@ -49,8 +49,16 @@ describe('useTransactionEditor', () => {
     act(() => {
       invalid = editor().save()
     })
-    expect(invalid).toBe('description')
-    expect(editor().error).toEqual({ field: 'description', message: 'Informe uma descrição.' })
+    expect(invalid).toBe('amount')
+    expect(editor().error).toBeNull()
+    expect(editor().invalid).toEqual({
+      amount: 'Informe um valor.',
+      description: 'Informe uma descrição.',
+      category: 'Escolha uma categoria.',
+    })
+    act(() => editor().change('amount', '1,00'))
+    act(() => editor().changeKind('income'))
+    expect(editor().invalid).toEqual({ description: 'Informe uma descrição.' })
     expect(calls).toHaveLength(0)
   })
 
@@ -206,6 +214,17 @@ describe('useTransactionEditor', () => {
     act(() => editor().confirm())
     expect(editor().visible).toBe(false)
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('com uma pergunta aberta, salvar não envia nada', () => {
+    const { calls } = stubFetch()
+    const { editor } = setup()
+    act(() => editor().openCreate(document.createElement('button')))
+    fillExpense(editor)
+    act(() => editor().choose({ action: 'reset' }))
+    act(() => void editor().save())
+    expect(calls).toHaveLength(0)
+    expect(editor().confirmation).toEqual({ action: 'reset' })
   })
 
   it('closeAfterImport fecha sem pedir confirmação', () => {

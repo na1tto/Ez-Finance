@@ -1,83 +1,71 @@
-import { categoriesFor, type Category } from '../model/categories'
-import { dayLabel } from '../model/dates'
+import type { Category } from '../model/categories'
+import { pickedDayLabel } from '../model/dates'
 import { money } from '../model/money'
-import { blockedLabel } from '../model/statementImport'
-import { field } from '../../ui/classes'
-import type { PreviewRow } from './useStatementImport'
+import { CategoryPill } from './CategoryPill'
+import type { PreviewRow } from './importRun'
+import { isLeftOut, situation } from './importText'
 
 type Props = {
   row: PreviewRow
+  /** Dia de hoje: o ano só aparece quando não é o corrente. */
+  now: string
   locked: boolean
   toggle: (id: string) => void
   setCategory: (id: string, category: Category) => void
 }
 
-// A situação da linha vai sempre em texto; a cor só reforça.
-function situation(row: PreviewRow) {
-  if (row.existing) return { text: 'Já importado', className: '' }
-  if (row.repeated) return { text: 'Repetida no extrato', className: '' }
-  if (row.blocked) return { text: blockedLabel[row.blocked], className: '' }
-  if (row.outcome === 'failed') return { text: 'Não importado', className: 'text-(--text-danger) font-bold' }
-  if (row.outcome === 'created') return { text: 'Importado', className: '' }
-  return null
-}
-
-// Uma transação da prévia, no mesmo padrão de layout da linha do extrato (summary/EntryRow).
-export function ImportPreviewRow({ row, locked, toggle, setCategory }: Props) {
+// Uma linha do extrato. A que fica de fora não tem caixa nem categoria; o motivo vai em texto, depois da data.
+export function ImportPreviewRow({ row, now, locked, toggle, setCategory }: Props) {
   const expense = row.kind === 'expense'
+  const out = isLeftOut(row)
+  const fixed = locked || row.outcome === 'created'
   const status = situation(row)
-  const fixed = locked || Boolean(row.blocked) || row.existing || row.repeated || row.outcome === 'created'
-  const options = Object.entries(categoriesFor(row.kind))
+  const dated = row.blocked !== 'date'
+  const amount = `whitespace-nowrap type-body tabular-nums ${out ? 'text-(--text-muted)' : `font-semibold ${expense ? '' : 'text-(--text-accent)'}`}`
+  const details = (
+    <p className="type-ui text-(--text-muted)">
+      <span className="sr-only">{expense ? 'Despesa, ' : 'Receita, '}</span>
+      {dated ? <time dateTime={row.occurredOn}>{pickedDayLabel(row.occurredOn, now)}</time> : null}
+      {dated && status ? ', ' : null}
+      {status ? (
+        <span className={row.outcome === 'failed' ? 'font-bold text-(--text-danger)' : ''}>{status}</span>
+      ) : null}
+    </p>
+  )
   return (
-    <li className="px-2 py-3">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <label className="flex min-h-11 min-w-0 flex-1 basis-36 items-start gap-3 [overflow-wrap:anywhere]">
-          <input
-            type="checkbox"
-            className="mt-3 size-6 shrink-0 accent-(--surface-accent) disabled:cursor-not-allowed"
-            checked={row.selected}
-            disabled={fixed}
-            onChange={() => toggle(row.id)}
-          />
-          <strong className="pt-3 type-body">{row.description}</strong>
-        </label>
-        <span className="ms-auto whitespace-nowrap text-right font-bold tabular-nums">
-          {money(expense ? -row.amountCents : row.amountCents)}
-        </span>
+    <li className="py-2">
+      <div className="flex items-start gap-3">
+        {out ? (
+          <span className="min-w-0 flex-1 type-body text-(--text-muted) [overflow-wrap:anywhere]">
+            {row.description}
+          </span>
+        ) : (
+          <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-start gap-3 py-2 has-disabled:cursor-not-allowed">
+            <input
+              type="checkbox"
+              className="mt-px size-5 shrink-0 accent-(--surface-accent)"
+              checked={row.selected}
+              disabled={fixed}
+              onChange={() => toggle(row.id)}
+            />
+            <span className="min-w-0 type-body font-semibold [overflow-wrap:anywhere]">{row.description}</span>
+          </label>
+        )}
+        {/* Sem valor legível no extrato, não há número a mostrar. */}
+        {row.blocked === 'amount' ? null : (
+          <span className={`${amount} ${out ? '' : 'py-2'}`}>
+            {expense ? money(-row.amountCents) : `+${money(row.amountCents)}`}
+          </span>
+        )}
       </div>
-      <div className="ms-8 grid gap-x-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-        <p className="type-ui text-(--text-muted)">
-          {expense ? 'Despesa' : 'Receita'}
-          {row.blocked === 'date' ? null : (
-            <>
-              {' · '}
-              <time dateTime={row.occurredOn}>{dayLabel(row.occurredOn)}</time>
-            </>
-          )}
-          {status ? (
-            <>
-              {' · '}
-              <span className={status.className}>{status.text}</span>
-            </>
-          ) : null}
-        </p>
-        <select
-          className={`${field} sm:max-w-56`}
-          aria-label={`Categoria de ${row.description}`}
-          value={row.categoryId}
-          disabled={fixed}
-          onChange={event => {
-            const chosen = options.find(([id]) => id === event.target.value)
-            if (chosen) setCategory(row.id, chosen[0] as Category)
-          }}
-        >
-          {options.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </div>
+      {out ? (
+        details
+      ) : (
+        <div className="flex items-center justify-between gap-3 ps-8 max-[22rem]:ps-0">
+          {details}
+          <CategoryPill row={row} disabled={fixed} change={category => setCategory(row.id, category)} />
+        </div>
+      )}
     </li>
   )
 }

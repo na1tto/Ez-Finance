@@ -92,7 +92,7 @@ describe('limite da descrição', () => {
     date: '2026-12-01',
     category: 'expense-other',
   })
-  const tooLong = { field: 'description', message: 'Use uma descrição de até 500 caracteres.' }
+  const tooLong = { field: 'description', message: 'Use até 500 caracteres.' }
 
   // O emoji ocupa duas unidades UTF-16 e um ponto de código.
   it.each(['a', '😀'])('aceita 500 pontos de código de %s, depois do trim', char => {

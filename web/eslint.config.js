@@ -46,12 +46,12 @@ const never = [
     'Nunca espaçamento fora da escala: 1, 2, 3, 4, 6 ou 8 (4, 8, 12, 16, 24 e 32 px).',
   ],
   [
-    /(?<![\w-])rounded-(?!([trblse]{1,2}-)?(none|xs|sm|lg|full)(?![\w-]))[\w[(]/,
-    'Nunca raio fora da escala: xs (controle), sm (marca), lg (painel) ou full.',
+    /(?<![\w-])rounded-(?!([trblse]{1,2}-)?(none|xs|sm|lg|xl|full)(?![\w-]))[\w[(]/,
+    'Nunca raio fora da escala: xs (campo), sm (ícone), lg (cartão), xl (topo da tela) ou full (botão).',
   ],
   [
     /(?<![\w-])bg-(gradient|linear|radial|conic)(?![\w])|(linear|radial|conic)-gradient\(/,
-    'O único gradiente é o do saldo (balance-surface, em styles/theme.css).',
+    'Sem gradiente: use uma superfície cheia (surface-*, em styles/theme.css).',
   ],
   [
     /(?<![\w-])(truncate|text-ellipsis|line-clamp-[\w[(]+)(?![\w-])/,
@@ -65,14 +65,22 @@ const classRules = ([pattern, message]) => [
 ]
 const designRules = never.flatMap(classRules)
 
-// Classes com dono: só os arquivos listados podem escrevê-las.
+// Classes com dono: só os arquivos listados podem escrevê-las. Um arquivo pode aparecer em mais de uma entrada.
 const owned = [
   {
     files: ['src/ui/Toast.tsx', 'src/finance/editor/ConfirmDialog.tsx', 'src/ui/SheetDialog.tsx'],
     rules: classRules([
-      /(?<![\w-])(drop-|inset-)?shadow(-[\w[(]|(?![\w-]))/,
-      'Sombra só em diálogo e toast; separe painéis e listas por filete ou preenchimento.',
+      /(?<![\w-])(drop-|inset-)?shadow(?!-\(--shadow-card\))(-[\w[(]|(?![\w-]))/,
+      'Sombra só em diálogo, toast e cartão: cartão usa panel, de ui/classes.ts.',
     ]),
+  },
+  {
+    files: ['src/ui/classes.ts'],
+    rules: classRules([/(?<![\w-])shadow-\(--shadow-card\)/, 'A sombra de cartão vem de ui/classes.ts: use panel.']),
+  },
+  {
+    files: ['src/ui/classes.ts'],
+    rules: classRules([/(?<![\w-])bg-\(--surface-hero\)/, 'O bloco lilás vem de ui/classes.ts: use hero.']),
   },
   {
     files: ['src/ui/classes.ts'],
@@ -83,7 +91,37 @@ const owned = [
   },
   {
     files: ['src/ui/Brand.tsx'],
-    rules: classRules([/(?<![\w-])text-\(--text-logo\)/, 'Lima é só do monograma (ui/Brand.tsx), nunca texto comum.']),
+    rules: classRules([/(?<![\w-])text-\(--text-logo\)/, 'Esta cor é só do logo (ui/Brand.tsx), nunca texto comum.']),
+  },
+]
+
+// Peças com dono: rolagem, diálogo e animação já têm uma versão pronta.
+const scrollCall = '/^scroll(IntoView|To|By)$/'
+const scrollMessage = 'Role com goTo(elemento), de ui/motion.ts: rola só se precisar e destaca o destino.'
+const motionMessage =
+  'Animação mora em styles/ (motion.css ou theme.css): crie a classe lá e toque-a com playOnce ou goTo, de ui/motion.ts.'
+const pieces = [
+  {
+    files: ['src/ui/motion.ts'],
+    rules: [
+      { selector: `MemberExpression[property.name=${scrollCall}]`, message: scrollMessage },
+      { selector: `MemberExpression[property.value=${scrollCall}]`, message: scrollMessage },
+      { selector: `CallExpression[callee.name=${scrollCall}]`, message: scrollMessage },
+      ...classRules([
+        /(?<![\w-])((animate|transition|duration|ease|delay)-[\w[(]|transition(?![\w-])|\[(animation|transition)[\w-]*:)/,
+        motionMessage,
+      ]),
+      { selector: "CallExpression[callee.property.name='animate']", message: motionMessage },
+    ],
+  },
+  {
+    files: ['src/ui/SheetDialog.tsx', 'src/finance/editor/ConfirmDialog.tsx'],
+    rules: [
+      {
+        selector: "JSXOpeningElement[name.name='dialog']",
+        message: 'Diálogo usa SheetDialog, de ui/SheetDialog.tsx: foco preso, Escape e rascunho já resolvidos.',
+      },
+    ],
   },
 ]
 
@@ -130,7 +168,14 @@ const urlRules = [
 ]
 
 const commonRules = [...colorRules, ...designRules, ...controlRules, ...splitClassRules, ...schemaRules]
-const sourceRules = [...commonRules, ...owned.flatMap(({ rules }) => rules)]
+const owners = [...owned, ...pieces]
+const sourceRules = [...commonRules, ...owners.flatMap(({ rules }) => rules)]
+// Um arquivo pode ter mais de uma posse, e no ESLint a última configuração vence: a dele tira todas de uma vez.
+const ownedFiles = [...new Set(owners.flatMap(({ files }) => files))]
+const rulesFor = file => {
+  const allowed = owners.filter(({ files }) => files.includes(file)).flatMap(({ rules }) => rules)
+  return sourceRules.filter(rule => !allowed.includes(rule))
+}
 
 export default tseslint.config(
   {
@@ -178,9 +223,9 @@ export default tseslint.config(
     files: ['src/routes.ts'],
     rules: { 'no-restricted-syntax': ['error', ...sourceRules] },
   },
-  ...owned.map(({ files, rules }) => ({
-    files,
-    rules: { 'no-restricted-syntax': ['error', ...sourceRules.filter(rule => !rules.includes(rule)), ...urlRules] },
+  ...ownedFiles.map(file => ({
+    files: [file],
+    rules: { 'no-restricted-syntax': ['error', ...rulesFor(file), ...urlRules] },
   })),
   {
     files: ['src/ui/**/*.{ts,tsx}'],

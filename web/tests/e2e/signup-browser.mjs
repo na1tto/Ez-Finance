@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
+import { signOut } from './selectors.mjs'
 
 const authOrigin = process.env.EZ_WEB_TEST_AUTH_ORIGIN ?? 'http://127.0.0.1:55321'
 process.env.VITE_SUPABASE_URL = authOrigin
@@ -28,6 +29,16 @@ try {
   let verifyMode = 'success'
   let signupMode = 'success'
   let loginMode = 'failure'
+  // Enquanto existir, cadastro e entrada ficam sem resposta: é o estado "enviando".
+  let pending = null
+  const hold = () => {
+    let release
+    pending = new Promise(resolve => (release = resolve))
+    return () => {
+      pending = null
+      release()
+    }
+  }
   const accountATokenHash = 'fixture-account-a-token-hash'
   const accountAToken = 'fixture-account-a-access-token'
   const accountAId = 'fixture-account-a-id'
@@ -78,6 +89,7 @@ try {
       assert.equal(payload.password, validPassword)
       assert.equal(new URL(request.url()).searchParams.get('redirect_to'), callbackUrl)
       callbacks.push(new URL(request.url()).searchParams.get('redirect_to'))
+      await pending
       if (signupMode === 'network') return route.abort('connectionreset')
       if (signupMode === 'auth-error')
         return route.fulfill({ status: 422, json: { code: 422, error_code: 'weak_password', msg: 'Weak password' } })
@@ -126,6 +138,7 @@ try {
       key === 'POST /auth/v1/token' &&
       url.searchParams.get('grant_type') === 'password'
     ) {
+      await pending
       if (loginMode === 'account-a')
         return route.fulfill({
           json: {
@@ -170,7 +183,7 @@ try {
   await context.route('**/*', route => routeAuth(route, 'signup'))
 
   const heading = name => page.getByRole('heading', { level: 1, name })
-  const email = page.getByLabel('Email', { exact: true })
+  const email = page.getByLabel('E-mail', { exact: true })
   const password = page.getByLabel('Senha', { exact: true })
   const repeat = page.getByLabel('Confirme a senha', { exact: true })
   const signup = page.getByRole('button', { name: 'Criar conta', exact: true })
@@ -188,7 +201,7 @@ try {
       await pageToCheck.setViewportSize({ width, height })
       await pageToCheck.evaluate(() => document.fonts.ready.then(() => window.scrollTo(0, 0)))
       assert(await pageToCheck.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-      assert.equal(Math.round((await pageToCheck.locator('.auth-card').boundingBox()).width), width === 320 ? 288 : 400)
+      assert.equal(Math.round((await pageToCheck.locator('.auth-card').boundingBox()).width), width === 320 ? 296 : 420)
       // O fundo da entrada cobre a tela inteira: sem margem em volta nem faixa abaixo.
       assert(
         await pageToCheck.locator('.auth-frame').evaluate(node => {
@@ -208,8 +221,128 @@ try {
     }
   }
 
+  // Exigência do dono: o cartão tem a mesma altura em todos os estados, e nada dentro dele empurra o botão.
+  async function sameCardHeight() {
+    // Toda mensagem que pode ocupar o espaço do erro (AccessScreen, useSession, signup e sessionHelpers).
+    // Mensagem nova entra aqui: é o que garante que ela cabe.
+    const warnings = ['A revogação remota não foi confirmada.', 'O navegador não permitiu limpar o armazenamento.']
+    const entering = [
+      'Não foi possível entrar. Confira o e-mail e a senha.',
+      'O serviço de entrada está indisponível. Tente novamente.',
+      'Não foi possível verificar a sessão. Tente novamente.',
+      ...['Sua sessão expirou. Entre novamente.', 'Entre novamente para continuar.'].flatMap(reason => [
+        reason,
+        ...warnings.map(warning => `${reason} ${warning}`),
+      ]),
+      ...warnings,
+    ]
+    const creating = [
+      'O cadastro local não está disponível.',
+      'Saia da conta atual antes de iniciar um novo cadastro.',
+      'A senha não atende aos requisitos configurados. Use 8 ou mais caracteres, com maiúscula, minúscula, número e símbolo.',
+      'Não foi possível concluir o cadastro. Verifique os dados e tente novamente.',
+      'O provedor concluiu o cadastro sem exigir confirmação. O acesso foi bloqueado; revise a configuração local de confirmação.',
+      'Não foi possível concluir o cadastro. Verifique sua conexão e tente novamente.',
+      'Não foi possível concluir o cadastro. Tente novamente.',
+    ]
+    for (const [width, height, scrolls] of [
+      [1280, 900, false],
+      [1536, 730, false],
+      [1366, 650, false],
+      [390, 844, false],
+      [320, 568, true],
+    ]) {
+      const sized = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' })
+      try {
+        await sized.route('**/*', route => routeAuth(route, 'card-height'))
+        const card = await sized.newPage()
+        const states = []
+        const measure = async state => {
+          const box = await card.locator('.auth-card').evaluate(node => {
+            const { top, height } = node.getBoundingClientRect()
+            const submit = node.querySelector('[type=submit]')
+            const { scrollWidth, scrollHeight } = document.documentElement
+            return {
+              height,
+              submitTop: submit ? submit.getBoundingClientRect().top - top : null,
+              overflow: scrollWidth > innerWidth,
+              scrolls: scrollHeight > innerHeight,
+            }
+          })
+          states.push({ state, ...box })
+          if (!output) return
+          await mkdir(output, { recursive: true })
+          await card.screenshot({ path: join(output, `login-${state}-${width}x${height}.png`), fullPage: true })
+        }
+        // A mensagem real abre o espaço do erro; as outras entram no mesmo elemento.
+        const measureErrors = async (state, messages) => {
+          const alert = card.getByRole('alert')
+          await alert.waitFor()
+          assert(messages.includes(await alert.textContent()), `Mensagem fora da lista: ${await alert.textContent()}`)
+          for (const message of messages.toSorted((a, b) => a.length - b.length)) {
+            await alert.evaluate((node, text) => (node.firstChild.data = text), message)
+            const { height, submitTop } = states[0]
+            await measure(state)
+            const last = states.at(-1)
+            assert.deepEqual([last.height, last.submitTop], [height, submitTop], `${width}px não comporta: ${message}`)
+          }
+        }
+        const label = name => card.getByLabel(name, { exact: true })
+        const submit = name => card.getByRole('button', { name, exact: true }).click()
+        const fill = async () => {
+          await label('E-mail').fill(address)
+          await label('Senha').fill(validPassword)
+          const second = label('Confirme a senha')
+          if (await second.count()) await second.fill(validPassword)
+        }
+
+        await card.goto(origin)
+        await card.getByRole('heading', { name: 'Bom te ver de novo' }).waitFor()
+        await card.evaluate(() => document.fonts.ready.then(() => null))
+        await measure('entrar')
+        await fill()
+        let release = hold()
+        await submit('Entrar')
+        await card.getByRole('button', { name: 'Entrando…' }).waitFor()
+        await measure('entrando')
+        release()
+        await measureErrors('entrar-erro', entering)
+
+        await card.getByRole('link', { name: 'Criar conta', exact: true }).click()
+        await card.getByRole('heading', { name: 'Vamos começar' }).waitFor()
+        await measure('criar')
+        await submit('Criar conta')
+        await measure('criar-pendencias')
+        await fill()
+        signupMode = 'unexpected-session'
+        release = hold()
+        await submit('Criar conta')
+        await card.getByRole('button', { name: 'Criando conta…' }).waitFor()
+        await measure('criando')
+        release()
+        await measureErrors('criar-erro', creating)
+        signupMode = 'success'
+        await submit('Criar conta')
+        await card.getByRole('heading', { name: 'Verifique seu e-mail' }).waitFor()
+        await measure('confirmacao')
+        await card.goto(`${origin}/auth/callback#token_hash=${accountATokenHash}&type=email`)
+        await card.getByRole('heading', { name: 'Confirme seu e-mail' }).waitFor()
+        await measure('link-de-confirmacao')
+
+        const heights = [...new Set(states.map(state => state.height))]
+        console.log(`OK card height ${width}x${height}: ${heights.join(', ')}px in ${states.length} measures.`)
+        assert.equal(heights.length, 1, `O cartão mudou de altura: ${JSON.stringify(states)}`)
+        assert(!states.some(state => state.overflow), `Rolagem horizontal em ${width}px.`)
+        if (!scrolls) assert(!states.some(state => state.scrolls), `A página não pode rolar em ${width}x${height}.`)
+      } finally {
+        signupMode = 'success'
+        await sized.close()
+      }
+    }
+  }
+
   await page.goto(origin)
-  await heading('Entre na sua conta').waitFor()
+  await heading('Bom te ver de novo').waitFor()
   // Os brilhos do fundo se movem; a onda do canto nunca, e nada se move com movimento reduzido.
   const running = selector => page.locator(selector).evaluate(node => node.getAnimations({ subtree: true }).length)
   assert((await running('.auth-backdrop')) > 0, 'Os brilhos do fundo devem se mover.')
@@ -217,35 +350,62 @@ try {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   assert.equal(await running('.auth-backdrop'), 0, 'Movimento reduzido deve parar o fundo.')
   await page.emulateMedia({ reducedMotion: null })
+  assert.equal(await page.locator('.auth-switched').count(), 0, 'A primeira visita aparece pronta.')
   await page.evaluate(() => (window.samePage = true))
   await page.getByRole('link', { name: 'Criar conta', exact: true }).press('Enter')
-  await heading('Crie sua conta').waitFor()
+  await heading('Vamos começar').waitFor()
   await page.goBack()
-  await heading('Entre na sua conta').waitFor()
+  await heading('Bom te ver de novo').waitFor()
   await page.goForward()
-  await heading('Crie sua conta').waitFor()
+  await heading('Vamos começar').waitFor()
   assert(await page.evaluate(() => window.samePage), 'Trocar entre entrar e criar conta não recarrega a página.')
   await page.waitForFunction(() => document.activeElement?.id === 'access-title')
+  // Trocar de aba desliza a pílula e cruza os textos em 280 ms; com movimento reduzido, a troca é direta.
+  const switchTo = name =>
+    page.getByRole('link', { name, exact: true }).evaluate(link => {
+      const card = link.closest('.auth-card')
+      link.click()
+      return card
+        .getAnimations({ subtree: true })
+        .map(({ animationName, effect }) => `${animationName} ${effect.getTiming().duration}`)
+    })
+  for (const name of ['Entrar', 'Criar conta']) {
+    const played = await switchTo(name)
+    for (const expected of ['auth-pill 280', 'auth-now 280', 'auth-away 100', 'auth-pair 280'])
+      assert(played.includes(expected), `Movimento ausente ao trocar para "${name}": ${expected}.`)
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const name of ['Entrar', 'Criar conta']) assert.deepEqual(await switchTo(name), [])
+  await page.emulateMedia({ reducedMotion: null })
   assert.equal(await password.getAttribute('autocomplete'), 'new-password')
   assert.equal(await repeat.getAttribute('autocomplete'), 'new-password')
-  assert(await signup.isDisabled())
+  // O botão fica sempre ativo: com pendência nada é enviado, o alerta diz o que falta e o foco vai ao campo.
+  const blocked = async (missing, target) => {
+    assert(await signup.isEnabled(), 'O botão de criar conta só fica desativado durante o envio.')
+    await signup.click()
+    assert.equal(await page.getByRole('alert').textContent(), `Falta: ${missing}.`)
+    assert(await target.evaluate(el => el === document.activeElement), `Foco após "${missing}".`)
+    assert.equal(log.calls.filter(call => call.endpoint === 'POST /auth/v1/signup').length, 0, 'Nada pode ser enviado.')
+  }
+  await blocked('e-mail válido, 8 caracteres, maiúscula, minúscula, número, símbolo, senhas iguais', email)
   await email.fill(address)
   await password.fill('weak')
-  assert(await signup.isDisabled())
+  await blocked('8 caracteres, maiúscula, número, símbolo, senhas iguais', password)
   await password.fill('TestPass9!')
-  assert(await signup.isDisabled(), 'O botão permanece desativado até coincidir com a confirmação da senha.')
+  await blocked('senhas iguais', repeat)
+  // Símbolo que a política do Supabase local não aceita.
   await password.fill('TestPass9§')
   await repeat.fill('TestPass9§')
-  assert(await signup.isDisabled(), 'Reject symbols not enabled by the local Supabase policy.')
+  await blocked('símbolo', password)
   await password.fill('TestPass9!')
+  for (const different of ['OtherPass9!', 'TestPass9! ']) {
+    await repeat.fill(different)
+    await blocked('senhas iguais', repeat)
+  }
   await repeat.fill('TestPass9!')
-  assert(await signup.isEnabled())
-  await repeat.fill('OtherPass9!')
-  assert(await signup.isDisabled())
-  await repeat.fill('TestPass9! ')
-  assert(await signup.isDisabled())
-  await repeat.fill('TestPass9!')
-  assert(await signup.isEnabled())
+  assert.equal(await page.getByRole('alert').count(), 0)
+  await page.keyboard.press('Tab')
+  assert(await page.getByRole('button', { name: 'Mostrar senha' }).evaluate(el => el === document.activeElement))
   await page.keyboard.press('Tab')
   assert(await signup.evaluate(el => el === document.activeElement))
   signupMode = 'delayed'
@@ -260,6 +420,11 @@ try {
   )
   signupMode = 'success'
   assert.deepEqual(callbacks, [callbackUrl])
+  assert.equal(
+    await page.locator('.auth-ring').evaluate(ring => getComputedStyle(ring).animationName),
+    'auth-ring',
+    'A confirmação abre desenhando o anel.',
+  )
   await layout(page)
   await outputShot('signup-confirmation')
 
@@ -292,17 +457,17 @@ try {
   assert(log.calls.some(call => call.phase === 'callback' && call.endpoint === 'POST /auth/v1/logout'))
   await callback.getByRole('link', { name: 'Ir para entrada' }).press('Enter')
   assert.equal(new URL(callback.url()).pathname, '/')
-  await callback.getByRole('heading', { name: 'Entre na sua conta' }).waitFor()
+  await callback.getByRole('heading', { name: 'Bom te ver de novo' }).waitFor()
   assert.equal(await callback.evaluate(storedSession), null)
   assert.equal(
     log.calls.some(call => call.phase === 'callback' && call.endpoint === 'GET /v1/monthly'),
     false,
   )
   loginMode = 'account-a'
-  await callback.getByLabel('Email', { exact: true }).fill(address)
+  await callback.getByLabel('E-mail', { exact: true }).fill(address)
   await callback.getByLabel('Senha', { exact: true }).fill(validPassword)
   await callback.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await callback.getByRole('heading', { name: 'Resumo mensal' }).waitFor()
+  await callback.getByRole('heading', { name: 'Carteira' }).waitFor()
   loginMode = 'failure'
   await waitForCalls(
     () => log.calls.some(call => call.phase === 'callback' && call.endpoint === 'GET /v1/monthly'),
@@ -392,7 +557,7 @@ try {
     const priorPage = await priorContext.newPage()
     const bRequestsStart = log.calls.length
     await priorPage.goto(origin)
-    await priorPage.getByRole('heading', { name: 'Entre na sua conta' }).waitFor()
+    await priorPage.getByRole('heading', { name: 'Bom te ver de novo' }).waitFor()
     for (const authorization of [null, 'Bearer fixture-unknown-token']) {
       const status = await priorPage.evaluate(
         async ({ authOrigin, publicKey, authorization }) => {
@@ -404,10 +569,10 @@ try {
       )
       assert.equal(status, 401, 'The Auth mock must reject missing or unknown bearer credentials.')
     }
-    await priorPage.getByLabel('Email', { exact: true }).fill('account-b@example.test')
+    await priorPage.getByLabel('E-mail', { exact: true }).fill('account-b@example.test')
     await priorPage.getByLabel('Senha', { exact: true }).fill('FixtureAccountB9!')
     await priorPage.getByRole('button', { name: 'Entrar', exact: true }).click()
-    await priorPage.getByRole('heading', { name: 'Resumo mensal' }).waitFor()
+    await priorPage.getByRole('heading', { name: 'Carteira' }).waitFor()
     await waitForCalls(
       () =>
         log.calls
@@ -468,7 +633,7 @@ try {
     )
 
     await priorPage.goto(origin)
-    await priorPage.getByRole('heading', { name: 'Resumo mensal' }).waitFor()
+    await priorPage.getByRole('heading', { name: 'Carteira' }).waitFor()
     assert.equal(
       log.calls.filter(call => call.phase === 'prior-session' && call.endpoint === 'POST /auth/v1/verify').length,
       verifiesBeforeCallback,
@@ -493,27 +658,24 @@ try {
       url.searchParams.set('preserve', 'fixture')
       history.replaceState(history.state, '', url)
     })
-    await priorPage.getByRole('button', { name: 'Lançamentos', exact: true }).click()
-    await priorPage.getByRole('heading', { name: 'Lançamentos', level: 1 }).waitFor()
-    assert.equal(new URL(priorPage.url()).searchParams.get('area'), 'lancamentos')
+    await priorPage.getByRole('button', { name: 'Configurações', exact: true }).click()
+    await priorPage.getByRole('heading', { name: 'Configurações', level: 1 }).waitFor()
+    assert.equal(new URL(priorPage.url()).searchParams.get('area'), 'configuracoes')
+    assert.equal(new URL(priorPage.url()).searchParams.get('preserve'), 'fixture')
     await priorPage.getByRole('button', { name: 'Registrar', exact: true }).click()
-    await priorPage.getByRole('heading', { name: 'Nova transação' }).waitFor()
+    await priorPage.getByRole('heading', { name: 'Novo lançamento' }).waitFor()
     await priorPage.getByLabel('Descrição', { exact: true }).fill('Draft only')
     const urlBeforeCancelledExit = priorPage.url()
     await priorPage.getByRole('button', { name: 'Sair', exact: true }).evaluate(button => button.click())
     await priorPage.getByRole('heading', { name: 'Sair da conta?' }).waitFor()
     await priorPage.getByRole('button', { name: 'Continuar editando', exact: true }).click()
     assert.equal(priorPage.url(), urlBeforeCancelledExit, 'Canceling logout must preserve the current URL.')
-    assert.equal(await priorPage.getByRole('heading', { name: 'Nova transação' }).count(), 1)
-    assert.equal(new URL(priorPage.url()).searchParams.get('area'), 'lancamentos')
+    assert.equal(await priorPage.getByRole('heading', { name: 'Novo lançamento' }).count(), 1)
+    assert.equal(new URL(priorPage.url()).searchParams.get('area'), 'configuracoes')
 
     await priorPage.getByRole('button', { name: 'Fechar', exact: true }).click()
-    await priorPage.getByRole('heading', { name: 'Descartar alterações?' }).waitFor()
-    await priorPage.getByRole('button', { name: 'Descartar alterações', exact: true }).click()
-    await priorPage.getByRole('button', { name: 'Configurações', exact: true }).click()
-    await priorPage.getByRole('heading', { name: 'Configurações', level: 1 }).waitFor()
-    assert.equal(new URL(priorPage.url()).searchParams.get('area'), 'configuracoes')
-    assert.equal(new URL(priorPage.url()).searchParams.get('preserve'), 'fixture')
+    await priorPage.getByRole('group', { name: 'Descartar o que você mudou?' }).waitFor()
+    await priorPage.getByRole('button', { name: 'Descartar', exact: true }).click()
     await priorPage.reload()
     await priorPage.getByRole('heading', { name: 'Configurações', level: 1 }).waitFor()
     assert.equal(
@@ -531,8 +693,8 @@ try {
       window.__financeTitleObserver.observe(document.body, { childList: true, characterData: true, subtree: true })
     })
     const appTimeOrigin = await priorPage.evaluate(() => performance.timeOrigin)
-    await priorPage.getByRole('button', { name: 'Sair', exact: true }).click()
-    await priorPage.getByRole('heading', { name: 'Entre na sua conta' }).waitFor()
+    await signOut(priorPage)
+    await priorPage.getByRole('heading', { name: 'Bom te ver de novo' }).waitFor()
     assert.equal(
       new URL(priorPage.url()).searchParams.has('area'),
       false,
@@ -545,10 +707,10 @@ try {
       'Logout must not reload the document.',
     )
     const reloginRequestStart = log.calls.length
-    await priorPage.getByLabel('Email', { exact: true }).fill('account-b@example.test')
+    await priorPage.getByLabel('E-mail', { exact: true }).fill('account-b@example.test')
     await priorPage.getByLabel('Senha', { exact: true }).fill('FixtureAccountB9!')
     await priorPage.getByRole('button', { name: 'Entrar', exact: true }).click()
-    await priorPage.getByRole('heading', { name: 'Resumo mensal', level: 1 }).waitFor()
+    await priorPage.getByRole('heading', { name: 'Carteira', level: 1 }).waitFor()
     assert.equal(new URL(priorPage.url()).searchParams.has('area'), false)
     assert.equal(new URL(priorPage.url()).searchParams.get('preserve'), 'fixture')
     assert.equal(await priorPage.getByRole('heading', { name: 'Configurações', level: 1 }).count(), 0)
@@ -586,12 +748,12 @@ try {
     await unexpectedContext.route('**/*', route => routeAuth(route, 'unexpected-signup'))
     const unexpectedPage = await unexpectedContext.newPage()
     await unexpectedPage.goto(`${origin}/?acesso=cadastro`)
-    await unexpectedPage.getByLabel('Email', { exact: true }).fill(address)
+    await unexpectedPage.getByLabel('E-mail', { exact: true }).fill(address)
     await unexpectedPage.getByLabel('Senha', { exact: true }).fill(validPassword)
     await unexpectedPage.getByLabel('Confirme a senha', { exact: true }).fill(validPassword)
     await unexpectedPage.getByRole('button', { name: 'Criar conta', exact: true }).click()
     await unexpectedPage.getByRole('alert').waitFor()
-    assert.equal(await unexpectedPage.getByRole('heading', { name: 'Resumo mensal' }).count(), 0)
+    assert.equal(await unexpectedPage.getByRole('heading', { name: 'Carteira' }).count(), 0)
     assert.equal(
       await unexpectedPage.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null),
       true,
@@ -602,7 +764,7 @@ try {
       false,
     )
     await unexpectedPage.reload()
-    assert.equal(await unexpectedPage.getByRole('heading', { name: 'Resumo mensal' }).count(), 0)
+    assert.equal(await unexpectedPage.getByRole('heading', { name: 'Carteira' }).count(), 0)
     assert.equal(await unexpectedPage.evaluate(() => localStorage.getItem('ez-finance-local-auth-v1') === null), true)
     assert.equal(
       log.calls.some(call => call.phase === 'unexpected-signup' && call.endpoint === 'GET /v1/monthly'),
@@ -616,7 +778,7 @@ try {
   for (const mode of ['repeat', 'network', 'auth-error']) {
     signupMode = mode
     await page.goto(`${origin}/?acesso=cadastro`)
-    await heading('Crie sua conta').waitFor()
+    await heading('Vamos começar').waitFor()
     await email.fill(address)
     await password.fill(validPassword)
     await repeat.fill(validPassword)
@@ -626,6 +788,7 @@ try {
       assert.match(await page.getByRole('status').innerText(), /Se os dados corresponderem/)
     } else await page.getByRole('alert').waitFor()
   }
+  await sameCardHeight()
   assert.deepEqual(log.unexpected, [])
   console.log('OK signup-browser: functional intercepted flow (no zoom evidence).', JSON.stringify(log.calls))
 } finally {

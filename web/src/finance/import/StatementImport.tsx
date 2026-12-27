@@ -1,119 +1,89 @@
-import { dayLabel } from '../model/dates'
-import { dialogActions, eyebrow, feedback, field, label, notice, primary } from '../../ui/classes'
+import { useEffect, useRef, type RefObject } from 'react'
+import { today } from '../model/dates'
+import { FileArea } from './FileArea'
+import { FileInput } from './FileInput'
+import { ImportGroup } from './ImportGroup'
 import { ImportPreviewRow } from './ImportPreviewRow'
-import type { PreviewRow, useStatementImport } from './useStatementImport'
+import { isLeftOut, period } from './importText'
+import type { useStatementImport } from './useStatementImport'
 
-type Props = { importer: ReturnType<typeof useStatementImport> }
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
-
-// Datas inválidas não entram no período: `dayLabel` não as formata.
-function period(rows: PreviewRow[]) {
-  const days = rows
-    .filter(row => row.blocked !== 'date')
-    .map(row => row.occurredOn)
-    .sort()
-  const first = days.at(0)
-  const last = days.at(-1)
-  return first && last ? `${dayLabel(first)} – ${dayLabel(last)}` : null
+type Props = {
+  importer: ReturnType<typeof useStatementImport>
+  /** Título do painel: recebe o foco quando o controle usado sai da tela. */
+  titleRef: RefObject<HTMLElement | null>
 }
 
-function actionLabel({ saving, progress, error, selectedCount }: Props['importer']) {
-  if (saving) return `Importando… ${progress.done} de ${progress.total}`
-  if (error) return 'Tentar de novo'
-  return `Importar ${plural(selectedCount, 'lançamento', 'lançamentos')}`
-}
+// Importação de extrato OFX, no meio do painel: escolher o arquivo, conferir e revisar. A ação fica no rodapé
+// (ImportFooter).
+export function StatementImport({ importer, titleRef }: Props) {
+  const { phase, rows, account, fileName, error } = importer
+  const choose = (file: File) => void importer.chooseFile(file)
+  const input = useRef<HTMLInputElement>(null)
+  const before = useRef(phase)
+  useEffect(() => {
+    const left = before.current
+    before.current = phase
+    if (left === phase) return
+    if (phase === 'reading' || phase === 'saving') titleRef.current?.focus({ preventScroll: true })
+    // O arquivo recusado volta para a escolha.
+    if (phase === 'idle') input.current?.focus({ preventScroll: true })
+  }, [phase, titleRef])
 
-// Prévia da importação de extrato OFX, exibida no diálogo do editor.
-export function StatementImport({ importer }: Props) {
-  const { phase, rows, account, error, saving, selectedCount } = importer
+  if (phase === 'reading' || rows.length === 0) {
+    return <FileArea reading={phase === 'reading' ? fileName : null} error={error} inputRef={input} choose={choose} />
+  }
+
+  const now = today()
   const review = phase === 'review'
-  const failed = rows.filter(row => row.outcome === 'failed').length
-  const existing = rows.filter(row => row.existing).length
-  const blocked = rows.filter(row => row.blocked).length
-  const repeated = rows.filter(row => row.repeated).length
-  const range = period(rows)
+  const all = rows.map((row, index) => ({ row, key: `${row.id}-${index}` }))
+  const groups = [
+    {
+      id: 'import-ready',
+      title: review ? 'Resultado' : 'Para importar',
+      hint: review ? undefined : 'Sem escolher, gastos vão para Outros e entradas para Outras receitas.',
+      items: all.filter(({ row }) => !isLeftOut(row)),
+    },
+    { id: 'import-out', title: 'Ficam de fora', hint: undefined, items: all.filter(({ row }) => isLeftOut(row)) },
+  ]
   return (
-    <div className="mt-4 grid min-w-0 gap-4" aria-busy={saving || phase === 'reading'}>
-      {review ? null : (
-        <div>
-          <label className={label} htmlFor="statement-file">
-            Arquivo OFX
-          </label>
-          <input
-            id="statement-file"
-            className={field}
-            type="file"
-            accept=".ofx"
-            disabled={phase === 'reading' || saving}
-            aria-describedby="statement-file-help"
-            onChange={event => {
-              const file = event.target.files?.[0]
-              if (file) void importer.chooseFile(file)
-              event.target.value = ''
-            }}
-          />
-          <p id="statement-file-help" className="mt-2 type-ui text-(--text-muted)">
-            Baixe o extrato da conta no app ou site do banco, no formato OFX.
-          </p>
+    <div className="grid min-w-0 gap-4" aria-busy={importer.saving}>
+      <div className="flex items-start gap-3 type-ui text-(--text-muted)">
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          <p>{[fileName, period(rows, now)].filter(Boolean).join(', ')}</p>
+          {account && (account.bankId || account.accountId) ? (
+            <p>{`Conta ${account.bankId} · ••••${account.accountId.slice(-4)}`}</p>
+          ) : null}
         </div>
-      )}
-      {phase === 'reading' ? (
-        <p className={notice} role="status">
-          Conferindo lançamentos já importados…
+        {phase === 'preview' ? (
+          <span className="relative -my-3 -me-2 inline-flex min-h-11 items-center rounded-full px-2 font-bold text-(--text-accent) underline-offset-4 outline-offset-0 outline-(--focus) hover:underline has-focus-visible:outline-3">
+            <span aria-hidden="true">Trocar arquivo</span>
+            <FileInput label="Trocar arquivo" choose={choose} />
+          </span>
+        ) : null}
+      </div>
+      {rows.every(isLeftOut) ? (
+        <p className="type-body font-semibold">
+          {rows.every(row => row.existing || row.repeated)
+            ? 'Tudo deste extrato já está no Ez Finance.'
+            : 'Nada novo para importar neste extrato.'}
         </p>
       ) : null}
-      {error ? (
-        <p className={feedback} role="alert">
-          {error}
-        </p>
-      ) : null}
-      {rows.length > 0 ? (
-        <>
-          <div>
-            {account && (account.bankId || account.accountId) ? (
-              <p className={eyebrow}>{`Conta ${account.bankId} · ••••${account.accountId.slice(-4)}`}</p>
-            ) : null}
-            <p className="type-ui">
-              {`${plural(rows.length, 'transação', 'transações')} · ${plural(existing, 'já importada', 'já importadas')} · ${plural(blocked, 'bloqueada', 'bloqueadas')}`}
-              {repeated > 0 ? ` · ${plural(repeated, 'repetida', 'repetidas')}` : null}
-            </p>
-            {range ? <p className="mt-1 type-ui text-(--text-muted)">{range}</p> : null}
-          </div>
-          <ul className="divide-y divide-(--border-subtle) border-y border-(--border-subtle)" role="list">
-            {rows.map((row, index) => (
+      {groups.map(({ id, title, hint, items }) =>
+        items.length > 0 ? (
+          <ImportGroup key={id} id={id} title={title} count={items.length} hint={hint}>
+            {items.map(({ row, key }) => (
               <ImportPreviewRow
-                key={`${row.id}-${index}`}
+                key={key}
                 row={row}
+                now={now}
                 locked={phase !== 'preview'}
                 toggle={importer.toggle}
                 setCategory={importer.setCategory}
               />
             ))}
-          </ul>
-          {review ? (
-            <div className={dialogActions}>
-              <button type="button" className={primary} onClick={importer.finish}>
-                Concluir
-              </button>
-              <p className="self-center type-ui">
-                {failed === 1 ? '1 lançamento não foi importado.' : `${failed} lançamentos não foram importados.`}
-              </p>
-            </div>
-          ) : (
-            <div className={dialogActions}>
-              <button
-                type="button"
-                className={`${primary} flex-1`}
-                disabled={saving || selectedCount === 0}
-                onClick={() => void importer.confirm()}
-              >
-                {actionLabel(importer)}
-              </button>
-            </div>
-          )}
-        </>
-      ) : null}
+          </ImportGroup>
+        ) : null,
+      )}
     </div>
   )
 }

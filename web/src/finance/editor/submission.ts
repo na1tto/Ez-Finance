@@ -1,22 +1,19 @@
 import { getTransaction } from '../api'
 import { today } from '../model/dates'
-import { normalizeTransaction, type Draft, type TransactionDraft } from '../model/transaction'
+import { invalidFields, normalizeTransaction, type Invalid, type TransactionDraft } from '../model/transaction'
 import type { Confirmation, Editor } from './editorState'
 import { failureStatus, newOperation, type Mutation } from './mutation'
 
-export type Invalid = { field: keyof Draft; message: string }
-
-/** Monta a gravação a partir do rascunho, ou aponta o primeiro campo inválido. `null`: não há o que gravar. */
-export function prepareSubmission(editor: Editor, draft: TransactionDraft): Mutation | Invalid | null {
+/** Monta a gravação a partir do rascunho, ou aponta os campos inválidos, na ordem da tela. `null`: não há o que gravar. */
+export function prepareSubmission(editor: Editor, draft: TransactionDraft): Mutation | Invalid[] | null {
   if (editor.mode !== 'create' && editor.mode !== 'edit') return null
-  const body = normalizeTransaction(draft, today())
-  if ('field' in body) return body
+  const maximumDate = today()
+  const body = normalizeTransaction(draft, maximumDate)
+  if ('field' in body) return invalidFields(draft, maximumDate)
   return editor.mode === 'edit'
     ? { action: 'update', operation: newOperation(editor.item.id, 'PUT'), body }
     : { action: 'create', item: { id: crypto.randomUUID(), ...body } }
 }
-
-export const isInvalid = (result: Mutation | Invalid): result is Invalid => 'field' in result
 
 /** Exclusão do lançamento aberto; sem efeito se há operação pendente ou nada aberto. */
 export function deletion(editor: Editor, hasPending: boolean): Mutation | null {

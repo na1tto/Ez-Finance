@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { TransactionEditor } from './editor/TransactionEditor'
 import { useTransactionEditor } from './editor/useTransactionEditor'
 import { useStatementImport } from './import/useStatementImport'
@@ -7,13 +7,18 @@ import { PlanningWorkspace } from './planning/PlanningWorkspace'
 import { useBudget } from './planning/useBudget'
 import { useLimitEditor } from './planning/useLimitEditor'
 import { FinanceShell, type FinanceView } from './shell/FinanceShell'
-import { ScopeFilters } from './summary/ScopeFilters'
-import { MonthlySummary } from './summary/MonthlySummary'
+import { MonthPicker } from './shell/MonthPicker'
+import { AnalyticsReturn } from './summary/AnalyticsReturn'
+import { Analytics } from './summary/Analytics'
+import { CategoryMenu } from './summary/CategoryMenu'
+import { Entries } from './summary/Entries'
+import { Wallet } from './summary/Wallet'
 import { SettingsPanel } from './settings/SettingsPanel'
 import { useComparison } from './useComparison'
 import { useMonthly } from './useMonthly'
 import type { Category, ExpenseCategory } from './model/categories'
 import { useBalanceCount } from './useBalanceCount'
+import { useDestination } from './useDestination'
 import { useReportMotion } from './useReportMotion'
 import { useSaveFocus } from './useSaveFocus'
 import { replaceArea, viewFromUrl } from '../routes'
@@ -48,13 +53,23 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
       // Sem criados (tudo falhou e a pessoa concluiu): nada a anunciar, só reler.
       if (count > 0) notify(count === 1 ? '1 lançamento importado.' : `${count} lançamentos importados.`)
       monthly.reload()
+      if (view === 'planning') budget.reload()
     },
     onFinished: () => controller.closeAfterImport(),
   })
-  const comparison = useComparison({ display: monthly.display, enabled: view === 'wallet', token, lifetime, expire })
+  const comparison = useComparison({
+    data: monthly.display?.whole,
+    // Em Lançamentos, só o mês vazio fala do anterior.
+    enabled:
+      view === 'wallet' ||
+      view === 'analytics' ||
+      (view === 'transactions' && monthly.display?.whole.items.length === 0),
+    token,
+    lifetime,
+    expire,
+  })
   const budget = useBudget({ month: monthly.query.month, enabled: view === 'planning', token, lifetime, expire })
   const limitEditor = useLimitEditor({ budget, view, token, lifetime, expire, onSaved: notify })
-  const categoryFilter = useRef<HTMLSelectElement>(null)
   const showEditor = view === 'wallet' || view === 'transactions'
   const saveFocus = useSaveFocus({ monthly, view, showEditor })
   const controller = useTransactionEditor({
@@ -69,14 +84,11 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
       notify(message)
       saveFocus.track(notice, returnId)
       monthly.refreshAfterWrite(notice, fields)
+      if (view === 'planning') budget.reload(message)
     },
   })
-  const [analyticsOrigin, setAnalyticsOrigin] = useState<{
-    month: string
-    category: Category | ''
-    source: Category
-  } | null>(null)
-  const [destination, setDestination] = useState<'ledger-title' | `category-${Category}` | null>(null)
+  const [analyticsOrigin, setAnalyticsOrigin] = useState<{ month: string; category: Category | '' } | null>(null)
+  const setDestination = useDestination(monthly.loading)
 
   const balanceVisual = useRef<HTMLSpanElement>(null)
 
@@ -88,18 +100,14 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
   })
   const report = useReportMotion({ monthly, view, showEditor, saved: controller.saved, countedResult })
 
-  useEffect(() => {
-    if (monthly.loading || !destination) return
-    const target = document.getElementById(destination)
-    const fallback = document.getElementById(destination === 'ledger-title' ? 'monthly-title' : 'period-reading-title')
-    const focus = target ?? fallback ?? document.getElementById('monthly-title')
-    focus?.focus()
-    setDestination(null)
-  }, [monthly.loading, destination])
-
   function register(trigger: HTMLButtonElement) {
     saveFocus.cancel()
     controller.openCreate(trigger)
+  }
+
+  function importStatement(trigger: HTMLButtonElement) {
+    register(trigger)
+    importer.setMode('import')
   }
 
   function showView(next: FinanceView) {
@@ -113,11 +121,9 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     showView(next)
   }
 
-  function openCategory(category: Category) {
-    if (!monthly.display || monthly.failed) return
-    const { month, category: original } = monthly.display.query
-    setAnalyticsOrigin({ month, category: original, source: category })
-    monthly.selectScope({ month, category })
+  // O mês e a categoria são os mesmos nas duas telas; a volta desfaz o que mudar em Lançamentos.
+  function openEntries() {
+    setAnalyticsOrigin({ month: monthly.query.month, category: monthly.query.category })
     showView('transactions')
     setDestination('ledger-title')
   }
@@ -134,34 +140,53 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
     controller.choose({
       action: 'leave',
       navigate: () => {
-        monthly.selectScope({ month: analyticsOrigin.month, category: analyticsOrigin.category })
-        setDestination(`category-${analyticsOrigin.source}`)
+        monthly.selectScope(analyticsOrigin)
+        setDestination('analytics-entries')
         setAnalyticsOrigin(null)
         showView('analytics')
       },
     })
   }
 
+  const exit = () => controller.choose({ action: 'exit' })
+  const picker = <MonthPicker month={monthly.query.month} selectMonth={monthly.selectMonth} />
+  const month =
+    view === 'settings' ? undefined : view === 'analytics' ? (
+      // No celular, cada pílula é uma peça do cabeçalho: a de categoria fica na linha do título.
+      <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+        <CategoryMenu category={monthly.query.category} select={monthly.selectCategory} on="header" />
+        {picker}
+      </div>
+    ) : (
+      picker
+    )
+
+  const entries = {
+    monthly,
+    open: (id: string) => controller.choose({ action: 'open', id }),
+    locked: Boolean(controller.busy),
+    comparison,
+    saved: controller.saved,
+    register,
+    importStatement,
+    report,
+  }
+
   return (
     <FinanceShell
       view={view}
-      email={email}
-      busy={Boolean(controller.busy)}
       select={select}
-      signOut={() => controller.choose({ action: 'exit' })}
-      editor={showEditor}
       onRegister={register}
-      toolbar={
-        view === 'settings' ? undefined : (
-          <ScopeFilters
-            query={monthly.query}
-            selectMonth={monthly.selectMonth}
-            selectCategory={monthly.selectCategory}
-            categoryRef={categoryFilter}
-            monthOnly={view === 'planning'}
+      back={
+        view === 'transactions' && analyticsOrigin ? (
+          <AnalyticsReturn
+            busy={Boolean(controller.busy)}
+            pending={Boolean(controller.pendingAction)}
+            back={returnToAnalytics}
           />
-        )
+        ) : null
       }
+      month={month}
     >
       {view === 'planning' ? (
         <>
@@ -169,37 +194,13 @@ export function FinanceScreen({ email, token, userId, lifetime, expire, signOut 
           {limitEditor.target ? <LimitDialog editor={limitEditor} target={limitEditor.target} /> : null}
         </>
       ) : view === 'settings' ? (
-        <SettingsPanel email={email} />
+        <SettingsPanel email={email} busy={Boolean(controller.busy)} signOut={exit} />
+      ) : view === 'wallet' ? (
+        <Wallet {...entries} balanceVisual={balanceVisual} />
+      ) : view === 'transactions' ? (
+        <Entries {...entries} />
       ) : (
-        <>
-          {view === 'transactions' && analyticsOrigin ? (
-            <div>
-              <button
-                type="button"
-                className="min-h-11 font-bold text-(--text-accent) underline disabled:opacity-60"
-                disabled={Boolean(controller.busy || controller.pendingAction)}
-                onClick={returnToAnalytics}
-              >
-                Voltar a Análises
-              </button>
-              {controller.pendingAction ? (
-                <p className="type-ui text-(--text-muted)">Resolva a operação antes de voltar a Análises.</p>
-              ) : null}
-            </div>
-          ) : null}
-          <MonthlySummary
-            monthly={monthly}
-            open={id => controller.choose({ action: 'open', id })}
-            locked={Boolean(controller.busy)}
-            view={view}
-            comparison={comparison}
-            categoryFilter={categoryFilter}
-            openCategory={openCategory}
-            register={register}
-            report={report}
-            balanceVisual={balanceVisual}
-          />
-        </>
+        <Analytics {...entries} openEntries={openEntries} />
       )}
       <TransactionEditor controller={controller} importer={importer} />
       <Toast toast={toast} duration={toastDuration} onExpire={expireToast} />

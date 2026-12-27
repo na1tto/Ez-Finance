@@ -1,11 +1,22 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
-import { balanceSign, money } from './model/money'
+import { balanceSign, moneyParts } from './model/money'
+import type { Monthly } from './model/transaction'
 import type { FinanceView } from './shell/FinanceShell'
 import type { useMonthly } from './useMonthly'
 
 type Display = ReturnType<typeof useMonthly>['display']
 
-// Counts the balance from its previous value (or zero when entering a view).
+// Escreve o valor nas três partes desenhadas por `Amount`.
+export function writeAmount(visual: HTMLElement, cents: number) {
+  const parts = moneyParts(cents)
+  parts.forEach((part, index) => {
+    const node = visual.children[index]
+    if (node) node.textContent = part
+  })
+}
+
+// Conta o saldo da Carteira do valor anterior ao novo, também de um mês a outro, ou de zero ao entrar na tela.
+// É sempre o saldo do mês inteiro.
 export function useBalanceCount({
   display,
   failed,
@@ -18,33 +29,33 @@ export function useBalanceCount({
   visualRef: RefObject<HTMLSpanElement | null>
 }) {
   const balanceView = useRef<FinanceView | null>(null)
-  const previousBalance = useRef<{ result: NonNullable<Display>; scope: string; cents: number } | null>(null)
-  const countedResult = useRef<Display>(undefined)
+  const previousBalance = useRef<{ data: Monthly; cents: number } | null>(null)
+  const countedResult = useRef<Monthly>(undefined)
   const interruptedCount = useRef(false)
+  const wallet = view === 'wallet'
+  const data = display?.whole
 
   useLayoutEffect(() => {
-    const result = display
-    if (failed || (view !== 'wallet' && view !== 'analytics')) {
+    if (failed || !wallet) {
       balanceView.current = view
       previousBalance.current = null
       interruptedCount.current = false
       return
     }
     const entering = balanceView.current !== view
-    if (!result?.data || (!entering && previousBalance.current?.result === result)) return
+    if (!data || (!entering && previousBalance.current?.data === data)) return
     balanceView.current = view
     const prior = previousBalance.current
-    const scope = `${result.query.month}:${result.query.category}`
-    const cents = result.data.totals.balanceCents
-    previousBalance.current = { result, scope, cents }
+    const cents = data.totals.balanceCents
+    previousBalance.current = { data, cents }
     const interrupted = interruptedCount.current
     interruptedCount.current = false
     const visual = visualRef.current
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
-    const from = entering ? 0 : prior?.scope === scope ? prior.cents : undefined
+    const from = entering ? 0 : prior?.cents
     if (!visual || motion.matches || (!entering && interrupted) || from === undefined || from === cents) return
 
-    countedResult.current = result
+    countedResult.current = data
     const start = performance.now()
     const delta = cents - from
     const duration = Math.abs(delta) > 10 ? 550 : 300
@@ -63,7 +74,7 @@ export function useBalanceCount({
       running = false
       cancelAnimationFrame(frame)
       motion.removeEventListener('change', finish)
-      visual.textContent = money(cents)
+      writeAmount(visual, cents)
       delete visual.dataset.counting
       if (surface) delete surface.dataset.balanceTone
     }
@@ -72,7 +83,7 @@ export function useBalanceCount({
       if (t === 1) return finish()
       const target = from + Math.round(delta * (1 - (1 - t) ** 3))
       displayed = Math.abs(delta) <= 10 && Math.abs(target - displayed) > 1 ? displayed + Math.sign(delta) : target
-      visual.textContent = money(displayed)
+      writeAmount(visual, displayed)
       if (surface?.dataset.balanceTone && balanceSign(displayed) === confirmedSign) {
         if (initialSign !== 'zero' && confirmedSign !== 'zero') surface.dataset.balanceCrossing = initialSign
         delete surface.dataset.balanceTone
@@ -80,7 +91,7 @@ export function useBalanceCount({
       frame = requestAnimationFrame(draw)
     }
     visual.dataset.counting = 'true'
-    visual.textContent = money(from)
+    writeAmount(visual, from)
     motion.addEventListener('change', finish)
     frame = requestAnimationFrame(draw)
     return () => {
@@ -88,7 +99,7 @@ export function useBalanceCount({
       if (surface) delete surface.dataset.balanceCrossing
       finish()
     }
-  }, [display, failed, view, visualRef])
+  }, [data, failed, view, wallet, visualRef])
 
   return countedResult
 }

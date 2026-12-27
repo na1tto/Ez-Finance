@@ -10,7 +10,7 @@
 
 Aplicação web de finanças pessoais. Registre receitas e despesas, edite ou exclua lançamentos, acompanhe o saldo por mês e categoria e defina quanto pode gastar em cada uma.
 
-![Carteira do Ez-Finance no tema Verde editorial, com filtros mensais, saldo de R$ 84,60, gráfico de fluxo de caixa, lançamentos fictícios e formulário de nova transação](assets/readme/resumo-mensal.png)
+![Ez-Finance em uso, com dados fictícios: a Carteira com o saldo do mês, uma despesa sendo registrada, os limites no Planejamento, os gastos por categoria em Análises e a lista de Lançamentos](assets/readme/ez-finance.gif)
 
 ## Conteúdo
 
@@ -127,7 +127,7 @@ curl.exe -i http://127.0.0.1:5173/v1/ready
 ## 06 · Limitações
 
 - O login usa e-mail e senha. O cadastro é um piloto local com confirmação por e-mail no Mailpit. OAuth, recuperação de senha e tela de conta seguem fora do escopo. `make test-signup` prova a jornada numa stack descartável.
-- O resumo mensal inclui um gráfico de fluxo de caixa.
+- A tela Análises mostra um mês por vez: total gasto, categorias e semanas. Ainda não compara vários meses.
 - O limite de uma categoria só muda no mês atual e vale dele em diante; os meses anteriores não mudam.
 - A consulta mensal não pagina. Lista e totais vêm do mesmo recorte autorizado.
 - Rascunhos não sobrevivem a recarregamento. Comprovantes de PUT e DELETE de lançamentos ficam no processo por dez minutos, com limite de 512 operações por pessoa e 4.096 no total; reinício ou expiração podem deixar a confirmação inconclusiva.

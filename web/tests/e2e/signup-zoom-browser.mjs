@@ -37,8 +37,8 @@ try {
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`
   const page = context.pages()[0] ?? (await context.newPage())
   await page.goto(`${origin}/?acesso=cadastro`)
-  await page.getByRole('heading', { name: 'Crie sua conta' }).waitFor()
-  const email = page.getByLabel('Email', { exact: true })
+  await page.getByRole('heading', { name: 'Vamos começar' }).waitFor()
+  const email = page.getByLabel('E-mail', { exact: true })
   const password = page.getByLabel('Senha', { exact: true })
   for (const [width, zoom] of [
     [320, 1],

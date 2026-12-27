@@ -189,7 +189,7 @@ describe('useStatementImport', () => {
     await confirm()
     expect(state()).toMatchObject({
       phase: 'preview',
-      error: 'A importação parou: 1 de 3 lançamentos foram importados. "Tentar de novo" envia só os que faltam.',
+      error: '1 entrou, 2 não. Tente de novo: não duplica.',
     })
     expect(state().selectedCount).toBe(2)
     expect(state().progress).toEqual({ done: 1, total: 3 })
@@ -206,7 +206,7 @@ describe('useStatementImport', () => {
     await load()
     await confirm()
     expect(state().phase).toBe('preview')
-    expect(state().error).toMatch(/^A importação parou: 0 de 3/)
+    expect(state().error).toMatch(/^Nenhum entrou\. Tente de novo/)
     expect(state().rows.every(row => row.outcome === undefined)).toBe(true)
   })
 
@@ -301,13 +301,25 @@ describe('useStatementImport', () => {
     expect(expire).toHaveBeenCalledExactlyOnceWith('token-a')
   })
 
-  it('só altera linhas na prévia e expõe guarded e saving por fase', async () => {
+  it('só protege a prévia enquanto houver linha ajustada', async () => {
     const { state, load } = setup()
     expect(state()).toMatchObject({ guarded: false, saving: false, mode: 'manual' })
     act(() => state().setMode('import'))
     expect(state().mode).toBe('import')
     await load()
-    expect(state()).toMatchObject({ guarded: true, saving: false, progress: { done: 0, total: 3 } })
+    expect(state()).toMatchObject({ guarded: false, saving: false, progress: { done: 0, total: 3 } })
+    const [first] = state().rows
+    if (!first) throw new Error('a prévia veio vazia')
+    const { id, categoryId } = first
+    act(() => state().toggle(id))
+    expect(state().guarded).toBe(true)
+    act(() => state().toggle(id))
+    expect(state().guarded).toBe(false)
+    act(() => state().setCategory(id, 'expense-health'))
+    expect(state().guarded).toBe(true)
+    act(() => state().setCategory(id, categoryId))
+    expect(state().guarded).toBe(false)
+    act(() => state().toggle(id))
     act(() => state().reset())
     expect(state()).toMatchObject({ phase: 'idle', mode: 'manual', rows: [], guarded: false })
   })
@@ -389,7 +401,7 @@ describe('useStatementImport', () => {
       expect(sent()).toHaveLength(6)
       expect(wait).toHaveBeenCalledTimes(5)
       expect(state()).toMatchObject({ phase: 'preview', selectedCount: 3 })
-      expect(state().error).toMatch(/^A importação parou: 0 de 3/)
+      expect(state().error).toMatch(/^Nenhum entrou\. Tente de novo/)
     })
 
     it('esgotadas as esperas na prévia, mostra a falha de leitura', async () => {

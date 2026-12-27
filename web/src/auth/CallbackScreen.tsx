@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { authCallbackParams, authLink, clearAuthCallbackParams } from '../routes'
+import { authCallbackParams, clearAuthCallbackParams } from '../routes'
 import type { AuthResult } from './useSession'
-import { authTitle, primary } from '../ui/classes'
+import { primary } from '../ui/classes'
+import { AuthNotice } from './AuthNotice'
 
 export function CallbackScreen({
   verify,
@@ -15,13 +16,10 @@ export function CallbackScreen({
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<AuthResult | null>(null)
   const flight = useRef(false)
-  const heading = useRef<HTMLHeadingElement>(null)
   const confirmed = result?.kind === 'verified' && !result.neutral
   const eligible = Boolean(tokenHash && type === 'email')
-  useEffect(() => {
-    clearAuthCallbackParams()
-    heading.current?.focus()
-  }, [])
+  const error = result?.kind === 'error' ? result.message : message
+  useEffect(clearAuthCallbackParams, [])
 
   async function submit() {
     if (flight.current) return
@@ -41,49 +39,49 @@ export function CallbackScreen({
     }
   }
 
+  if (confirmed)
+    return (
+      <AuthNotice
+        key="confirmed"
+        icon="check"
+        titleId="confirmation-title"
+        title="E-mail confirmado"
+        back="Ir para entrada"
+        opening
+      >
+        <p>Seu endereço foi confirmado. Entre para continuar.</p>
+      </AuthNotice>
+    )
+
+  // O erro e o aviso de link inválido entram no lugar da explicação, que continua guardando o espaço.
+  const replaced = Boolean(error) || !eligible
   return (
-    <section aria-labelledby="confirmation-title">
-      <h1 ref={heading} tabIndex={-1} id="confirmation-title" className={authTitle}>
-        {confirmed ? 'E-mail confirmado' : 'Confirme seu e-mail'}
-      </h1>
-      {(result?.kind === 'error' || message) && (
-        <p className="mt-4 rounded-lg bg-(--surface-danger) p-3 type-ui text-(--text-danger)" role="alert">
-          {result?.kind === 'error' ? result.message : message}
-        </p>
-      )}
-      {confirmed ? (
-        <p className="mt-4 text-center type-ui text-(--text-body)">
-          Seu endereço foi confirmado. Entre para continuar.
-        </p>
-      ) : (
-        <p className="mt-4 text-center type-ui text-(--text-body)">
-          O link só será verificado quando você escolher confirmar. Se estiver inválido ou já tiver sido usado, solicite
-          um novo e-mail.
-        </p>
-      )}
-      {!confirmed && (
+    <AuthNotice
+      icon="mail"
+      titleId="confirmation-title"
+      title="Confirme seu e-mail"
+      opening={false}
+      action={
         <button
           type="button"
-          className={`${primary} mt-4 w-full`}
+          className={`${primary} mt-2 px-6`}
           disabled={busy || !eligible}
           onClick={() => void submit()}
         >
           {busy ? 'Confirmando…' : 'Confirmar e-mail'}
         </button>
+      }
+    >
+      <p className={replaced ? 'invisible' : ''} aria-hidden={replaced || undefined}>
+        O link só será verificado quando você escolher confirmar. Se estiver inválido ou já tiver sido usado, solicite
+        um novo e-mail.
+      </p>
+      {replaced && (
+        <div className="grid content-center gap-2 text-(--text-danger)">
+          {error && <p role="alert">{error}</p>}
+          {!eligible && <p role="status">Link inválido. Solicite um novo e-mail de confirmação.</p>}
+        </div>
       )}
-      {confirmed && (
-        <a
-          className="mt-4 flex min-h-11 items-center justify-center font-bold text-(--text-link)"
-          href={authLink(false)}
-        >
-          Ir para entrada
-        </a>
-      )}
-      {!tokenHash || type !== 'email' ? (
-        <p className="mt-3 text-center type-ui text-(--text-danger)" role="status">
-          Link inválido. Solicite um novo e-mail de confirmação.
-        </p>
-      ) : null}
-    </section>
+    </AuthNotice>
   )
 }

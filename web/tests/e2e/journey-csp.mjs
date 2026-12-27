@@ -1,6 +1,6 @@
 // Jornadas de CSP num servidor já no ar, sem stack nem contas: Auth e /v1 são interceptados.
 import assert from 'node:assert/strict'
-import { selectors } from './selectors.mjs'
+import { amountField, chooseCategory, selectors } from './selectors.mjs'
 
 const json = (route, status, body) =>
   route.fulfill({ status, json: body, headers: { 'access-control-allow-origin': '*' } })
@@ -48,13 +48,13 @@ export function browseCspJourney(browser, origin) {
     })
     const title = name => page.getByRole('heading', { level: 1, name })
 
-    await open('/', title('Entre na sua conta'))
-    await page.getByLabel('Email', { exact: true }).fill('csp@example.test')
+    await open('/', title('Bom te ver de novo'))
+    await page.getByLabel('E-mail', { exact: true }).fill('csp@example.test')
     await page.getByLabel('Senha', { exact: true }).fill('TestPass9!')
     await page.getByRole('button', { name: 'Entrar', exact: true }).click()
     await page.getByRole('alert').waitFor()
     await page.getByRole('link', { name: 'Criar conta', exact: true }).click()
-    await title('Crie sua conta').waitFor()
+    await title('Vamos começar').waitFor()
     await page.getByLabel('Senha', { exact: true }).fill('TestPass9!')
 
     await open('/auth/callback#token_hash=fixture&type=email', title('Confirme seu e-mail'))
@@ -109,7 +109,7 @@ function monthOf(month, created) {
   return { month, items, totals: { incomeCents, expenseCents, balanceCents: incomeCents - expenseCents } }
 }
 
-/** Tela financeira: barras da Carteira, das Análises e do Planejamento, diálogo do limite, editor e Toast, com tamanho e tempo vindos de `style`. */
+/** Tela financeira: barras da Carteira e das Análises, anéis do Planejamento, painel do limite, editor e Toast, com tamanho e tempo vindos de `style`. */
 export function browseFinanceCspJourney(browser, origin) {
   return withoutViolations(browser, origin, async ({ context, page, open }) => {
     const created = []
@@ -148,13 +148,14 @@ export function browseFinanceCspJourney(browser, origin) {
 
     // Uma faixa sem movimento tem 0% de propósito; as demais precisam aparecer.
     const checkBars = async (area, minimum) => {
-      const bars = await page
-        .locator('[style*="%"]')
-        .evaluateAll(nodes =>
-          nodes
-            .filter(node => !/: 0%/.test(node.getAttribute('style')))
-            .map(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height })),
-        )
+      // As barras da Carteira crescem ao aparecer: mede a largura final.
+      await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished)))
+      const bars = await page.locator('[style*="%"]').evaluateAll(nodes =>
+        nodes
+          // Variável, como a largura de partida da animação, não é o tamanho da barra.
+          .filter(node => !/(?:^|;\s*)(?!--)[\w-]+: 0%/.test(node.getAttribute('style')))
+          .map(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height })),
+      )
       assert(bars.length >= minimum, `${area}: ${bars.length} barras com valor, esperadas ao menos ${minimum}.`)
       assert(
         bars.every(bar => bar.width > 0 && bar.height > 0),
@@ -164,14 +165,33 @@ export function browseFinanceCspJourney(browser, origin) {
     const button = name => page.getByRole('button', { name, exact: true })
 
     await open('/?area=analises', page.getByRole('list', { name: 'Movimentação por faixa de dias' }))
-    await checkBars('Análises', 2)
+    // Duas categorias e, na primeira faixa de dias, entrada e saída.
+    await checkBars('Análises', 4)
     await open('/?area=planejamento', page.getByRole('heading', { name: 'Com limite', exact: true }))
-    // Alimentação passou do limite: além do gasto e do traço de cada barra, há o trecho que passou.
-    await checkBars('Planejamento', 7)
+    // O do total, o de Alimentação, que passou do limite, e o de Transporte. A animação parte de uma variável em `style`.
+    const rings = await page.locator('[data-ring-share]').evaluateAll(nodes =>
+      nodes.map(node => ({
+        share: node.dataset.ringShare,
+        width: node.getBoundingClientRect().width,
+        from: getComputedStyle(node).getPropertyValue('--ring-from'),
+      })),
+    )
+    assert.deepEqual(
+      rings.map(ring => [ring.share, ring.from]),
+      [
+        ['81', '0 100'],
+        ['100', '0 100'],
+        ['40', '0 100'],
+      ],
+    )
+    assert(
+      rings.every(ring => ring.width > 0),
+      `Planejamento: anel sem tamanho: ${JSON.stringify(rings)}`,
+    )
     await page.locator('#limit-expense-food').click()
     const limit = page.getByRole('dialog', { name: 'Limite de Alimentação', exact: true })
-    assert((await limit.boundingBox())?.width > 0, 'O diálogo do limite está sem tamanho.')
-    await limit.getByLabel('Limite por mês (R$)', { exact: true }).fill('500,00')
+    assert((await limit.boundingBox())?.width > 0, 'O painel do limite está sem tamanho.')
+    await limit.getByLabel('Quanto por mês?', { exact: true }).fill('500,00')
     await limit.getByRole('button', { name: 'Salvar limite', exact: true }).click()
     await page.getByRole('status').filter({ hasText: 'Limite salvo.' }).waitFor()
     await limit.waitFor({ state: 'hidden' })
@@ -179,14 +199,14 @@ export function browseFinanceCspJourney(browser, origin) {
       saved.map(item => item.limitCents),
       [50000],
     )
-    await open('/', page.getByRole('heading', { name: 'Maiores despesas' }))
+    await open('/', page.getByRole('heading', { name: 'Maiores gastos' }))
     await checkBars('Carteira', 2)
 
     await button('Registrar').click()
     const dialog = page.locator(selectors.transactionDialog)
     await dialog.getByLabel('Descrição', { exact: true }).fill('Fixture de CSP')
-    await dialog.getByLabel('Valor (R$)', { exact: true }).fill('1234')
-    await dialog.getByLabel('Categoria', { exact: true }).selectOption('expense-food')
+    await amountField(page).fill('1234')
+    await chooseCategory(page, 'expense-food')
     await dialog.getByRole('button', { name: 'Salvar despesa', exact: true }).click()
     const countdown = page.locator('.toast-countdown')
     await countdown.waitFor()

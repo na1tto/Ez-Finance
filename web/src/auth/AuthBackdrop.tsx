@@ -20,6 +20,33 @@ const shapes = [
   { path: asterisk, look: 'hidden lg:block end-[26%] bottom-6 size-6 text-(--art-strong)', motion: 'auth-spin' },
 ]
 
+// Acréscimos em lilás da nova identidade; as 12 formas originais acima não mudam.
+const lilacShapes = [
+  { path: star, look: 'hidden lg:block start-[20%] top-[27%] size-[30px] text-(--art-lilac)', motion: 'auth-spin' },
+  {
+    path: spark,
+    look: 'hidden lg:block end-[21%] top-[60%] size-[24px] text-(--art-lilac-strong)',
+    motion: 'auth-float',
+  },
+  {
+    path: asterisk,
+    look: 'hidden lg:block start-[8%] top-[64%] size-[22px] text-(--art-lilac)',
+    motion: 'auth-spin',
+  },
+  { path: spark, look: 'hidden lg:block end-[7%] top-[27%] size-[18px] text-(--art-lilac)', motion: 'auth-pulse' },
+  {
+    path: star,
+    look: 'hidden lg:block start-[12%] top-[19%] size-[18px] text-(--art-lilac-soft)',
+    motion: 'auth-spin',
+  },
+  { path: star, look: 'lg:hidden start-[20px] top-[22px] size-[24px] text-(--art-lilac)', motion: 'auth-spin' },
+  {
+    path: spark,
+    look: 'lg:hidden [@media(max-height:600px)]:hidden start-[52px] top-[54px] size-[14px] text-(--art-lilac-strong)',
+    motion: 'auth-pulse',
+  },
+]
+
 // Fundo decorativo da entrada: brilhos em movimento lento e a onda do canto, sempre parada.
 export function AuthBackdrop() {
   return (
@@ -29,8 +56,14 @@ export function AuthBackdrop() {
           <path d={path} />
         </svg>
       ))}
+      {lilacShapes.map(({ path, look, motion }) => (
+        <svg key={look} className={`absolute ${look} ${motion}`} viewBox="0 0 24 24" fill="currentColor">
+          <path d={path} />
+        </svg>
+      ))}
       <div className="auth-wave absolute end-0 bottom-0 size-24 sm:size-56">
         <div className="absolute start-0 top-0 size-[125%] rounded-full bg-(--art-accent) opacity-25" />
+        <div className="absolute end-0 bottom-0 size-[97%] rounded-tl-full bg-(--art-lilac-band)" />
         <div className="absolute end-0 bottom-0 size-[86%] rounded-tl-full bg-(--art-accent)" />
         <div className="absolute end-0 bottom-0 size-[61%] rounded-tl-full bg-(--art-strong)" />
         <div className="absolute start-[43%] top-[43%] size-[7%] rounded-full bg-(--art-highlight)" />

@@ -21,8 +21,7 @@ function setup(previousStatus = 200) {
         : asked === previous
           ? [{ ...expense, amountCents: 5000, occurredOn: `${previous}-01` }]
           : []
-    const category = query.get('categoryId')
-    return json(200, monthly(category ? items.filter(item => item.categoryId === category) : items, asked))
+    return json(200, monthly(items, asked))
   })
   const expire = vi.fn()
   render(
@@ -54,8 +53,8 @@ describe('Carteira', () => {
       expect(screen.getByRole('button', { name: 'Almoço' })).toBeTruthy()
       expect(notes()).toHaveLength(0)
       await wait(400)
-      expect(notes()).toHaveLength(3)
-      expect(notes()[2]).toMatch(/^R\$ 14,10 a menos que /)
+      expect(notes()).toHaveLength(1)
+      expect(notes()[0]).toMatch(/^R\$ 5\.014,10 acima de .+ até aqui$/)
       expect(calls.map(call => call.path)).toEqual([`/v1/monthly?month=${month}`, `/v1/monthly?month=${previous}`])
     })
 
@@ -72,7 +71,7 @@ describe('Carteira', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
       await wait(0)
       await wait(400)
-      expect(notes()).toHaveLength(3)
+      expect(notes()).toHaveLength(1)
       const before = moveMonth(previous, -1)
       const months = [month, previous, before, moveMonth(before, -1)]
       expect(calls.map(call => call.path)).toEqual(months.map(asked => `/v1/monthly?month=${asked}`))
@@ -83,7 +82,7 @@ describe('Carteira', () => {
     setup(503)
     await screen.findByRole('button', { name: 'Almoço' })
     await waitFor(() => expect(document.querySelector('[data-comparison]')).toBeNull())
-    expect(screen.queryByText('Não foi possível carregar o resumo.')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
     expect(document.querySelector('.totals')?.textContent).toContain('35,90')
   })
 
@@ -94,25 +93,32 @@ describe('Carteira', () => {
 
   it('mês futuro não tem comparação', async () => {
     const { calls } = setup()
-    await waitFor(() => expect(notes()).toHaveLength(3))
+    await waitFor(() => expect(notes()).toHaveLength(1))
     await userEvent.setup().click(screen.getByRole('button', { name: 'Próximo mês' }))
-    await screen.findByText('Nenhum lançamento neste mês.')
+    await screen.findByText(/^Nada em .+ ainda$/)
     expect(document.querySelector('[data-comparison]')).toBeNull()
+    expect(screen.queryByText(/saíram/)).toBeNull()
     expect(calls).toHaveLength(3)
   })
 
-  it('a maior despesa filtra a tela, leva o foco ao filtro e desfaz no segundo clique', async () => {
+  it('a barra filtra só a lista, sem reler nem mexer no topo, e desfaz no segundo clique', async () => {
     const user = userEvent.setup()
-    setup()
-    const top = async () => within(await screen.findByRole('region', { name: 'Maiores despesas' })).getByRole('button')
-    await user.click(await top())
-    const filter = screen.getByLabelText<HTMLSelectElement>('Categoria do resumo')
-    expect(filter.value).toBe('expense-food')
-    expect(document.activeElement).toBe(filter)
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Salário' })).toBeNull())
-    expect((await top()).getAttribute('aria-pressed')).toBe('true')
-    await user.click(await top())
-    expect(filter.value).toBe('')
+    const { calls } = setup()
+    const bar = within(await screen.findByRole('region', { name: 'Maiores gastos' })).getByRole('button')
+    await waitFor(() => expect(notes()).toHaveLength(1))
+    const top = document.querySelector('.totals')?.textContent
+    const reads = calls.length
+    await user.click(bar)
+    expect(bar.getAttribute('aria-pressed')).toBe('true')
+    expect(document.activeElement).toBe(bar)
+    expect(screen.queryByRole('button', { name: 'Salário' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Almoço' })).toBeTruthy()
+    expect(document.querySelector('.ledger')?.classList).toContain('go-to-target')
+    expect(document.querySelector('.totals')?.textContent).toBe(top)
+    await user.click(bar)
+    expect(bar.getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByRole('button', { name: 'Salário' })).toBeTruthy()
+    expect(calls).toHaveLength(reads)
   })
 
   it('oferece "Mês atual" só fora dele e mantém o filtro ao trocar de tela', async () => {
@@ -127,6 +133,6 @@ describe('Carteira', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Próximo mês' }))
     await screen.findByRole('button', { name: 'Almoço' })
     await user.click(nav.getByRole('button', { name: 'Configurações' }))
-    expect(screen.queryByLabelText('Categoria do resumo')).toBeNull()
+    expect(document.getElementById('wallet-category')).toBeNull()
   })
 })

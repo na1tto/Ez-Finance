@@ -1,10 +1,12 @@
-import { eyebrow, feedback, notice, primary, secondary, subtitle } from '../../ui/classes'
+import { feedback, notice } from '../../ui/classes'
 import { SheetDialog } from '../../ui/SheetDialog'
 import { discardNotice } from '../import/discardNotice'
 import { StatementImport } from '../import/StatementImport'
 import type { useStatementImport } from '../import/useStatementImport'
 import { ConfirmDialog } from './ConfirmDialog'
-import { EntryModeSwitch } from './EntryModeSwitch'
+import { EditorFooter } from './EditorFooter'
+import { EditorHeader } from './EditorHeader'
+import { inPanel } from './editorState'
 import { TransactionForm } from './TransactionForm'
 import type { useTransactionEditor } from './useTransactionEditor'
 
@@ -13,13 +15,19 @@ type Props = {
   importer: ReturnType<typeof useStatementImport>
 }
 
+const formId = 'transaction-form'
+
 export function TransactionEditor({ controller, importer }: Props) {
   const { editor, dirty, busy, pendingAction, choose, confirmation, visible } = controller
-  const { formTitle } = controller.focus
-
-  const noForm = editor.mode === 'loading' || editor.mode === 'error'
-  const heading = editor.mode !== 'create' ? 'Editar lançamento' : 'Nova transação'
   const importing = editor.mode === 'create' && importer.mode === 'import'
+  const asking = inPanel(confirmation)
+  const discard = importer.guarded ? discardNotice(importer.created, dirty) : undefined
+
+  // Fechar e Escape fazem o mesmo: com uma pergunta aberta, voltam ao formulário.
+  function dismiss() {
+    if (asking) controller.cancelConfirmation()
+    else if (!importer.saving) choose({ action: 'reset' })
+  }
 
   return (
     <>
@@ -27,70 +35,53 @@ export function TransactionEditor({ controller, importer }: Props) {
         id="transaction-dialog"
         open={visible}
         labelledBy="expense-title"
-        dismiss={() => {
-          if (!importer.saving) choose({ action: 'reset' })
-        }}
-        className={`expense ${importing ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
+        dismiss={dismiss}
+        className="expense"
+        header={
+          <EditorHeader
+            title={editor.mode !== 'create' ? 'Editar lançamento' : importing ? 'Importar extrato' : 'Novo lançamento'}
+            titleRef={controller.focus.formTitle}
+            mode={editor.mode === 'create' && !pendingAction ? importer.mode : undefined}
+            locked={Boolean(busy || pendingAction) || importer.saving}
+            asking={asking}
+            switchTo={importer.setMode}
+            close={dismiss}
+          />
+        }
+        footer={
+          <EditorFooter
+            form={formId}
+            controller={controller}
+            importer={importing ? importer : undefined}
+            discard={discard}
+          />
+        }
       >
-        <div className="flex items-center justify-between gap-2">
-          <p className={eyebrow}>Carteira / Lançamentos</p>
-          <button
-            type="button"
-            className={secondary}
-            disabled={Boolean(busy || pendingAction) || importer.saving}
-            onClick={() => choose({ action: 'reset' })}
-          >
-            Fechar
-          </button>
+        {/* Com uma pergunta no rodapé, o conteúdo continua à vista, mas espera a resposta. */}
+        <div inert={asking}>
+          {editor.mode === 'loading' ? (
+            <p className={notice} role="status">
+              Carregando lançamento…
+            </p>
+          ) : editor.mode === 'error' ? (
+            <p className={feedback} role="alert">
+              {editor.unavailable
+                ? 'Lançamento não encontrado ou indisponível.'
+                : 'Não foi possível carregar o lançamento.'}
+            </p>
+          ) : importing ? (
+            <StatementImport importer={importer} titleRef={controller.focus.formTitle} />
+          ) : (
+            <TransactionForm id={formId} controller={controller} />
+          )}
         </div>
-        <h2 id="expense-title" ref={formTitle} tabIndex={-1} className={`scroll-mt-4 ${subtitle}`}>
-          {heading}
-        </h2>
-        {editor.mode === 'create' && !pendingAction ? (
-          <EntryModeSwitch mode={importer.mode} disabled={Boolean(busy) || importer.saving} change={importer.setMode} />
-        ) : null}
-        {editor.mode === 'edit' && (
-          <p className="mt-2 type-ui text-(--text-muted) [overflow-wrap:anywhere]">{`Editando: ${editor.item.description}`}</p>
-        )}
-        {noForm ? (
-          <div className="mt-4 grid gap-3">
-            {editor.mode === 'loading' ? (
-              <p className={notice} role="status">
-                Carregando lançamento…
-              </p>
-            ) : (
-              <p className={feedback} role="alert">
-                {editor.unavailable
-                  ? 'Lançamento não encontrado ou indisponível.'
-                  : 'Não foi possível carregar o lançamento.'}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
-              {editor.mode === 'error' && !editor.unavailable ? (
-                <button type="button" className={primary} onClick={controller.retryRead}>
-                  Tentar carregar novamente
-                </button>
-              ) : null}
-              <button type="button" className={secondary} onClick={() => choose({ action: 'reset' })}>
-                Cancelar
-              </button>
-            </div>
-          </div>
-        ) : importing ? (
-          <StatementImport importer={importer} />
-        ) : (
-          <TransactionForm controller={controller} />
-        )}
       </SheetDialog>
 
-      {confirmation ? (
+      {confirmation && !asking ? (
         <ConfirmDialog
-          confirmation={confirmation}
-          title={editor.mode === 'edit' ? editor.item.description : ''}
-          dirty={dirty}
+          exiting={confirmation.action === 'exit'}
           uncertain={Boolean(pendingAction)}
-          overEditor={visible}
-          notice={importer.guarded ? discardNotice(importer.created, dirty) : undefined}
+          notice={discard}
           close={controller.cancelConfirmation}
           confirm={controller.confirm}
         />

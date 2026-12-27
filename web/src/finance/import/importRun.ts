@@ -1,6 +1,6 @@
 import { ApiError } from '../api'
 import type { Category } from '../model/categories'
-import type { ImportRow } from '../model/statementImport'
+import { defaultCategory, type ImportRow } from '../model/statementImport'
 import type { Item } from '../model/transaction'
 
 export type PreviewRow = ImportRow & {
@@ -57,6 +57,14 @@ export type RunEnd = 'done' | 'unauthorized' | 'stopped' | 'aborted'
 
 export const isPending = (row: PreviewRow) =>
   row.selected && !row.existing && !row.repeated && !row.blocked && row.outcome !== 'created'
+
+/** Linha que a pessoa ajustou e que ainda não entrou: abrir o arquivo de novo não traz esse trabalho de volta. */
+export const isAdjusted = (row: PreviewRow) =>
+  !row.existing &&
+  !row.repeated &&
+  !row.blocked &&
+  row.outcome !== 'created' &&
+  (!row.selected || row.categoryId !== defaultCategory(row.kind))
 
 export const toItem = ({ id, kind, description, amountCents, occurredOn, categoryId }: PreviewRow): Item => ({
   id,

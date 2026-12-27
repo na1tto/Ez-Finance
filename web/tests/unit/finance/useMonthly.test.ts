@@ -8,7 +8,7 @@ import { json, serveFetch, type Call } from '../support/http'
 const month = today().slice(0, 7)
 const echo = (call: Call) => {
   const query = new URLSearchParams(call.path.split('?')[1])
-  return json(200, monthly(query.get('categoryId') ? [expense] : [expense, income], query.get('month') ?? ''))
+  return json(200, monthly([expense, income], query.get('month') ?? ''))
 }
 
 function setup(handler: (call: Call) => Response | Error = echo) {
@@ -25,7 +25,7 @@ describe('useMonthly', () => {
     expect(state()).toMatchObject({ loading: true, failed: false, display: undefined })
     expect(state().query).toMatchObject({ month, category: '' })
     await waitFor(() => expect(state().loading).toBe(false))
-    expect(state().display?.data?.items).toHaveLength(2)
+    expect(state().display?.data.items).toHaveLength(2)
     expect(calls[0]?.path).toBe(`/v1/monthly?month=${month}`)
   })
 
@@ -48,10 +48,10 @@ describe('useMonthly', () => {
     await waitFor(() => expect(state().loading).toBe(false))
     const confirmed = state().display
     fail = true
-    act(() => state().selectCategory('expense-food'))
+    act(() => state().selectMonth('2020-01'))
     await waitFor(() => expect(state().failed).toBe(true))
     expect(state().display).toEqual(confirmed)
-    expect(state().display?.query.category).toBe('')
+    expect(state().display?.query.month).toBe(month)
   })
 
   it('401 expira a sessão do token usado', async () => {
@@ -60,17 +60,22 @@ describe('useMonthly', () => {
     expect(expire).toHaveBeenCalledWith('token-a')
   })
 
-  it('filtra por categoria e por mês, e não refaz a leitura para o mesmo recorte', async () => {
+  it('recorta por categoria sem reler nem voltar a carregar, e relê só ao trocar de mês', async () => {
     const { monthly: state, calls } = setup()
     await waitFor(() => expect(state().loading).toBe(false))
     act(() => state().selectCategory('expense-food'))
-    await waitFor(() => expect(state().display?.query.category).toBe('expense-food'))
-    expect(calls.at(-1)?.path).toBe(`/v1/monthly?month=${month}&categoryId=expense-food`)
+    expect(state().loading).toBe(false)
+    expect(state().display?.query.category).toBe('expense-food')
+    expect(state().display?.data).toEqual(monthly([expense], month))
+    expect(state().display?.whole).toEqual(monthly([expense, income], month))
     act(() => state().selectScope({ month, category: 'expense-food' }))
     act(() => state().selectMonth(month))
-    expect(calls).toHaveLength(2)
+    expect(calls).toHaveLength(1)
     act(() => state().selectMonth('2020-01'))
+    expect(state().loading).toBe(true)
     await waitFor(() => expect(state().display?.query.month).toBe('2020-01'))
+    expect(state().display?.data.items).toEqual([expense])
+    expect(calls.map(call => call.path)).toEqual([`/v1/monthly?month=${month}`, '/v1/monthly?month=2020-01'])
   })
 
   it('depois de gravar, recarrega e avisa quando o lançamento ficou fora do recorte', async () => {
@@ -86,6 +91,19 @@ describe('useMonthly', () => {
     expect(state().query.outsideWrite).toMatch(/^Lançamento salvo em janeiro de 2020\./)
     act(() => state().selectMonth('2020-01'))
     expect(state().query).toMatchObject({ afterWrite: undefined, outsideWrite: undefined })
+  })
+
+  it('trocar a categoria tira o aviso de fora do recorte e guarda o que foi salvo antes da falha', async () => {
+    let fail = false
+    const { monthly: state } = setup(call => (fail ? json(503, {}) : echo(call)))
+    await waitFor(() => expect(state().loading).toBe(false))
+    fail = true
+    const notice = { message: 'Despesa salva.' }
+    act(() => state().refreshAfterWrite(notice, { ...expense, occurredOn: '2020-01-15' }))
+    await waitFor(() => expect(state().failed).toBe(true))
+    act(() => state().selectCategory('expense-food'))
+    expect(state().query.outsideWrite).toBeUndefined()
+    expect(state()).toMatchObject({ failed: true, query: { afterWrite: notice } })
   })
 
   it('para de atualizar quando a sessão acaba', async () => {

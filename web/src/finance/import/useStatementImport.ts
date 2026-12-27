@@ -5,7 +5,16 @@ import { decodeOfx, parseOfx } from '../model/ofx'
 import { buildImportRows, defaultCategory, monthsCovered } from '../model/statementImport'
 import type { Category } from '../model/categories'
 import type { Item } from '../model/transaction'
-import { isAborted, isPending, retryRateLimited, runImport, sleep, type PreviewRow, type Wait } from './importRun'
+import {
+  isAborted,
+  isAdjusted,
+  isPending,
+  retryRateLimited,
+  runImport,
+  sleep,
+  type PreviewRow,
+  type Wait,
+} from './importRun'
 
 export type { PreviewRow } from './importRun'
 export type ImportPhase = 'idle' | 'reading' | 'preview' | 'saving' | 'review'
@@ -39,6 +48,7 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
   const [mode, setMode] = useState<'manual' | 'import'>('manual')
   const [phase, setPhase] = useState<ImportPhase>('idle')
   const [rows, setRows] = useState<PreviewRow[]>([])
+  const [fileName, setFileName] = useState('')
   const [account, setAccount] = useState<Account | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [progress, setProgress] = useState({ done: 0, total: 0 })
@@ -63,6 +73,8 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
     setMode('manual')
     setPhase('idle')
     setRows([])
+    setFileName('')
+    setFileName('')
     setAccount(null)
     setError(null)
     setProgress({ done: 0, total: 0 })
@@ -100,6 +112,7 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
         return reject('Escolha um extrato de até 12 meses.')
       }
       setError(null)
+      setFileName(file.name)
       setPhase('reading')
       const known = new Set<string>()
       for (const month of months) {
@@ -161,9 +174,10 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
     if (end !== 'done') {
       setPhase('preview')
       if (end === 'stopped') {
-        setError(
-          `A importação parou: ${created} de ${total} lançamentos foram importados. "Tentar de novo" envia só os que faltam.`,
-        )
+        const missing = total - created
+        const entered =
+          created === 0 ? 'Nenhum entrou' : `${created} ${created === 1 ? 'entrou' : 'entraram'}, ${missing} não`
+        setError(`${entered}. Tente de novo: não duplica.`)
       }
     } else if (current.some(row => row.outcome === 'failed')) setPhase('review')
     else finish(created)
@@ -182,12 +196,14 @@ export function useStatementImport({ token, lifetime, expire, userId, onImported
     setMode,
     phase,
     rows,
+    fileName,
     account,
     error,
     progress,
     selectedCount,
     created: rows.filter(row => row.outcome === 'created').length,
-    guarded: phase !== 'idle',
+    // Só o que se perderia ao fechar: o envio em curso ou uma linha ajustada.
+    guarded: phase === 'saving' || (phase === 'preview' && rows.some(isAdjusted)),
     saving: phase === 'saving',
     chooseFile,
     toggle: (id: string) => {

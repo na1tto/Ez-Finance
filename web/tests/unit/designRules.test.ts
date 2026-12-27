@@ -1,7 +1,7 @@
 // @vitest-environment node
 // As regras negativas do sistema visual precisam falhar de verdade: aqui o ESLint do projeto
 // roda sobre classes proibidas e permitidas, e o tema é conferido por camada.
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { ESLint } from 'eslint'
 import { expect, it } from 'vitest'
@@ -39,7 +39,7 @@ const forbidden = [
   'sm:p-10',
   'gap-1.5',
   'px-[13px]',
-  'rounded-xl',
+  'rounded-2xl',
   'rounded-t-2xl',
   'rounded-[6px]',
   'bg-linear-to-r',
@@ -49,6 +49,9 @@ const forbidden = [
   'uppercase',
   'shadow-lg',
   'sm:drop-shadow-md',
+  'shadow-(--shadow-card)',
+  'bg-(--surface-hero)',
+  'hover:bg-(--surface-hero)',
   'bg-(--surface-accent)',
   'bg-(--surface-danger-strong)',
   'text-(--text-logo)',
@@ -60,6 +63,8 @@ const allowed = [
   'mt-6 gap-2 px-(--page-gutter) sm:p-8',
   'mx-auto mt-auto',
   'rounded-lg rounded-t-sm rounded-b-none',
+  'rounded-xl sm:rounded-t-xl',
+  'text-(--text-hero-muted)',
   'Lançamentos do período',
   'group-aria-[current=page]:bg-(--surface-accent)',
 ]
@@ -99,11 +104,17 @@ it(
     const owners = [
       ['shadow-lg', 'ui/Toast.tsx'],
       ['bg-(--surface-accent)', 'ui/classes.ts'],
+      ['shadow-(--shadow-card)', 'ui/classes.ts'],
+      ['bg-(--surface-hero)', 'ui/classes.ts'],
       ['text-(--text-logo)', 'ui/Brand.tsx'],
     ] as const
     for (const [name, file] of owners) {
       expect(await rejectedCode([name, 'text-sm'], [`'${name}'`, "'text-sm'"], file)).toEqual(['text-sm'])
     }
+    // Ser dono de uma classe não libera as dos outros: ui/classes.ts só tem a sombra de cartão.
+    const others = ['shadow-lg', 'text-(--text-logo)', 'location.hash']
+    const code = ["'shadow-lg'", "'text-(--text-logo)'", 'location.hash']
+    expect(await rejectedCode(others, code, 'ui/classes.ts')).toEqual(others)
   },
   lintTimeout,
 )
@@ -128,11 +139,73 @@ it(
   lintTimeout,
 )
 
-it('o tema tem um só gradiente, o do saldo', async () => {
-  const css = await readFile(`${root}src/styles/theme.css`, 'utf8')
-  expect(css.match(/gradient\([^;]*/g)).toEqual([
-    'gradient(112deg, var(--balance-fill-start), var(--balance-fill-end))',
-  ])
+// Cada peça pronta barra a versão feita à mão e só abre exceção para os arquivos donos dela.
+const handmade = [
+  {
+    piece: 'rolagem',
+    owners: ['ui/motion.ts'],
+    refused: [
+      '(node: HTMLElement) => node.scrollIntoView()',
+      '(node: HTMLElement | null) => node?.scrollIntoView({ block: "center" })',
+      '() => window.scrollTo(0, 0)',
+      '() => scrollBy(0, 40)',
+      '(node: HTMLElement) => node["scrollTo"](0, 0)',
+    ],
+    accepted: ['(node: HTMLElement) => node.scrollTop', '(goTo: (node: Element) => void) => goTo(document.body)'],
+  },
+  {
+    piece: 'diálogo',
+    owners: ['ui/SheetDialog.tsx', 'finance/editor/ConfirmDialog.tsx'],
+    refused: ['() => <dialog open />', '() => <dialog aria-label="Menu"><p>Texto</p></dialog>'],
+    accepted: ['() => <div role="group" />'],
+  },
+  {
+    piece: 'animação',
+    owners: ['ui/motion.ts'],
+    refused: [
+      "'animate-spin'",
+      "'motion-safe:animate-[spin_1s]'",
+      "'transition'",
+      "'hover:transition-colors'",
+      "'duration-200'",
+      "'ease-out'",
+      "'sm:delay-100'",
+      "'[transition:opacity_1s]'",
+      '(open: string) => `flex transition-opacity ${open}`',
+      '(node: HTMLElement) => node.animate([], 200)',
+    ],
+    accepted: ["'control-motion go-to-target'", "'Transição de mês'", '(node: HTMLElement) => node.getAnimations()'],
+  },
+]
+it.each(handmade)(
+  'o lint recusa $piece à mão, menos nos arquivos donos',
+  async ({ owners, refused, accepted }) => {
+    expect(await rejectedCode(refused)).toEqual(refused)
+    expect(await rejectedCode(accepted)).toEqual([])
+    for (const file of owners) {
+      const code = file.endsWith('.tsx') ? refused : refused.filter(line => !line.includes('<dialog'))
+      expect(await rejectedCode([...code, "'text-sm'"], undefined, file)).toEqual(["'text-sm'"])
+    }
+  },
+  lintTimeout,
+)
+
+it(
+  'arquivo com mais de uma posse mantém todas',
+  async () => {
+    const both = ["'shadow-lg'", '() => <dialog open />']
+    for (const file of ['ui/SheetDialog.tsx', 'finance/editor/ConfirmDialog.tsx'])
+      expect(await rejectedCode(both, undefined, file)).toEqual([])
+    expect(await rejectedCode(both, undefined, 'ui/Toast.tsx')).toEqual(['() => <dialog open />'])
+  },
+  lintTimeout,
+)
+
+it('nenhum estilo tem gradiente', async () => {
+  const folder = `${root}src/styles/`
+  const files = (await readdir(folder)).filter(name => name.endsWith('.css'))
+  expect(files).toContain('theme.css')
+  for (const name of files) expect(await readFile(folder + name, 'utf8'), name).not.toMatch(/gradient\(/)
 })
 
 it('o Tailwind varre todo TS e TSX de web/src', async () => {
@@ -142,14 +215,12 @@ it('o Tailwind varre todo TS e TSX de web/src', async () => {
 
 // Papel novo entra em um par de tests/e2e/visual-contrast.mjs ou aqui, com o motivo de não precisar.
 const withoutContrastPair = [
-  '--surface-disabled', // controle indisponível é isento na WCAG 1.4.3
   '--surface-backdrop', // véu atrás do diálogo, sem conteúdo
   '--border-subtle', // filete decorativo
   '--border-panel', // filete decorativo
   '--border-accent', // mesmo valor cru de text-accent, já testado a 4,5:1
   '--border-selected', // reforço de aria-pressed e do rótulo
   '--border-danger', // o texto do erro carrega a informação
-  '--balance-ring', // decorativo
 ]
 it('todo papel de cor tem par de contraste ou isenção explicada', async () => {
   const css = await readFile(`${root}src/styles/theme.css`, 'utf8')

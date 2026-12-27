@@ -1,150 +1,233 @@
-@property --balance-fill-start {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: transparent;
-}
-@property --balance-fill-end {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: transparent;
-}
-@property --balance-label {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: transparent;
-}
-
 /*
- * Camada 1: valores crus. Só esta regra tem cor literal, e só a camada 2 lê `--raw-*`.
+ * Camada 1: valores crus. Cor literal só aqui e no bloco das categorias, e só os papéis leem `--raw-*`.
  * Antes de acrescentar um valor aqui, procure um papel que já resolva a intenção.
  */
 .stage {
-  --raw-green-600: #008254;
-  --raw-green-700: #006642;
-  --raw-green-900: #00482f;
-  --raw-mint-50: #effcf8;
-  --raw-mint-100: #e3faf2;
-  --raw-mint-200: #b7ecda;
-  --raw-lime-200: #e8fdac;
-  --raw-lime-500: #9ae600;
+  --raw-green-600: #0b6b43;
+  --raw-green-900: #0c3826;
+  --raw-ink-500: #56645c;
+  --raw-ink-700: #2f4d45;
+  --raw-ink-900: #12291e;
+  --raw-lilac-50: #f3f0fb;
+  --raw-lilac-100: #ece8f6;
+  --raw-lilac-200: #e4dcfb;
+  --raw-lilac-300: #d5c8ff;
+  --raw-lilac-350: #c4b3fb;
+  --raw-lilac-400: #b9a4fb;
+  --raw-lilac-450: #a68df3;
+  --raw-lilac-500: #8f73ea;
+  --raw-lilac-700: #6f6396;
   --raw-neutral-0: #fff;
-  --raw-neutral-50: #f7f7f7;
-  --raw-neutral-100: #ebebec;
-  --raw-neutral-200: #d8d9da;
-  --raw-neutral-500: #767b7b;
-  --raw-neutral-600: #64666a;
-  --raw-neutral-700: #4b5159;
-  --raw-neutral-800: #3d4045;
-  --raw-neutral-900: #30343a;
-  --raw-neutral-1000: #000;
-  --raw-blue-50: #eaf4ff;
-  --raw-blue-600: #005fb9;
   --raw-red-50: #fff8f7;
-  --raw-red-100: #ffe5df;
-  --raw-red-600: #a42611;
-  --raw-red-700: #87200f;
-  --raw-red-900: #571c17;
+  --raw-red-600: #b3231c;
+  --raw-red-700: #9c1420;
+  --raw-veil: #1c0a2e66;
+  --raw-shade-near: #0000000a;
+  --raw-shade-far: #0000000d;
+  --raw-dusk-near: #1c0a2e14;
+  --raw-dusk-far: #1c0a2e24;
+
+  /* Tela de entrada: cores próprias, que não acompanham a paleta do app. */
+  --raw-jade-600: #008254;
+  --raw-jade-900: #00482f;
+  --raw-mint-50: #effcf8;
+  --raw-mint-200: #b7ecda;
+  --raw-lime-500: #9ae600;
 }
 
 /* Camada 2: papéis. O nome diz a intenção; é o único vocabulário dos componentes. */
 .stage {
-  --surface-page: var(--raw-neutral-50);
+  --surface-page: var(--raw-lilac-50);
   --surface-raised: var(--raw-neutral-0);
-  --surface-sunken: var(--raw-neutral-50);
-  --surface-control: var(--raw-neutral-50);
-  --surface-disabled: var(--raw-neutral-100);
-  --surface-tint: var(--raw-mint-50);
-  --surface-hover: var(--raw-mint-100);
-  --surface-selected: var(--raw-mint-100);
+  --surface-sunken: var(--raw-lilac-50);
+  --surface-control: var(--raw-lilac-200);
+  --surface-control-hover: color-mix(in srgb, var(--raw-lilac-200) 95%, var(--raw-ink-900));
+  --surface-disabled: var(--raw-lilac-100);
+  --surface-tint: var(--raw-lilac-50);
+  --surface-hover: var(--raw-lilac-200);
+  --surface-selected: var(--raw-lilac-200);
   --surface-accent: var(--raw-green-600);
-  --surface-accent-hover: var(--raw-green-700);
-  --surface-brand: var(--raw-green-900);
-  --surface-info: var(--raw-blue-50);
-  --surface-success: var(--raw-lime-200);
+  --surface-accent-hover: var(--raw-green-900);
+  --surface-hero: var(--raw-lilac-300);
+  --surface-hero-raised: color-mix(in srgb, var(--raw-neutral-0) 55%, var(--raw-lilac-300));
+  --surface-hero-control: color-mix(in srgb, var(--raw-neutral-0) 80%, var(--raw-lilac-300));
+  --surface-info: var(--raw-lilac-200);
+  --surface-success: var(--raw-green-900);
+  --surface-income: color-mix(in srgb, var(--raw-green-600) 13%, var(--raw-neutral-0));
   --surface-danger: var(--raw-red-50);
+  --surface-danger-tint: color-mix(in srgb, var(--raw-red-600) 14%, var(--raw-neutral-0));
   --surface-danger-strong: var(--raw-red-600);
   --surface-danger-strong-hover: var(--raw-red-700);
-  --surface-backdrop: color-mix(in srgb, var(--raw-green-900) 53%, transparent);
+  --surface-backdrop: var(--raw-veil);
+  --surface-brand: var(--raw-green-600);
+  --surface-auth: var(--raw-mint-50);
 
-  --border-subtle: var(--raw-neutral-100);
-  --border-panel: var(--raw-neutral-200);
-  --border-control: var(--raw-neutral-500);
-  --border-accent: var(--raw-green-700);
+  --border-subtle: var(--raw-lilac-100);
+  --border-panel: var(--raw-lilac-100);
+  --border-control: var(--raw-lilac-700);
+  --border-accent: var(--raw-green-600);
   --border-selected: var(--raw-green-600);
   --border-danger: var(--raw-red-600);
 
-  --text-strong: var(--raw-neutral-1000);
-  --text-body: var(--raw-neutral-800);
-  --text-muted: var(--raw-neutral-600);
-  --text-accent: var(--raw-green-700);
-  --text-brand: var(--raw-green-900);
-  --text-link: var(--raw-blue-600);
+  --text-strong: var(--raw-ink-900);
+  --text-body: var(--raw-ink-900);
+  --text-muted: var(--raw-ink-500);
+  --text-accent: var(--raw-green-600);
+  --text-link: var(--raw-green-600);
   --text-danger: var(--raw-red-600);
   --text-on-fill: var(--raw-neutral-0);
-  --text-logo: var(--raw-lime-500);
+  --text-hero: var(--raw-green-900);
+  --text-hero-muted: var(--raw-ink-700);
+  --text-hero-danger: var(--raw-red-700);
+  --text-brand: var(--raw-green-900);
+  --text-logo: var(--raw-neutral-0);
   --icon-accent: var(--raw-green-600);
-  --focus: var(--raw-blue-600);
-
-  --balance-ink: var(--raw-neutral-0);
-  --balance-ring: var(--raw-mint-100);
-  --balance-positive-start: var(--raw-green-900);
-  --balance-positive-end: var(--raw-green-700);
-  --balance-positive-label: var(--raw-lime-200);
-  --balance-negative-start: var(--raw-red-900);
-  --balance-negative-end: var(--raw-red-700);
-  --balance-negative-label: var(--raw-red-100);
-  --balance-zero-start: var(--raw-neutral-900);
-  --balance-zero-end: var(--raw-neutral-700);
-  --balance-zero-label: var(--raw-neutral-100);
+  --focus: var(--raw-ink-900);
 
   --flow-income: var(--raw-green-600);
-  --flow-expense: var(--raw-mint-200);
-  --flow-expense-stroke: var(--raw-green-700);
+  --flow-expense: var(--raw-lilac-500);
 
-  --budget-track: var(--raw-neutral-100);
-  --budget-used: var(--raw-mint-200);
-  --budget-used-stroke: var(--raw-green-700);
-  --budget-over: var(--raw-green-700);
-  --budget-limit: var(--raw-neutral-1000);
-
-  --art-accent: var(--raw-green-600);
-  --art-strong: var(--raw-green-900);
+  --art-accent: var(--raw-jade-600);
+  --art-strong: var(--raw-jade-900);
   --art-highlight: var(--raw-lime-500);
   --art-soft: var(--raw-mint-200);
+  --art-lilac: var(--raw-lilac-450);
+  --art-lilac-strong: var(--raw-lilac-500);
+  --art-lilac-band: var(--raw-lilac-400);
+  --art-lilac-soft: var(--raw-lilac-350);
 
+  --shadow-card: 0 1px 2px var(--raw-shade-near), 0 10px 30px var(--raw-shade-far);
+  --shadow-auth: 0 1px 2px var(--raw-dusk-near), 0 24px 60px var(--raw-dusk-far);
+  --shadow-pill: 0 1px 3px var(--raw-dusk-far);
   --page-gutter: clamp(1rem, 3.3vw, 2rem);
 }
 
-.stage .auth-brand {
-  view-transition-name: auth-brand;
+/*
+ * Categorias (ui/CategoryIcon.tsx): valores crus e papéis no mesmo bloco, para uma categoria nova entrar em um
+ * lugar só. `-tint` é o fundo do ícone: 14% da cor sobre branco.
+ */
+.stage {
+  --raw-orange-600: #e1550b;
+  --raw-cobalt-600: #1f55d8;
+  --raw-pink-500: #dc4797;
+  --raw-teal-700: #04756f;
+  --raw-purple-500: #a566f5;
+  --raw-emerald-600: #0c8a55;
+  --raw-olive-600: #5a7d00;
+
+  --category-food: var(--raw-orange-600);
+  --category-transport: var(--raw-cobalt-600);
+  --category-leisure: var(--raw-pink-500);
+  --category-health: var(--raw-teal-700);
+  --category-education: var(--raw-purple-500);
+  --category-other: var(--raw-green-600);
+  --category-salary: var(--raw-emerald-600);
+  --category-extra: var(--raw-olive-600);
+  --category-yield: var(--raw-teal-700);
+  --category-income: var(--raw-emerald-600);
+
+  --category-food-tint: color-mix(in srgb, var(--raw-orange-600) 14%, var(--raw-neutral-0));
+  --category-transport-tint: color-mix(in srgb, var(--raw-cobalt-600) 14%, var(--raw-neutral-0));
+  --category-leisure-tint: color-mix(in srgb, var(--raw-pink-500) 14%, var(--raw-neutral-0));
+  --category-health-tint: color-mix(in srgb, var(--raw-teal-700) 14%, var(--raw-neutral-0));
+  --category-education-tint: color-mix(in srgb, var(--raw-purple-500) 14%, var(--raw-neutral-0));
+  --category-other-tint: color-mix(in srgb, var(--raw-green-600) 14%, var(--raw-neutral-0));
+  --category-salary-tint: color-mix(in srgb, var(--raw-emerald-600) 14%, var(--raw-neutral-0));
+  --category-extra-tint: color-mix(in srgb, var(--raw-olive-600) 14%, var(--raw-neutral-0));
+  --category-yield-tint: color-mix(in srgb, var(--raw-teal-700) 14%, var(--raw-neutral-0));
+  --category-income-tint: color-mix(in srgb, var(--raw-emerald-600) 14%, var(--raw-neutral-0));
 }
+
+/*
+ * Cartão da entrada: em tela estreita ou baixa, só o espaçamento e os controles encolhem.
+ * `--auth-note` é o espaço do erro, com lugar para a mensagem mais longa; `--auth-rest`, o resto do formulário. Os dois
+ * somados dão a altura do conteúdo, que os avisos sem formulário também ocupam.
+ */
 .stage .auth-card {
-  view-transition-name: auth-card;
+  --auth-note: 3.875rem;
+  --auth-rest: 27.375rem;
+  --auth-title-gap: 1.25rem;
+  --auth-gap: 0.75rem;
+  --auth-field: 3rem;
+  --auth-action: 3.125rem;
+  --auth-ring: 6rem;
+  padding: 1.375rem 1.75rem 1.625rem;
+  box-shadow: var(--shadow-auth);
 }
+@media (width <= 480px) {
+  .stage .auth-card {
+    --auth-rest: 27.125rem;
+    --auth-title-gap: 1rem;
+    padding: 1rem 1.25rem 1.25rem;
+  }
+}
+/* Tão estreito, o erro mais longo passa de três para quatro linhas. */
+@media (width < 22.5rem) {
+  .stage .auth-card {
+    --auth-note: 5.125rem;
+  }
+}
+@media (height <= 45rem) {
+  .stage .auth-card {
+    --auth-rest: 26rem;
+    --auth-title-gap: 0.625rem;
+    --auth-gap: 0.5rem;
+    padding-block: 0.875rem 1rem;
+  }
+}
+@media (height <= 37.5rem) {
+  .stage .auth-card {
+    --auth-rest: 22.5rem;
+    --auth-title-gap: 0.5rem;
+    --auth-field: 2.875rem;
+    --auth-action: 2.875rem;
+    --auth-ring: 4.5rem;
+  }
+  .stage .auth-card .auth-intro {
+    display: none;
+  }
+  /* Some a linha, fica a distância entre os botões. */
+  .stage .auth-card .auth-or {
+    visibility: hidden;
+    height: 0;
+  }
+}
+/* Formulário e aviso dividem a mesma célula: um entra no lugar do outro sem mudar o cartão. */
 .stage .auth-content {
-  view-transition-name: auth-content;
+  display: grid;
+  min-height: calc(var(--auth-rest) + var(--auth-note));
 }
-/* Entrar ↔ criar conta: só cartão, marca e conteúdo animam; o fundo segue ao vivo, sem esmaecer. */
-::view-transition-old(root),
-::view-transition-old(auth-card) {
+.stage .auth-content > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.stage .auth-content input {
+  margin-top: 0.25rem;
+  min-height: var(--auth-field);
+}
+/* Espaço do botão de olho; o Edge desenharia outro no mesmo lugar. */
+.stage .auth-content input:has(+ button) {
+  padding-inline-end: 3rem;
+}
+.stage .auth-content input::-ms-reveal {
   display: none;
 }
-::view-transition-new(root),
-::view-transition-new(auth-card) {
-  animation: none;
+/* Aqui todo link é aba ou botão: a forma já diz que é clicável. */
+.stage .auth-content a {
+  text-decoration: none;
 }
-::view-transition-new(auth-card) {
-  height: 100%;
+.stage .auth-pill {
+  box-shadow: var(--shadow-pill);
 }
-::view-transition-group(*) {
-  animation-duration: 260ms;
-  animation-timing-function: cubic-bezier(0.2, 0.65, 0.3, 1);
+
+/* Altura mínima do bloco de categoria no formulário de lançamento; em tela baixa ele encolhe. */
+.stage {
+  --form-tile: 3rem;
 }
-::view-transition-old(auth-content) {
-  animation: auth-content-out 100ms ease-out both;
-}
-::view-transition-new(auth-content) {
-  animation: auth-content-in 200ms cubic-bezier(0.2, 0.65, 0.3, 1) 100ms both;
+@media (height <= 45rem) {
+  .stage {
+    --form-tile: 2.75rem;
+  }
 }
 
 .stage :focus-visible {
@@ -158,51 +241,92 @@
 .stage a:hover {
   text-decoration-thickness: 0.15em;
 }
+/* O fundo do saldo vem de `hero`; aqui só a cor do valor, pelo sinal que está na tela. */
 .stage .balance-surface {
-  --balance-fill-start: var(--balance-positive-start);
-  --balance-fill-end: var(--balance-positive-end);
-  --balance-label: var(--balance-positive-label);
-  background: linear-gradient(112deg, var(--balance-fill-start), var(--balance-fill-end));
+  --balance-ink: var(--text-hero);
 }
 .stage .balance-surface:is([data-balance='negative']:not([data-balance-tone]), [data-balance-tone='negative']) {
-  --balance-fill-start: var(--balance-negative-start);
-  --balance-fill-end: var(--balance-negative-end);
-  --balance-label: var(--balance-negative-label);
+  --balance-ink: var(--text-hero-danger);
 }
-.stage .balance-surface:is([data-balance='zero']:not([data-balance-tone]), [data-balance-tone='zero']) {
-  --balance-fill-start: var(--balance-zero-start);
-  --balance-fill-end: var(--balance-zero-end);
-  --balance-label: var(--balance-zero-label);
+/*
+ * Bloco lilás da Carteira: a altura do conteúdo comum (cinco maiores gastos) fica reservada, para a leitura que
+ * chega não empurrar a lista.
+ */
+@media (width >= 64rem) {
+  .stage .wallet-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26.875rem);
+    min-height: 21rem;
+  }
 }
-.stage :is(.balance-help[open] .balance-chevron, .chart-values[open] .chart-chevron) {
-  transform: rotate(180deg);
+@media (width < 64rem) {
+  .stage .wallet-hero-loading {
+    min-height: 31rem;
+  }
+}
+/* Bloco lilás baixo de Lançamentos: uma faixa só no computador; no celular, o filtro em cima dos totais. */
+.stage .entries-hero {
+  display: grid;
+  gap: 0.75rem 2.5rem;
+}
+@media (width >= 64rem) {
+  .stage .entries-hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+/* O logo tem medidas próprias, fora da escala do restante da interface. */
+.stage .brand {
+  gap: 0.625rem;
+  font-size: 1.125rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.stage .brand-mark {
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 0.6875rem;
+  font-size: 0.875rem;
+}
+@media (max-height: 600px) {
+  .stage .auth-brand .brand-mark {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.5625rem;
+  }
 }
 .stage :is(.control-motion, .ledger button):not(:disabled):active {
   box-shadow: inset 0 0 0 2px currentColor;
+}
+
+/* Casca do app: sombras, espaço da barra fixa em telas estreitas e rótulo da barra. */
+.stage .shell-nav-item[aria-current='page'] {
+  box-shadow: var(--shadow-card);
+}
+.stage .shell-dock {
+  box-shadow: var(--shadow-auth);
+}
+/* Em 376 px cada coluna da barra tem ~70 px; type-micro (13 px) quebra "Planejamento" e "Lançamentos". */
+.stage .shell-dock-label {
+  font-size: 0.6875rem;
+  line-height: 1.1;
+}
+@media (width < 64rem) {
+  html:has(.finance-shell) {
+    scroll-padding-bottom: 6.5rem;
+  }
+  .stage .shell-main {
+    padding-bottom: 6.5rem;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .stage {
     --ease-editorial: cubic-bezier(0.2, 0.65, 0.3, 1);
   }
-  .stage .balance-surface {
-    --balance-tone-duration: 140ms;
+  .stage .balance-surface dd {
+    transition: color 140ms ease-out;
   }
-  .stage .balance-surface:not([data-balance-tone], [data-balance-crossing]) {
-    transition:
-      --balance-fill-start var(--balance-tone-duration) ease-out,
-      --balance-fill-end var(--balance-tone-duration) ease-out,
-      --balance-label var(--balance-tone-duration) ease-out;
-  }
-  .stage .balance-surface[data-balance-crossing] {
-    animation: balance-crossing var(--balance-tone-duration) ease-out;
-  }
-  .stage .balance-surface[data-balance-crossing='negative'] {
-    --balance-from-start: var(--balance-negative-start);
-    --balance-from-end: var(--balance-negative-end);
-    --balance-from-label: var(--balance-negative-label);
-  }
-  .stage :is(.control-motion, .ledger button, details > summary) {
+  .stage :is(.control-motion, .ledger button) {
     transition:
       background-color 140ms ease-out,
       box-shadow 140ms ease-out;
@@ -213,27 +337,11 @@
   .stage dialog[open] {
     animation: editor-dialog-in 180ms var(--ease-editorial);
   }
-  .stage .expense[open] {
-    animation-name: transaction-in;
-    --transaction-offset: 8px;
-  }
-  .stage #finance-menu[open] {
-    animation: editor-menu-in 180ms var(--ease-editorial);
-  }
   .stage dialog[open]::backdrop {
     animation: editorial-backdrop 180ms ease-out;
   }
-  .stage :is(.balance-chevron, .chart-chevron) {
-    transition: transform 180ms var(--ease-editorial);
-  }
-  .stage :is(.balance-help.user-open[open] > p, .chart-values.user-open[open] > table) {
-    animation: editorial-explanation 180ms var(--ease-editorial);
-  }
   .stage .confirmed-report {
     animation: editorial-reveal 150ms ease-out;
-  }
-  .stage .saved-row {
-    animation: editorial-saved 800ms ease-out;
   }
   .stage .auth-float {
     animation: auth-float 4.5s ease-in-out infinite;
@@ -251,39 +359,10 @@
   }
 }
 
-@media (min-width: 40rem) {
-  .stage .expense[open] {
-    --transaction-offset: 4px;
-  }
-}
-
 @keyframes editor-dialog-in {
   from {
     opacity: 0.9;
     transform: translateY(4px);
-  }
-}
-@keyframes balance-crossing {
-  from {
-    --balance-fill-start: var(--balance-from-start, var(--balance-positive-start));
-    --balance-fill-end: var(--balance-from-end, var(--balance-positive-end));
-    --balance-label: var(--balance-from-label, var(--balance-positive-label));
-  }
-  50% {
-    --balance-fill-start: var(--balance-zero-start);
-    --balance-fill-end: var(--balance-zero-end);
-    --balance-label: var(--balance-zero-label);
-  }
-}
-@keyframes transaction-in {
-  from {
-    transform: translateY(var(--transaction-offset));
-  }
-}
-@keyframes editor-menu-in {
-  from {
-    opacity: 0.9;
-    transform: translateX(10px);
   }
 }
 @keyframes editorial-backdrop {
@@ -291,31 +370,9 @@
     opacity: 0;
   }
 }
-@keyframes editorial-explanation {
-  from {
-    opacity: 0.9;
-    transform: translateY(-3px);
-  }
-}
 @keyframes editorial-reveal {
   from {
     opacity: 0.92;
-  }
-}
-@keyframes editorial-saved {
-  from {
-    background-color: var(--surface-hover);
-  }
-}
-@keyframes auth-content-out {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes auth-content-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
   }
 }
 @keyframes auth-float {

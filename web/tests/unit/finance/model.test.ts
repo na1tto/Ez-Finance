@@ -1,8 +1,9 @@
 // @vitest-environment node
 // Migrado de tests/unit/finance.test.mjs (node:test), com as mesmas asserções.
 import { describe, expect, it } from 'vitest'
+import { dayBefore, pickedDayLabel } from '../../../src/finance/model/dates'
 import { money } from '../../../src/finance/model/money'
-import { draftFromItem, normalizeTransaction } from '../../../src/finance/model/transaction'
+import { draftFromItem, invalidFields, normalizeTransaction } from '../../../src/finance/model/transaction'
 
 describe('normalizeTransaction', () => {
   it('normaliza uma despesa em centavos inteiros e preserva o dia civil', () => {
@@ -31,6 +32,20 @@ describe('normalizeTransaction', () => {
     expect(field({ category: 'income-salary' })).toBe('category')
   })
 
+  it('aponta todos os campos inválidos na ordem da tela, e o valor vazio à parte do fora da faixa', () => {
+    const draft = { kind: 'expense' as const, description: ' ', amount: ' ', date: '2024-03-02', category: '' }
+    expect(invalidFields(draft, '2024-03-01')).toEqual([
+      { field: 'amount', message: 'Informe um valor.' },
+      { field: 'description', message: 'Informe uma descrição.' },
+      { field: 'category', message: 'Escolha uma categoria.' },
+      { field: 'date', message: 'Informe uma data válida, até hoje.' },
+    ])
+    expect(invalidFields({ ...draft, amount: '1.000.000,00' }, '2024-03-01')[0]).toEqual({
+      field: 'amount',
+      message: 'De 0,01 a 999.999,99.',
+    })
+  })
+
   it('normaliza a máscara pt-BR e reabre o valor no mesmo formato', () => {
     const draft = {
       kind: 'income' as const,
@@ -49,5 +64,20 @@ describe('normalizeTransaction', () => {
 describe('money', () => {
   it('formata o maior total do contrato mantendo os centavos', () => {
     expect(money(-9007199254740991).replace(/\s/g, ' ')).toBe('-R$ 90.071.992.547.409,91')
+  })
+})
+
+describe('dia do lançamento', () => {
+  it('ontem atravessa mês, ano e fevereiro bissexto', () => {
+    expect(['2026-12-26', '2026-01-01', '2024-03-01'].map(dayBefore)).toEqual([
+      '2026-12-25',
+      '2025-12-31',
+      '2024-02-29',
+    ])
+  })
+
+  it('o dia escolhido é curto e só mostra o ano quando não é o atual', () => {
+    expect(pickedDayLabel('2026-12-02', '2026-12-26')).toBe('2 dez')
+    expect(pickedDayLabel('2025-05-12', '2026-12-26')).toBe('12 mai 2025')
   })
 })

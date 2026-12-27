@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import '../styles/motion.css'
 import { panel } from './classes'
 
 const controls =
@@ -23,15 +24,18 @@ function wrapTab(event: KeyboardEvent<HTMLDialogElement>) {
   }
 }
 
-// Diálogo de formulário: centralizado no desktop, ancorado na base no celular. Tab não sai dele e clicar
-// fora não fecha; Escape só pede o fechamento, e quem usa decide.
+// Painel de formulário: encostado à direita a partir de 640 px, ancorado na base no celular. Tab não sai dele
+// e clicar fora não fecha; Escape só pede o fechamento, e quem usa decide.
+// Três partes: cabeçalho e rodapé parados, e só o meio rola.
 export function SheetDialog({
   id,
   open,
   labelledBy,
   dismiss,
   locked = false,
-  className,
+  className = '',
+  header,
+  footer,
   children,
 }: {
   id?: string
@@ -40,8 +44,10 @@ export function SheetDialog({
   dismiss: () => void
   /** Durante um envio: Escape não faz nada. */
   locked?: boolean
-  /** Largura no desktop e classes próprias de quem usa. */
-  className: string
+  /** Classes próprias de quem usa. */
+  className?: string
+  header: ReactNode
+  footer?: ReactNode
   children: ReactNode
 }) {
   const modal = useRef<HTMLDialogElement>(null)
@@ -51,15 +57,19 @@ export function SheetDialog({
     return () => node?.close()
   }, [open])
 
-  // O Chromium fecha o diálogo no segundo Escape seguido, mesmo com `cancel` impedido: a tecla para antes.
+  // Depois de alguns Escapes seguidos, o Chromium fecha o diálogo à força, sem `cancel`, e o rascunho se perde.
+  // A tecla para antes disso e vira um pedido, menos quando há outro diálogo aberto por cima: o último do documento.
   useEffect(() => {
-    if (!locked) return
+    if (!open) return
     const hold = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') event.preventDefault()
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+      if ([...document.querySelectorAll('dialog[open]')].at(-1) !== modal.current) return
+      event.preventDefault()
+      if (!locked && !event.repeat) dismiss()
     }
     document.addEventListener('keydown', hold)
     return () => document.removeEventListener('keydown', hold)
-  }, [locked])
+  }, [open, locked, dismiss])
 
   return (
     <dialog
@@ -68,12 +78,21 @@ export function SheetDialog({
       aria-labelledby={labelledBy}
       onKeyDown={wrapTab}
       onCancel={event => {
+        // Pedido sem tecla, como o gesto de voltar. O `cancel` de um seletor de arquivo também sobe até aqui.
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
         if (!locked) dismiss()
       }}
-      className={`inset-x-0 top-auto bottom-0 mx-auto mb-0 max-h-[92dvh] w-full max-w-none overscroll-contain rounded-b-none p-4 shadow-lg backdrop:bg-(--surface-backdrop) sm:inset-0 sm:m-auto sm:w-[calc(100%-2rem)] sm:rounded-b-lg sm:p-6 ${className} ${panel}`}
+      className={`sheet inset-x-0 top-auto bottom-0 w-full max-w-none rounded-b-none shadow-lg backdrop:bg-(--surface-backdrop) sm:start-auto sm:top-0 sm:h-dvh sm:max-h-none sm:w-[28.75rem] sm:rounded-tr-none sm:rounded-bl-lg h-[min(95dvh,45.625rem)] max-h-none flex-col overflow-hidden p-0 open:flex ${className} ${panel}`}
     >
-      {children}
+      {header}
+      <div
+        data-sheet-body
+        className="relative min-h-0 flex-1 scroll-py-4 overflow-y-auto overscroll-contain px-4 pb-4 sm:px-6"
+      >
+        {children}
+      </div>
+      {footer}
     </dialog>
   )
 }

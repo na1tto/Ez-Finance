@@ -1,12 +1,13 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import { playOnce } from '../ui/motion'
+import { goTo, playOnce } from '../ui/motion'
 import type { Saved } from './editor/mutation'
+import type { Monthly as MonthData } from './model/transaction'
 import type { useMonthly } from './useMonthly'
 
 type Monthly = ReturnType<typeof useMonthly>
 
 // Movimentos do relatório confirmado: revela um recorte novo, a menos que o saldo
-// já esteja contando para ele, e destaca a linha recém-salva quando ela está visível.
+// já esteja contando para ele, e leva à linha recém-salva quando ela está no recorte.
 export function useReportMotion({
   monthly,
   view,
@@ -18,27 +19,29 @@ export function useReportMotion({
   view: string
   showEditor: boolean
   saved: Saved | null
-  countedResult: RefObject<Monthly['display']>
+  countedResult: RefObject<MonthData | undefined>
 }) {
   const report = useRef<HTMLDivElement>(null)
-  const revealed = useRef<Monthly['display']>(undefined)
+  const revealed = useRef(new WeakSet<MonthData>())
   const animatedSave = useRef<Saved | null>(null)
 
+  // Escolher uma categoria não revela o relatório de novo: é o mesmo mês.
+  const shown = monthly.display?.whole
+
   useEffect(() => {
-    const result = monthly.display
-    if (!result?.data || monthly.failed || revealed.current === result) return
-    revealed.current = result
+    if (!shown || monthly.failed || revealed.current.has(shown)) return
+    revealed.current.add(shown)
     const node = report.current
-    if (node && countedResult.current !== result) return playOnce(node, 'confirmed-report', 'editorial-reveal')
+    if (node && countedResult.current !== shown) return playOnce(node, 'confirmed-report', 'editorial-reveal')
     return undefined
-  }, [monthly.display, monthly.failed, view, countedResult])
+  }, [shown, monthly.failed, countedResult])
 
   useEffect(() => {
     if (monthly.loading || monthly.failed || !saved?.highlightId || animatedSave.current === saved) return
     animatedSave.current = saved
     const row = showEditor && document.getElementById(`entry-${saved.highlightId}`)?.closest('button')
     if (!row || !report.current?.contains(row)) return
-    return playOnce(row, 'saved-row', 'editorial-saved')
+    return goTo(row)
   }, [view, showEditor, monthly.loading, monthly.failed, monthly.display, saved])
 
   return report

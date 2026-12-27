@@ -1,24 +1,18 @@
 import { useEffect, useRef } from 'react'
 import { destructive, dialogActions, panel, secondary, subtitle } from '../../ui/classes'
-import type { Confirmation } from './editorState'
 
 const sessionWarning = 'A operação pode já ter sido gravada. Confira o resumo antes de repetir.'
 
+// Aviso ao sair da conta ou trocar de tela com algo pendente. Descartar e excluir perguntam no rodapé do painel.
 export function ConfirmDialog({
-  confirmation,
-  title,
-  dirty,
+  exiting,
   uncertain,
-  overEditor,
   notice = 'Os dados não salvos do formulário serão descartados.',
   close,
   confirm,
 }: {
-  confirmation: Confirmation
-  title: string
-  dirty: boolean
+  exiting: boolean
   uncertain: boolean
-  overEditor: boolean
   /** Texto do descarte; o padrão fala do formulário manual. */
   notice?: string | undefined
   close: () => void
@@ -26,8 +20,6 @@ export function ConfirmDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
-  const deleting = confirmation.action === 'delete'
-  const exiting = confirmation.action === 'exit'
   useEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
@@ -39,7 +31,7 @@ export function ConfirmDialog({
   return (
     <dialog
       ref={ref}
-      className={`m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md overscroll-contain p-6 text-(--text-strong) shadow-lg ${overEditor ? 'backdrop:bg-transparent' : 'backdrop:bg-(--surface-backdrop)'} ${panel}`}
+      className={`m-auto max-h-[calc(100%-2rem)] w-[calc(100%-2rem)] max-w-md overscroll-contain p-6 text-(--text-strong) shadow-lg backdrop:bg-(--surface-backdrop) ${panel}`}
       onCancel={event => {
         event.preventDefault()
         ref.current?.close()
@@ -49,19 +41,10 @@ export function ConfirmDialog({
       aria-describedby="confirmation-help"
     >
       <h2 className={subtitle} id="confirmation-title">
-        {deleting ? 'Excluir lançamento?' : exiting ? 'Sair da conta?' : 'Descartar alterações?'}
+        {exiting ? 'Sair da conta?' : 'Descartar alterações?'}
       </h2>
       <p className="mt-3 [overflow-wrap:anywhere]" id="confirmation-help">
-        {deleting ? (
-          <>
-            O lançamento <strong>{title}</strong> será excluído permanentemente.
-            {dirty ? ' As alterações não salvas também serão descartadas após a exclusão.' : ''}
-          </>
-        ) : uncertain ? (
-          sessionWarning
-        ) : (
-          notice
-        )}
+        {uncertain ? sessionWarning : notice}
       </p>
       <div className={dialogActions}>
         <button
@@ -73,7 +56,7 @@ export function ConfirmDialog({
             close()
           }}
         >
-          {deleting ? 'Cancelar' : 'Continuar editando'}
+          Continuar editando
         </button>
         <button
           type="button"
@@ -83,7 +66,7 @@ export function ConfirmDialog({
             confirm()
           }}
         >
-          {deleting ? 'Excluir' : exiting ? 'Sair mesmo assim' : 'Descartar alterações'}
+          {exiting ? 'Sair mesmo assim' : 'Descartar alterações'}
         </button>
       </div>
     </dialog>
