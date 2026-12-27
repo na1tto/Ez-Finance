@@ -9,11 +9,11 @@ const rows = ['w-3/5', 'w-2/5', 'w-4/6', 'w-1/3']
 // `role="status"` de MonthReport, que já estava na página.
 export function MonthLoading({
   month,
-  low,
+  low = false,
 }: {
   month: string
   /** Bloco lilás baixo, de uma faixa só, como o de Lançamentos. */
-  low: boolean
+  low?: boolean
 }) {
   return (
     <div aria-hidden="true" className="grid gap-4">

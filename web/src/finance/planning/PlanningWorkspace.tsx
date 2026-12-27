@@ -5,8 +5,8 @@ import type { ExpenseCategory } from '../model/categories'
 import { monthName } from '../model/dates'
 import { CloudArt } from '../summary/CloudArt'
 import { HeroMessage } from '../summary/HeroMessage'
+import { MonthLoading } from '../summary/MonthLoading'
 import { StaleNotice } from '../summary/StaleNotice'
-import { WalletLoading } from '../summary/WalletLoading'
 import { useRetryFocus } from '../useRetryFocus'
 import { BudgetCard } from './BudgetCard'
 import { BudgetTotal } from './BudgetTotal'
@@ -47,7 +47,7 @@ export function PlanningWorkspace({
       <p role="status" className="sr-only">
         {loading ? `Carregando ${asked}…` : ''}
       </p>
-      {loading ? <WalletLoading month={asked} /> : null}
+      {loading ? <MonthLoading month={asked} /> : null}
       {failed && !view ? (
         <HeroMessage
           alert
