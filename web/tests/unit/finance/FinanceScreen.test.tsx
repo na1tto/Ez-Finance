@@ -99,8 +99,8 @@ async function openImport(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Registrar' }))
   const dialog = screen.getByRole('dialog', { name: 'Novo lançamento' })
   await user.click(within(dialog).getByRole('button', { name: 'Importar extrato' }))
-  await user.upload(within(dialog).getByLabelText('Arquivo OFX'), statement())
-  await within(dialog).findByRole('checkbox', { name: 'Farmácia Bem' })
+  await user.upload(within(dialog).getByLabelText('Escolha o arquivo do extrato'), statement())
+  await within(dialog).findByRole('heading', { name: /^(Para importar|Ficam de fora) 2$/ })
   return dialog
 }
 
@@ -164,7 +164,7 @@ describe('FinanceScreen', () => {
     renderScreen()
     await user.click(await screen.findByRole('button', { name: 'Importar extrato' }))
     const dialog = screen.getByRole('dialog', { name: 'Importar extrato' })
-    await user.upload(within(dialog).getByLabelText('Arquivo OFX'), statement())
+    await user.upload(within(dialog).getByLabelText('Escolha o arquivo do extrato'), statement())
     await within(dialog).findByRole('checkbox', { name: 'Farmácia Bem' })
     await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
     await waitFor(() => expect(entry('Farmácia Bem')).toBeTruthy())
@@ -365,8 +365,9 @@ describe('FinanceScreen', () => {
     await user.type(within(dialog).getByLabelText('Descrição'), 'Rascunho')
     await user.click(within(dialog).getByRole('button', { name: 'Importar extrato' }))
     expect(within(dialog).queryByLabelText('Descrição')).toBeNull()
-    expect(within(dialog).getByLabelText('Arquivo OFX')).toBeTruthy()
-    expect(dialog.className).toContain('sm:min-w-[min(48rem,100%)]')
+    expect(within(dialog).getByLabelText('Escolha o arquivo do extrato')).toBeTruthy()
+    expect(dialog.className).toContain('sm:w-[28.75rem]')
+    expect(dialog.className).not.toContain('sm:min-w-')
     await user.click(within(dialog).getByRole('button', { name: 'Digitar lançamento' }))
     expect(within(dialog).getByLabelText<HTMLInputElement>('Descrição').value).toBe('Rascunho')
     expect(dialog.className).toContain('sm:w-[28.75rem]')
@@ -401,10 +402,9 @@ describe('FinanceScreen', () => {
     await waitFor(() => expect(entry('Farmácia Bem')).toBeTruthy())
 
     const dialog = await openImport(user)
-    expect(within(dialog).getAllByText('Já importado')).toHaveLength(2)
-    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Importar 0 lançamentos' }).disabled).toBe(
-      true,
-    )
+    expect(within(dialog).getAllByText('já importado')).toHaveLength(2)
+    expect(within(dialog).getByText('Tudo deste extrato já está no Ez Finance.')).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: /^(Importar \d|Marque)/ })).toBeNull()
     expect(calls.filter(call => call.method === 'POST')).toHaveLength(2)
   })
 
@@ -421,13 +421,14 @@ describe('FinanceScreen', () => {
 
     const release = holdPosts()
     await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
-    await within(dialog).findByRole('button', { name: 'Importando… 0 de 2' })
+    await within(dialog).findByRole('button', { name: 'Importando 0 de 2' })
+    expect(document.activeElement).toBe(within(dialog).getByRole('heading', { name: 'Importar extrato' }))
     expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Fechar' }).disabled).toBe(true)
     dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
     expect(screen.queryByRole('button', { name: 'Descartar' })).toBeNull()
     expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Digitar lançamento' }).disabled).toBe(true)
     release()
-    await within(dialog).findByRole('button', { name: 'Importando… 1 de 2' })
+    await within(dialog).findByRole('button', { name: 'Importando 1 de 2' })
     release()
     await screen.findByText('2 lançamentos importados.')
     expect(calls.filter(call => call.method === 'POST')).toHaveLength(2)
@@ -511,6 +512,7 @@ describe('FinanceScreen', () => {
     )
     await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
     await within(dialog).findByText('1 lançamento não foi importado.')
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Concluir' }))
     await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
     const confirm = question()
     expect(confirm.textContent).toContain('O lançamento já importado continua salvo.')
@@ -533,7 +535,8 @@ describe('FinanceScreen', () => {
       init?.method === 'POST' && ++posts === 2 ? Promise.resolve(json(503, {})) : serve(input, init),
     )
     await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
-    await within(dialog).findByText(/^A importação parou: 1 de 2/)
+    await within(dialog).findByText('1 entrou, 1 não. Tente de novo: não duplica.')
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Tentar de novo' }))
     await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
     const confirm = question()
     expect(confirm.textContent).toContain('O lançamento já importado continua salvo.')

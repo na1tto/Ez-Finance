@@ -21,6 +21,7 @@ const iconPaths = {
   mail: 'M3.5 6h17v12.5h-17zM4 6.5l8 6.5 8-6.5',
   arrowIn: 'M17 7 7 17m0-8v8h8',
   list: 'M5 4h14v16H5zM8.5 9h7m-7 3.5h7m-7 3.5h4',
+  file: 'M6 3h8l4.5 4.5V21H6zM14 3v4.5h4.5M12.2 17.5v-6m-2.7 2.5 2.7-2.7 2.7 2.7',
   offline: 'M7 18.5h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 10a4.3 4.3 0 0 0 1 8.5zM5 21 19 4',
 } as const
 
@@ -29,6 +30,7 @@ const iconFills: Partial<Record<keyof typeof iconPaths, string>> = {
   planning: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
   analytics: 'M5 13h3.5v7H5zM15.5 9H19v11h-3.5z',
   transactions: 'M5 4h14v16H5z',
+  file: 'M6 3h8l4.5 4.5V21H6z',
   settings: 'M9.5 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0zM6 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0z',
 }
 

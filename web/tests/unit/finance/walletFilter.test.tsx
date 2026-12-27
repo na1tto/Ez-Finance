@@ -158,7 +158,7 @@ describe('situações da Carteira', () => {
     const { user } = setup([])
     await user.click(await screen.findByRole('button', { name: 'Importar extrato' }))
     const dialog = screen.getByRole('dialog', { name: 'Importar extrato' })
-    expect(within(dialog).getByLabelText('Arquivo OFX')).toBeTruthy()
+    expect(within(dialog).getByLabelText('Escolha o arquivo do extrato')).toBeTruthy()
   })
 
   it('falha sem leitura anterior não mostra valor nenhum', async () => {

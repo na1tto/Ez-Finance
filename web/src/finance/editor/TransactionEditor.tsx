@@ -36,7 +36,7 @@ export function TransactionEditor({ controller, importer }: Props) {
         open={visible}
         labelledBy="expense-title"
         dismiss={dismiss}
-        className={`expense ${importing ? 'sm:min-w-[min(48rem,100%)]' : ''}`}
+        className="expense"
         header={
           <EditorHeader
             title={editor.mode !== 'create' ? 'Editar lançamento' : importing ? 'Importar extrato' : 'Novo lançamento'}
@@ -48,7 +48,14 @@ export function TransactionEditor({ controller, importer }: Props) {
             close={dismiss}
           />
         }
-        footer={<EditorFooter form={formId} controller={controller} importing={importing} discard={discard} />}
+        footer={
+          <EditorFooter
+            form={formId}
+            controller={controller}
+            importer={importing ? importer : undefined}
+            discard={discard}
+          />
+        }
       >
         {/* Com uma pergunta no rodapé, o conteúdo continua à vista, mas espera a resposta. */}
         <div inert={asking}>
@@ -63,7 +70,7 @@ export function TransactionEditor({ controller, importer }: Props) {
                 : 'Não foi possível carregar o lançamento.'}
             </p>
           ) : importing ? (
-            <StatementImport importer={importer} />
+            <StatementImport importer={importer} titleRef={controller.focus.formTitle} />
           ) : (
             <TransactionForm id={formId} controller={controller} />
           )}

@@ -1,6 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { ImportFooter } from '../../../../src/finance/import/ImportFooter'
+import { period, shortFileName } from '../../../../src/finance/import/importText'
 import { StatementImport } from '../../../../src/finance/import/StatementImport'
 import type { PreviewRow, useStatementImport } from '../../../../src/finance/import/useStatementImport'
 
@@ -37,6 +39,7 @@ function importerOf(patch: Partial<Importer> = {}): Importer {
     setMode: vi.fn(),
     phase: 'preview',
     rows,
+    fileName: 'extrato.ofx',
     account: { bankId: '0033', accountId: '01002345-6' },
     error: null,
     progress: { done: 0, total: 2 },
@@ -55,83 +58,127 @@ function importerOf(patch: Partial<Importer> = {}): Importer {
   }
 }
 
+// O meio do painel e o rodapé, como o editor os monta.
+const panel = (importer: Importer) => (
+  <>
+    <StatementImport importer={importer} titleRef={{ current: null }} />
+    <ImportFooter importer={importer} action="" />
+  </>
+)
+const empty: Partial<Importer> = { phase: 'idle', rows: [], account: null, fileName: '' }
+const group = (name: string) => screen.getByRole('region', { name })
+const checkbox = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name })
+
 describe('StatementImport', () => {
-  it('mostra contagens, estados em texto e categorias do tipo', () => {
-    render(<StatementImport importer={importerOf()} />)
+  it('separa o que entra do que fica de fora, com contagem, motivo em texto e categorias do tipo', () => {
+    render(panel(importerOf()))
 
-    expect(screen.getByLabelText('Arquivo OFX').getAttribute('accept')).toBe('.ofx')
+    expect(screen.getByText(/^extrato\.ofx, de 1 a 20 de dezembro/)).toBeTruthy()
     expect(screen.getByText('Conta 0033 · ••••45-6')).toBeTruthy()
-    expect(screen.getByText('4 transações · 1 já importada · 1 bloqueada')).toBeTruthy()
-    expect(screen.getByText('01/12/2026 – 20/12/2026')).toBeTruthy()
 
-    const items = within(screen.getByRole('list')).getAllByRole('listitem')
-    expect(items).toHaveLength(4)
-    expect(within(items[2] as HTMLElement).getByText('Já importado')).toBeTruthy()
-    expect(within(items[3] as HTMLElement).getByText('Data futura')).toBeTruthy()
-    expect(within(items[0] as HTMLElement).getByText(/^-R\$\s12,50$/)).toBeTruthy()
-    expect(within(items[1] as HTMLElement).getByText(/^R\$\s5\.000,00$/)).toBeTruthy()
+    const ready = within(group('Para importar 2')).getAllByRole('listitem')
+    expect(ready).toHaveLength(2)
+    expect(within(ready[0] as HTMLElement).getByText(/^-R\$\s12,50$/)).toBeTruthy()
+    expect(within(ready[1] as HTMLElement).getByText(/^\+R\$\s5\.000,00$/)).toBeTruthy()
+    expect(within(ready[1] as HTMLElement).getByText(/^5 dez/)).toBeTruthy()
+
+    const out = group('Ficam de fora 2')
+    const left = within(out).getAllByRole('listitem')
+    expect(within(left[0] as HTMLElement).getByText('já importado')).toBeTruthy()
+    expect(within(left[1] as HTMLElement).getByText('data futura')).toBeTruthy()
+    expect(within(out).queryByRole('checkbox')).toBeNull()
+    expect(within(out).queryByRole('combobox')).toBeNull()
 
     const expenseOptions = within(screen.getByLabelText('Categoria de Padaria')).getAllByRole('option')
     expect(expenseOptions.map(option => option.textContent)).toContain('Alimentação')
     expect(expenseOptions.map(option => option.textContent)).not.toContain('Salário')
     const incomeOptions = within(screen.getByLabelText('Categoria de Salário')).getAllByRole('option')
     expect(incomeOptions.map(option => option.textContent)).toContain('Salário')
-    expect(screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Mercado' }).disabled).toBe(true)
-    expect(screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Compra futura' }).disabled).toBe(true)
   })
 
   it('alterna seleção e categoria', async () => {
     const importer = importerOf()
-    render(<StatementImport importer={importer} />)
+    render(panel(importer))
 
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Padaria' }))
+    await userEvent.click(checkbox('Padaria'))
     expect(importer.toggle).toHaveBeenCalledWith('a')
     await userEvent.selectOptions(screen.getByLabelText('Categoria de Padaria'), 'expense-food')
     expect(importer.setCategory).toHaveBeenCalledWith('a', 'expense-food')
   })
 
-  it('envia o arquivo escolhido', async () => {
-    const importer = importerOf({ phase: 'idle', rows: [], account: null })
-    render(<StatementImport importer={importer} />)
+  it.each<[string, Partial<Importer>]>([
+    ['Escolha o arquivo do extrato', empty],
+    ['Trocar arquivo', {}],
+  ])('envia o arquivo escolhido em "%s"', async (label, patch) => {
+    const importer = importerOf(patch)
+    render(panel(importer))
 
+    const input = screen.getByLabelText(label)
+    expect(input.getAttribute('accept')).toBe('.ofx')
     const file = new File(['x'], 'extrato.ofx')
-    await userEvent.upload(screen.getByLabelText('Arquivo OFX'), file)
+    await userEvent.upload(input, file)
     expect(importer.chooseFile).toHaveBeenCalledWith(file)
   })
 
+  it('o erro do arquivo entra no lugar de "Formato OFX" e descreve a entrada', () => {
+    const { rerender } = render(panel(importerOf(empty)))
+    const help = screen.getByText('Formato OFX')
+
+    rerender(panel(importerOf({ ...empty, error: 'O arquivo passa de 2 MB.' })))
+    expect(screen.queryByText('Formato OFX')).toBeNull()
+    expect(help.contains(within(help).getByRole('alert'))).toBe(true)
+    const input = screen.getByLabelText('Escolha o arquivo do extrato')
+    expect(input.getAttribute('aria-describedby')).toContain(help.id)
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('arquivo recusado depois da conferência devolve o foco à escolha', () => {
+    const { rerender } = render(panel(importerOf({ ...empty, phase: 'reading', fileName: 'extrato.ofx' })))
+    rerender(panel(importerOf({ ...empty, error: 'Não foi possível conferir.' })))
+    expect(document.activeElement).toBe(screen.getByLabelText('Escolha o arquivo do extrato'))
+  })
+
   it('rótulo do botão segue a seleção e o progresso', () => {
-    const { rerender } = render(<StatementImport importer={importerOf({ selectedCount: 1 })} />)
+    const { rerender } = render(panel(importerOf({ selectedCount: 1 })))
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Importar 1 lançamento' }).disabled).toBe(false)
 
-    rerender(<StatementImport importer={importerOf({ selectedCount: 0 })} />)
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Importar 0 lançamentos' }).disabled).toBe(true)
+    rerender(panel(importerOf({ selectedCount: 0 })))
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Marque ao menos um' }).disabled).toBe(true)
 
-    rerender(
-      <StatementImport importer={importerOf({ phase: 'saving', saving: true, progress: { done: 1, total: 3 } })} />,
-    )
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Importando… 1 de 3' }).disabled).toBe(true)
-    expect(screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Padaria' }).disabled).toBe(true)
+    rerender(panel(importerOf({ phase: 'saving', saving: true, progress: { done: 1, total: 4 } })))
+    const sending = screen.getByRole<HTMLButtonElement>('button', { name: 'Importando 1 de 4' })
+    expect(sending.disabled).toBe(true)
+    expect(sending.querySelector<HTMLElement>('[data-import-progress]')?.style.width).toBe('25%')
+    expect(checkbox('Padaria').disabled).toBe(true)
   })
 
   it('chama confirm ao importar', async () => {
     const importer = importerOf()
-    render(<StatementImport importer={importer} />)
+    render(panel(importer))
     await userEvent.click(screen.getByRole('button', { name: 'Importar 2 lançamentos' }))
     expect(importer.confirm).toHaveBeenCalledTimes(1)
   })
 
   it('mostra erro e "Tentar de novo"', async () => {
-    const importer = importerOf({ error: 'A importação parou: 1 de 2 lançamentos foram importados.' })
-    render(<StatementImport importer={importer} />)
+    const importer = importerOf({ error: '1 entrou, 1 não. Tente de novo: não duplica.' })
+    render(panel(importer))
 
-    expect(screen.getByRole('alert').textContent).toContain('A importação parou')
+    expect(screen.getByRole('alert').textContent).toBe('1 entrou, 1 não. Tente de novo: não duplica.')
     await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
     expect(importer.confirm).toHaveBeenCalledTimes(1)
   })
 
-  it('avisa a conferência em andamento', () => {
-    render(<StatementImport importer={importerOf({ phase: 'reading', rows: [], account: null })} />)
-    expect(screen.getByRole('status').textContent).toContain('Conferindo lançamentos já importados…')
+  it('avisa a conferência em andamento com o nome do arquivo', () => {
+    render(
+      <StatementImport
+        importer={importerOf({ ...empty, phase: 'reading', fileName: 'dezembro.ofx' })}
+        titleRef={{ current: null }}
+      />,
+    )
+    const status = screen.getByRole('status').textContent
+    expect(status).toContain('dezembro.ofx')
+    expect(status).toContain('Conferindo o que você já importou…')
+    expect(screen.queryByLabelText('Escolha o arquivo do extrato')).toBeNull()
   })
 
   it('na revisão, mostra as falhas e conclui', async () => {
@@ -140,32 +187,56 @@ describe('StatementImport', () => {
       row({ id: 'b', description: 'Mercado', selected: true, outcome: 'failed' }),
     ]
     const importer = importerOf({ phase: 'review', rows: reviewed, selectedCount: 0 })
-    render(<StatementImport importer={importer} />)
+    render(panel(importer))
 
-    expect(screen.getByText('Não importado')).toBeTruthy()
+    expect(within(group('Resultado 2')).getByText('não importado')).toBeTruthy()
     expect(screen.getByText('1 lançamento não foi importado.')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Concluir' }))
     expect(importer.finish).toHaveBeenCalledTimes(1)
-    expect(screen.queryByLabelText('Arquivo OFX')).toBeNull()
+    expect(screen.queryByLabelText('Trocar arquivo')).toBeNull()
   })
 
-  it('mostra a repetida no extrato com estado e contagem próprios', () => {
+  it('a repetida no extrato fica de fora com motivo próprio', () => {
     const repeated = [
       row({ id: 'x', description: 'Café' }),
       row({ id: 'x', description: 'Café de novo', selected: false, repeated: true }),
     ]
-    render(<StatementImport importer={importerOf({ rows: repeated, selectedCount: 1 })} />)
-    expect(screen.getByText('2 transações · 0 já importadas · 0 bloqueadas · 1 repetida')).toBeTruthy()
-    expect(screen.getByText('Repetida no extrato')).toBeTruthy()
-    expect(screen.queryByText('Já importado')).toBeNull()
-    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Café de novo' }).disabled).toBe(true)
+    render(panel(importerOf({ rows: repeated, selectedCount: 1 })))
+    expect(group('Para importar 1')).toBeTruthy()
+    expect(within(group('Ficam de fora 1')).getByText('repetido no extrato')).toBeTruthy()
+    expect(screen.queryByText('já importado')).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: 'Café de novo' })).toBeNull()
+  })
+
+  it('só diz que tudo já está no app quando nada ficou de fora por outro motivo', () => {
+    const existing = row({ id: 'c', description: 'Mercado', selected: false, existing: true })
+    const future = row({ id: 'd', description: 'Futura', selected: false, blocked: 'future' })
+    const { rerender } = render(panel(importerOf({ rows: [existing], selectedCount: 0 })))
+    expect(screen.getByText('Tudo deste extrato já está no Ez Finance.')).toBeTruthy()
+
+    rerender(panel(importerOf({ rows: [existing, future], selectedCount: 0 })))
+    expect(screen.queryByText('Tudo deste extrato já está no Ez Finance.')).toBeNull()
+    expect(screen.getByText('Nada novo para importar neste extrato.')).toBeTruthy()
+  })
+
+  it('valor e data que não deu para ler não aparecem como dado', () => {
+    const unread = [
+      row({ id: 'a', description: 'Sem valor', selected: false, blocked: 'amount', amountCents: 0 }),
+      row({ id: 'b', description: 'Sem data', selected: false, blocked: 'date', occurredOn: '' }),
+    ]
+    render(panel(importerOf({ rows: unread, selectedCount: 0 })))
+    const [amount, date] = within(group('Ficam de fora 2')).getAllByRole('listitem')
+    expect(amount?.textContent).not.toContain('R$')
+    expect(amount?.textContent).toContain('valor inválido')
+    expect(date?.querySelector('time')).toBeNull()
+    expect(date?.textContent).toContain('data inválida')
   })
 
   it('não repete a chave de linhas com o mesmo FITID', () => {
     const duplicated = [row({ id: 'x', description: 'Café' }), row({ id: 'x', description: 'Café', existing: true })]
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     try {
-      render(<StatementImport importer={importerOf({ rows: duplicated })} />)
+      render(panel(importerOf({ rows: duplicated })))
       expect(error).not.toHaveBeenCalled()
       expect(screen.getAllByRole('listitem')).toHaveLength(2)
     } finally {
@@ -174,23 +245,45 @@ describe('StatementImport', () => {
   })
 
   it('mantém a seleção visível, desabilitada, durante a gravação e a revisão', () => {
-    const checkbox = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name })
-    const { rerender } = render(<StatementImport importer={importerOf({ phase: 'saving', saving: true })} />)
+    const { rerender } = render(panel(importerOf({ phase: 'saving', saving: true })))
     expect([checkbox('Padaria').checked, checkbox('Padaria').disabled]).toEqual([true, true])
     expect([checkbox('Salário').checked, checkbox('Salário').disabled]).toEqual([true, true])
-    expect(checkbox('Mercado').checked).toBe(false)
 
     const reviewed = [
       row({ id: 'a', description: 'Padaria', outcome: 'created' }),
       row({ id: 'b', description: 'Pão', outcome: 'failed' }),
       row({ id: 'e', description: 'Feira', selected: false }),
     ]
-    rerender(<StatementImport importer={importerOf({ phase: 'review', rows: reviewed, selectedCount: 0 })} />)
+    rerender(panel(importerOf({ phase: 'review', rows: reviewed, selectedCount: 0 })))
     expect([checkbox('Padaria').checked, checkbox('Pão').checked, checkbox('Feira').checked]).toEqual([
       true,
       true,
       false,
     ])
     expect(checkbox('Pão').disabled).toBe(true)
+  })
+})
+
+describe('textos da importação', () => {
+  const between = (...days: string[]) =>
+    period(
+      days.map((occurredOn, index) => row({ id: String(index), description: 'x', occurredOn })),
+      '2026-12-27',
+    )
+
+  it('período no mesmo mês, entre meses, entre anos e de um dia só', () => {
+    expect(between('2026-12-30', '2026-12-11')).toBe('de 11 a 30 de dezembro')
+    expect(between('2025-12-01', '2025-12-09')).toBe('de 1 a 9 de dezembro de 2025')
+    expect(between('2026-11-28', '2026-12-03')).toBe('de 28 nov a 3 dez')
+    expect(between('2025-12-28', '2026-01-03')).toBe('de 28 dez 2025 a 3 jan')
+    expect(between('2026-12-11')).toBe('11 dez')
+    expect(between()).toBe('')
+  })
+
+  it('encurta só o nome longo, guardando o começo e o fim', () => {
+    expect(shortFileName('extrato.ofx')).toBe('extrato.ofx')
+    const short = shortFileName(`extrato-${'x'.repeat(200)}-dezembro.ofx`)
+    expect(short.length).toBeLessThan(41)
+    expect(short).toMatch(/^extrato-.+…dezembro\.ofx$/)
   })
 })
