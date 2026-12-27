@@ -129,6 +129,17 @@
     transition: transform 180ms var(--ease-standard);
   }
 }
+/* Planejamento: o anel cresce de `--ring-from` até o valor novo. */
+@media (prefers-reduced-motion: no-preference) {
+  .stage .progress-ring {
+    animation: progress-ring-in 700ms var(--ease-standard) backwards;
+  }
+}
+@keyframes progress-ring-in {
+  from {
+    stroke-dasharray: var(--ring-from);
+  }
+}
 @keyframes category-bar-in {
   from {
     width: var(--bar-from);

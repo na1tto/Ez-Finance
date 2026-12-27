@@ -12,9 +12,15 @@ const monthFormatter = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'UTC',
 })
 const dayFormatter = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' })
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 export const monthLabel = (month: string) => monthFormatter.format(new Date(`${month}-01T00:00:00Z`))
 /** Só o nome do mês, sem o ano. */
 export const monthName = (month: string) => monthLabel(month).split(' ')[0] ?? ''
+/** Quantos dias o mês tem: o dia 0 do seguinte é o último deste. */
+export const daysInMonth = (month: string) =>
+  new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate()
+/** O nome do mês no começo de uma frase. */
+export const monthNameCapital = (month: string) => capital(monthName(month))
 const shortMonthFormatter = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' })
 export const shortMonthLabel = (month: string) =>
   shortMonthFormatter.format(new Date(`${month}-01T00:00:00Z`)).replace('. de ', ' ')
@@ -40,8 +46,7 @@ const longDayFormatter = new Intl.DateTimeFormat('pt-BR', {
 export function dayHeading(day: string, now = today()) {
   if (day === now) return 'Hoje'
   if (day === dayBefore(now)) return 'Ontem'
-  const label = longDayFormatter.format(new Date(`${day}T00:00:00Z`))
-  return label.charAt(0).toUpperCase() + label.slice(1)
+  return capital(longDayFormatter.format(new Date(`${day}T00:00:00Z`)))
 }
 
 export function moveMonth(month: string, offset: -1 | 1) {

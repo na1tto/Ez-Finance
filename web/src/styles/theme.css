@@ -88,12 +88,6 @@
   --flow-expense: var(--raw-lilac-500);
   --flow-expense-stroke: var(--raw-lilac-700);
 
-  --budget-track: var(--raw-lilac-100);
-  --budget-used: var(--raw-lilac-300);
-  --budget-used-stroke: var(--raw-lilac-700);
-  --budget-over: var(--raw-red-600);
-  --budget-limit: var(--raw-ink-900);
-
   --art-accent: var(--raw-jade-600);
   --art-strong: var(--raw-jade-900);
   --art-highlight: var(--raw-lime-500);

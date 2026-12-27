@@ -132,16 +132,20 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await empty()
   await navigation.getByRole('button', { name: 'Planejamento', ...exact }).click()
   await heading('Planejamento').waitFor()
-  await heading('Defina um limite para saber quanto ainda pode gastar.').waitFor()
-  const spending = page.getByRole('region', { name: 'Categorias por gasto', ...exact })
+  await heading('Quanto você quer gastar por mês?').waitFor()
+  const spending = page.getByRole('region', { name: 'Ainda sem limite', ...exact })
   assert.deepEqual(
-    (await spending.getByRole('listitem').locator('strong').allTextContents()).map(clean),
-    Array(6).fill('R$ 0,00'),
-    'Planejamento sem lançamentos deve listar as seis categorias de despesa, todas zeradas.',
+    (await spending.getByRole('listitem').allTextContents()).map(row => /Nenhum gasto ainda/.test(row)),
+    Array(6).fill(true),
+    'Planejamento sem lançamentos deve listar as seis categorias de despesa, todas sem gasto.',
   )
   assert.equal(await heading('Com limite').count(), 0, 'Sem limite definido não deve haver lista "Com limite".')
-  assert.equal(await page.locator('[data-budget-bar]').count(), 0, 'Sem limite definido não deve haver barra.')
-  assert.equal(await page.getByText(/Restam|Sobraram/).count(), 0, 'Sem limite definido não deve haver valor restante.')
+  assert.equal(await page.locator('[data-ring]').count(), 0, 'Sem limite definido não deve haver anel.')
+  assert.equal(
+    await page.getByText(/Restam|Sobraram|Sobrou/).count(),
+    0,
+    'Sem limite definido não deve haver valor restante.',
+  )
   if (screenshots) await page.screenshot({ path: join(screenshots, 'planejamento-vazio-1280.png') })
   await button(page, 'Ver lançamentos de Alimentação').press('Enter')
   await heading('Lançamentos').waitFor()

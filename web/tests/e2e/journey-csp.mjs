@@ -109,7 +109,7 @@ function monthOf(month, created) {
   return { month, items, totals: { incomeCents, expenseCents, balanceCents: incomeCents - expenseCents } }
 }
 
-/** Tela financeira: barras da Carteira, das Análises e do Planejamento, diálogo do limite, editor e Toast, com tamanho e tempo vindos de `style`. */
+/** Tela financeira: barras da Carteira e das Análises, anéis do Planejamento, painel do limite, editor e Toast, com tamanho e tempo vindos de `style`. */
 export function browseFinanceCspJourney(browser, origin) {
   return withoutViolations(browser, origin, async ({ context, page, open }) => {
     const created = []
@@ -167,12 +167,30 @@ export function browseFinanceCspJourney(browser, origin) {
     await open('/?area=analises', page.getByRole('list', { name: 'Movimentação por faixa de dias' }))
     await checkBars('Análises', 2)
     await open('/?area=planejamento', page.getByRole('heading', { name: 'Com limite', exact: true }))
-    // Alimentação passou do limite: além do gasto e do traço de cada barra, há o trecho que passou.
-    await checkBars('Planejamento', 7)
+    // O do total, o de Alimentação, que passou do limite, e o de Transporte. A animação parte de uma variável em `style`.
+    const rings = await page.locator('[data-ring-share]').evaluateAll(nodes =>
+      nodes.map(node => ({
+        share: node.dataset.ringShare,
+        width: node.getBoundingClientRect().width,
+        from: getComputedStyle(node).getPropertyValue('--ring-from'),
+      })),
+    )
+    assert.deepEqual(
+      rings.map(ring => [ring.share, ring.from]),
+      [
+        ['81', '0 100'],
+        ['100', '0 100'],
+        ['40', '0 100'],
+      ],
+    )
+    assert(
+      rings.every(ring => ring.width > 0),
+      `Planejamento: anel sem tamanho: ${JSON.stringify(rings)}`,
+    )
     await page.locator('#limit-expense-food').click()
     const limit = page.getByRole('dialog', { name: 'Limite de Alimentação', exact: true })
-    assert((await limit.boundingBox())?.width > 0, 'O diálogo do limite está sem tamanho.')
-    await limit.getByLabel('Limite por mês (R$)', { exact: true }).fill('500,00')
+    assert((await limit.boundingBox())?.width > 0, 'O painel do limite está sem tamanho.')
+    await limit.getByLabel('Quanto por mês?', { exact: true }).fill('500,00')
     await limit.getByRole('button', { name: 'Salvar limite', exact: true }).click()
     await page.getByRole('status').filter({ hasText: 'Limite salvo.' }).waitFor()
     await limit.waitFor({ state: 'hidden' })

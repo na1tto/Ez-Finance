@@ -8,11 +8,13 @@ export function StaleNotice({
   title,
   detail,
   button,
+  buttonId,
   retry,
 }: {
   title: string
   detail: string
   button: Ref<HTMLButtonElement>
+  buttonId?: string
   retry: (trigger: HTMLButtonElement) => void
 }) {
   return (
@@ -28,6 +30,7 @@ export function StaleNotice({
       </div>
       <button
         ref={button}
+        id={buttonId}
         type="button"
         aria-describedby="refresh-help"
         className={`max-sm:w-full ${secondary}`}

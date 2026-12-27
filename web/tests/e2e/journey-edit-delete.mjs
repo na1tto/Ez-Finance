@@ -191,7 +191,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   const scopes = []
   for (let i = 0; i < 3; i++) scopes.push((await waitMonthly(() => button('Mês anterior').click())).month)
   const [, movedMonth, activeMonth] = scopes
-  const noLimits = page.getByRole('heading', { name: 'Nenhum limite neste mês', exact: true })
+  const noLimits = page.getByRole('heading', { name: /^Nenhum limite em / })
   await emptyMonth()
   assert(await page.locator('.wallet-hero svg[viewBox="0 0 104 80"]').isVisible())
   await button('Análises').press('Enter')
