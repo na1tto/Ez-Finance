@@ -10,11 +10,14 @@ import {
   chosenCategory,
   clean,
   comparisonSettled,
+  countingDone,
   dateField,
   deleteQuestion,
   discardQuestion,
   exact,
   filterCategory,
+  ids,
+  readWeeks,
   selectors,
   signOut,
 } from './selectors.mjs'
@@ -66,6 +69,8 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     await page.getByRole('heading', { name: /^Nada em .+ ainda$/ }).waitFor()
     assert.equal(await page.locator(selectors.totals).count(), 0, 'Mês vazio não deve exibir totais na Carteira.')
   }
+  const analysis = async (...expected) =>
+    assert.deepEqual((await page.locator(selectors.analyticsTotals).allTextContents()).map(clean), expected)
   const totals = async (balance, income, expense) => {
     const expected = [balance, income, expense]
     const selector = selectors.balanceSelector
@@ -129,12 +134,12 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
 
   const authorizationA = await login(a)
   assert(authorizationA, 'Bearer de teste ausente.')
-  const analyticsTitle = page.getByRole('heading', { level: 1, name: 'Análises financeiras' })
+  const analyticsTitle = page.getByRole('heading', { level: 1, name: 'Análises', exact: true })
   await button('Análises').press('Enter')
   await analyticsTitle.waitFor()
   await page.reload()
   await analyticsTitle.waitFor({ timeout: 5000 })
-  await page.locator('[data-balance-final]').waitFor({ state: 'attached' })
+  await page.locator(selectors.analyticsTotals).first().waitFor({ state: 'attached' })
   assert.equal(await button('Análises').getAttribute('aria-current'), 'page')
   assert.equal(new URL(page.url()).searchParams.get('area'), 'analises')
   const invalidArea = new URL(page.url())
@@ -196,35 +201,8 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   assert(await page.locator('.wallet-hero svg[viewBox="0 0 104 80"]').isVisible())
   await button('Análises').press('Enter')
   await analyticsTitle.waitFor()
-  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
-  const explanation = page.locator('.balance-help summary')
-  const chevron = page.locator('.balance-chevron')
-  const curve = 'cubic-bezier(0.2, 0.65, 0.3, 1)'
-  await resetMotions()
-  await explanation.press('Enter')
-  await page.waitForFunction(() => window.editorialMotion.some(event => event.name === 'editorial-explanation'))
-  assert.deepEqual(await motions('editorial-explanation'), [motionEvent('editorial-explanation', '0.18s', curve)])
-  const arrowOpen = await chevron.evaluate(async el => {
-    await Promise.all(el.getAnimations().map(animation => animation.finished))
-    const { transform, transitionDuration, transitionTimingFunction } = getComputedStyle(el)
-    return { transform, transitionDuration, transitionTimingFunction }
-  })
-  assert.deepEqual(arrowOpen, {
-    transform: 'matrix(-1, 0, 0, -1, 0, 0)',
-    transitionDuration: '0.18s',
-    transitionTimingFunction: curve,
-  })
-  assert(await explanation.evaluate(el => el === document.activeElement))
-  await waitMonthly(() => button('Próximo mês').click())
-  await page.locator('.balance-help[open] p').waitFor()
-  await frames()
-  assert.equal((await motions('editorial-explanation')).length, 1, 'Remontagem aberta não deve reanimar o texto.')
-  await explanation.press('Space')
-  await waitMonthly(() => button('Mês anterior').click())
-  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
+  await emptyMonth()
   const expenseName = 'Despesa fictícia da etapa 2'
-  assert.equal(await page.locator('[data-balance="zero"] [data-balance-sign] svg').count(), 0)
-  assert.equal(await page.locator('[data-balance="zero"] [data-balance-sign]').innerText(), 'Zerado')
   const incomeName = 'Receita fictícia da etapa 2'
   await button('Carteira').press('Enter')
   await emptyMonth()
@@ -354,14 +332,14 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await expectHighlight(`${standard}, ${standard}`)
   assert.deepEqual(await motions('editorial-reveal'), [motionEvent('editorial-reveal', '0.15s')])
   const recoveredMotion = await page.evaluate(() => window.editorialMotion)
-  const animatedBalance = page.locator('[data-balance] dd > span[aria-hidden]')
-  async function recordBalanceCount() {
+  // O saldo da Carteira ou, com outra raiz, o valor principal de Análises.
+  async function recordBalanceCount(root = selectors.balance) {
     // Uma contagem anterior ainda em curso entraria na gravação desta.
-    await page.locator('[data-counting]').waitFor({ state: 'hidden' })
-    await page.evaluate(() => {
+    await countingDone(page)
+    await page.evaluate(root => {
       const samples = []
       const observer = new MutationObserver(() => {
-        const value = document.querySelector('[data-balance] [data-counting]')
+        const value = document.querySelector(`${root} [data-counting]`)
         if (value && samples.at(-1) !== value.textContent) samples.push(value.textContent)
       })
       observer.observe(document.querySelector('.stage'), { attributes: true, childList: true, subtree: true })
@@ -369,14 +347,15 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
         observer.disconnect()
         return samples
       }
-    })
+    }, root)
   }
-  async function expectBalanceCount(from, to) {
+  async function expectBalanceCount(from, to, root = selectors.balance) {
+    const animatedBalance = page.locator(`${root} dd > span[aria-hidden]`)
     await animatedBalance.waitFor()
-    await page.locator('[data-counting]').waitFor({ state: 'hidden' })
+    await countingDone(page)
     const samples = (await page.evaluate(() => window.readBalanceCount())).map(clean)
-    assert.equal(samples[0], from, `O saldo deve partir de ${from}: ${samples.slice(0, 5).join(' → ')}`)
-    assert(samples.length > 1, 'O saldo precisa exibir valores intermediários.')
+    assert.equal(samples[0], from, `O valor deve partir de ${from}: ${samples.slice(0, 5).join(' → ')}`)
+    assert(samples.length > 1, 'O valor precisa exibir valores intermediários.')
     assert.equal(clean(await animatedBalance.textContent()), to)
   }
   assert.equal((await motions('editorial-reveal')).length, 1, 'Só o resumo recuperado deve ter animado até aqui.')
@@ -398,15 +377,17 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     await button('Análises').press('Enter')
     await analyticsTitle.waitFor()
     await choose('expense-food')
-    await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
-    await explanation.press('Enter')
-    await page.locator('.balance-help[open] p').waitFor()
-    assert.equal(await chevron.evaluate(el => getComputedStyle(el).transitionDuration), '0s')
-    assert(await explanation.evaluate(el => el === document.activeElement))
+    // Com movimento reduzido, valor e barras trocam na hora.
+    assert.equal(await page.locator('[data-counting]').count(), 0)
+    await analysis('R$ 35,90', 'R$ 35,90')
+    assert.deepEqual(
+      await page
+        .locator('.category-bar')
+        .evaluateAll(bars => [...new Set(bars.map(bar => getComputedStyle(bar).animationName))]),
+      ['none'],
+    )
     await frames()
     assert.equal((await motions('editorial-reveal')).length, 2)
-    assert.equal((await motions('editorial-explanation')).length, 0)
-    await explanation.press('Space')
     await choose('')
     await button('Carteira').press('Enter')
     await row(expenseName).waitFor()
@@ -415,7 +396,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   }
   console.log(
     'OK E2 editorial: saldo conta ao entrar na Carteira, sem repetir o fade do resumo ou o realce da linha.',
-    JSON.stringify({ arrowOpen, recoveredMotion }),
+    JSON.stringify({ recoveredMotion }),
   )
   page.off('request', observeWrite)
   console.log(
@@ -638,38 +619,83 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   // O recorte feito na tela dá, centavo por centavo, os totais que a API daria para cada categoria.
   await button('Análises').press('Enter')
   await analyticsTitle.waitFor()
-  await page.locator('[data-counting]').waitFor({ state: 'hidden' })
+  await countingDone(page)
   const cents = value => Number(value.replace(/[^\d-]/g, ''))
-  for (const id of Object.keys(categories)) {
-    await choose(id)
-    const response = await page.request.get(`${origin}/v1/monthly?month=${activeMonth}&categoryId=${id}`, {
+  const readAnalysis = async () => (await page.locator(selectors.analyticsTotals).allTextContents()).map(cents)
+  const fromApi = async (query = '') => {
+    const response = await page.request.get(`${origin}/v1/monthly?month=${activeMonth}${query}`, {
       headers: { authorization: authorizationA },
     })
     assert.equal(response.status(), 200)
-    const { incomeCents, expenseCents, balanceCents } = (await response.json()).totals
+    return response.json()
+  }
+  const largestOf = (items, kind) => items.filter(item => item.kind === kind).map(item => item.amountCents)
+  // As faixas, somadas, dão o total da API; cada uma, a soma dos lançamentos dos dias dela.
+  const expectWeeks = async (items, kinds) => {
+    const weeks = await readWeeks(page)
+    assert.equal(weeks.length, Math.ceil(new Date(...activeMonth.split('-').map(Number), 0).getDate() / 7))
+    weeks.forEach((week, index) => {
+      for (const kind of kinds) {
+        const inWeek = items.filter(
+          item => item.kind === kind && Math.floor((Number(item.occurredOn.slice(8)) - 1) / 7) === index,
+        )
+        const total = inWeek.reduce((sum, item) => sum + item.amountCents, 0)
+        assert.equal(week[kind], total, `${week.days}: ${kind} diferente da API.`)
+      }
+    })
+  }
+  const whole = await fromApi()
+  const { incomeCents, expenseCents, balanceCents } = whole.totals
+  assert.deepEqual(
+    await readAnalysis(),
+    [expenseCents, incomeCents, balanceCents, Math.max(...largestOf(whole.items, 'expense'))],
+    'Análises diferente do total da API.',
+  )
+  await expectWeeks(whole.items, ['income', 'expense'])
+  for (const id of Object.keys(categories)) {
+    await choose(id)
+    const { totals: cropped, items } = await fromApi(`&categoryId=${id}`)
+    const kind = id.startsWith('income') ? 'income' : 'expense'
+    await countingDone(page)
     assert.deepEqual(
-      (await page.locator(selectors.balanceSelector).allTextContents()).map(cents),
-      [balanceCents, incomeCents, expenseCents],
+      await readAnalysis(),
+      [cropped[`${kind}Cents`], ...(items.length ? [Math.max(...largestOf(items, kind))] : [])],
       `Recorte de ${id} diferente do total da API.`,
     )
+    assert.equal(
+      cents(await page.locator(`${selectors.analyticsMain} dd > span[aria-hidden]`).textContent()),
+      cropped[`${kind}Cents`],
+      `A contagem de ${id} deve terminar no valor da API.`,
+    )
+    await expectWeeks(items, [kind])
   }
   await choose('')
   await button('Carteira').press('Enter')
   await row(expenseName).waitFor()
-  console.log('OK E2: totais do recorte na tela iguais aos da API nas dez categorias, sem reler o mês.')
+  console.log(
+    'OK E2: totais, maior gasto e semanas de Análises iguais aos da API no mês e nas dez categorias, sem reler o mês.',
+  )
 
   await runWalletPilotJourney(page, screenshots, expense, origin)
   await button('Planejamento').press('Enter')
   await noLimits.waitFor()
-  await recordBalanceCount()
+  await recordBalanceCount(selectors.analyticsMain)
   await button('Análises').press('Enter')
-  const foodLink = button('Ver lançamentos de Alimentação')
-  await foodLink.waitFor()
+  const entriesLink = button('Ver lançamentos')
+  await entriesLink.waitFor()
   assert.equal(new URL(page.url()).searchParams.get('area'), 'analises')
-  await expectBalanceCount('R$ 0,00', 'R$ 84,60')
-  console.log('OK E2 editorial: saldo conta ao abrir Análises e mantém o valor confirmado.')
-  assert.match(await foodLink.locator('..').textContent(), /35,90/)
-  await withoutReading(() => foodLink.press('Enter'))
+  await expectBalanceCount('R$ 0,00', 'R$ 35,90', selectors.analyticsMain)
+  await analysis('R$ 35,90', 'R$ 120,50', 'R$ 84,60', 'R$ 35,90')
+  console.log('OK E2 editorial: gasto conta ao abrir Análises e mantém o valor confirmado.')
+  // Tocar na barra filtra a tela e leva ao bloco lilás; a barra tocada continua com o foco.
+  const foodBar = page.getByRole('region', { name: 'Para onde foi' }).locator('[data-category="expense-food"]')
+  assert.match(await foodBar.textContent(), /35,90/)
+  await withoutReading(() => foodBar.press('Enter'))
+  assert.equal(await foodBar.getAttribute('aria-pressed'), 'true')
+  assert.match(await page.locator(selectors.confirmedScope).getAttribute('class'), /go-to-target/)
+  assert.equal(await chosenCategory(page), 'expense-food')
+  await analysis('R$ 35,90', 'R$ 35,90')
+  await withoutReading(() => entriesLink.press('Enter'))
   assert.equal(new URL(page.url()).searchParams.get('area'), 'lancamentos')
   assert.equal(await chosenCategory(page), 'expense-food')
   await page.waitForFunction(() => document.activeElement.id === 'ledger-title')
@@ -688,17 +714,19 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await button('Fechar').press('Enter')
   await button('Descartar').press('Enter')
   await page.locator(selectors.transactionDialog).waitFor({ state: 'hidden' })
+  // A volta desfaz a troca feita em Lançamentos.
+  await choose('')
   await withoutReading(() => back.press('Enter'))
   assert.equal(new URL(page.url()).searchParams.get('area'), 'analises')
-  await foodLink.waitFor()
-  await page.waitForFunction(() => document.activeElement.id === 'category-expense-food')
-  assert.equal(await chosenCategory(page), '')
+  await page.waitForFunction(id => document.activeElement.id === id, ids.analyticsEntries)
+  assert.equal(await chosenCategory(page), 'expense-food')
+  await choose('')
   await button('Carteira').press('Enter')
   console.log(
     'OK E2 editorial: Planejamento → Análises → Lançamentos, descarte confirmado, recorte e foco restaurados.',
   )
 
-  await page.locator('[data-counting]').waitFor({ state: 'hidden' })
+  await countingDone(page)
   await openEntry(expenseName)
   await amountField.fill('150,50')
   await recordBalanceCount()

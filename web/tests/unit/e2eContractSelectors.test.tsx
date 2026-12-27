@@ -8,10 +8,7 @@ import { expense, monthly } from './support/fixtures'
 
 // As jornadas são .mjs sem tipos (fora do tsc): o módulo é carregado por caminho e tipado aqui.
 type Contract = {
-  ids: Record<
-    'monthlyTitle' | 'ledgerTitle' | 'periodReadingTitle' | 'confirmedScope' | 'summaryCategory' | 'walletCategory',
-    string
-  >
+  ids: Record<'monthlyTitle' | 'ledgerTitle' | 'confirmedScope' | 'analyticsEntries' | 'walletCategory', string>
   selectors: Record<
     | 'stage'
     | 'ledger'
@@ -24,15 +21,17 @@ type Contract = {
     | 'balanceFinal'
     | 'balanceSelector'
     | 'ledgerTotals'
+    | 'analyticsTotals'
+    | 'analyticsMain'
+    | 'weeks'
     | 'transactionDialog',
     string
   >
   entrySelector: (id: string) => string
-  categorySelector: (id: string) => string
   categoryTile: (id: string) => string
 }
 const contractPath = '../e2e/selectors.mjs'
-const { ids, selectors, entrySelector, categorySelector, categoryTile } = (await import(contractPath)) as Contract
+const { ids, selectors, entrySelector, categoryTile } = (await import(contractPath)) as Contract
 
 // Contrato offline com as jornadas Playwright: se a UI perder um destes seletores,
 // o `make check` falha sem precisar de Docker nem do Supabase local.
@@ -106,10 +105,11 @@ describe('contrato de seletores das jornadas E2E', () => {
     await userEvent.setup().click(nav.getByRole('button', { name: 'Lançamentos' }))
     for (const selector of [`#${ids.ledgerTitle}`, `#${ids.confirmedScope}`, `#${ids.walletCategory}`]) found(selector)
     expect(document.querySelectorAll(selectors.ledgerTotals)).toHaveLength(2)
-    // A leitura do período e o atalho por categoria ficam em Análises.
     await userEvent.setup().click(nav.getByRole('button', { name: 'Análises' }))
-    for (const selector of [`#${ids.periodReadingTitle}`, `#${ids.summaryCategory}`, categorySelector(item.categoryId)])
-      found(selector)
+    for (const id of [ids.confirmedScope, ids.analyticsEntries, ids.walletCategory]) found(`#${id}`)
+    found(selectors.analyticsMain)
+    found(`${selectors.weeks} [data-flow="expense"]`)
+    expect(document.querySelectorAll(selectors.analyticsTotals)).toHaveLength(4)
   })
 
   it('o editor abre com #transaction-dialog e os campos que as jornadas medem e preenchem', async () => {

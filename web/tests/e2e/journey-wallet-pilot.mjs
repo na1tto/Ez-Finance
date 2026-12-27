@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   categoryFilter,
+  clean,
   comparisonSettled,
   deleteQuestion,
   filterCategory,
@@ -74,7 +75,6 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
     assert(cent.px >= 3 && cent.px <= 5, `${context}: a menor barra deve continuar visível (${cent.px}px)`)
   }
   const balance = value => page.locator(selectors.totalsValues).first().filter({ hasText: value }).waitFor()
-  const chart = role('list', 'Movimentação por faixa de dias')
   const results = []
   const keyboard = []
   const longDescription = 'W'.repeat(140)
@@ -82,27 +82,39 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
   const intermediateCents = 6025
   const intermediateDescription = 'Despesa visual intermediária'
   const scale = async (view, suffix, factor) => {
-    const group = label => chart.getByRole('listitem').filter({ hasText: label }).locator('div[aria-hidden]')
-    const reference = group(/^Dias 8–14: receitas R\$\s120,50;/)
-      .locator(':scope > span')
-      .nth(0)
-    const cent = group(/^Dias 1–7: receitas R\$\s0,00; despesas R\$\s0,01\./)
-      .locator(':scope > span')
-      .nth(1)
-    const intermediate = group(/^Dias 15–21: receitas R\$\s0,00; despesas R\$\s60,25\./)
-      .locator(':scope > span')
-      .nth(1)
-    const empty = group(/^Dias 22–28: receitas R\$\s0,00; despesas R\$\s0,00\./).locator(':scope > span')
-    const measure = bar => bar.evaluate(node => ({ css: node.style.height, px: node.getBoundingClientRect().height }))
+    const week = days => page.locator(selectors.weeks).filter({ has: page.getByText(`Dias ${days}`, { exact: true }) })
+    const bar = (days, kind) =>
+      week(days)
+        .locator('.category-bar')
+        .nth(kind === 'income' ? 0 : 1)
+    const reference = bar('8 a 14', 'income')
+    const cent = bar('1 a 7', 'expense')
+    const intermediate = bar('15 a 21', 'expense')
+    const measure = async locator => {
+      await locator.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)))
+      return locator.evaluate(node => ({
+        css: node.style.width,
+        px: node.getBoundingClientRect().width,
+        track: node.parentElement.getBoundingClientRect().width,
+      }))
+    }
     const value = ({ css }) => (css.endsWith('%') ? Number.parseFloat(css) : NaN)
     const context = `${view} ${suffix}`
     const income = await measure(reference)
     const expense = await measure(cent)
-    const zero = await Promise.all((await empty.all()).map(measure))
+    const zero = await Promise.all(['income', 'expense'].map(kind => measure(bar('22 a 28', kind))))
+    // O valor em texto fica ao lado de cada barra.
+    for (const [days, values] of [
+      ['1 a 7', /Entrou R\$\s0,00Saiu R\$\s0,01$/],
+      ['8 a 14', /Entrou R\$\s120,50Saiu R\$\s0,00$/],
+      ['15 a 21', /Entrou R\$\s0,00Saiu R\$\s60,25$/],
+      ['22 a 28', /Entrou R\$\s0,00Saiu R\$\s0,00$/],
+    ])
+      assert.match(await week(days).textContent(), values, `${context}: valores de ${days}`)
     assert.equal(value(income), 100, `${context}: referência deve ocupar 100%`)
-    assert(income.px > 90, `${context}: barra de referência ausente`)
+    assert(income.px > 40 && Math.abs(income.px - income.track) < 1, `${context}: a maior barra não enche o trilho`)
     assert.deepEqual(
-      zero,
+      zero.map(({ css, px }) => ({ css, px })),
       [
         { css: '0%', px: 0 },
         { css: '0%', px: 0 },
@@ -115,23 +127,18 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
         `${context}: proporção CSS de 1 centavo inválida (${bar.css})`,
       )
     assertCentRatio(expense)
-    // Chromium can round a nonzero percentage below one layout unit down to 0 px.
-    const expectedPx = income.px / 12050
+    // Um centavo não teria nem 1 px: a barra mínima, de 4 px, continua visível.
+    assert(expense.px >= 3 && expense.px <= 5, `${context}: a menor barra deve continuar visível (${expense.px}px)`)
     const layoutUnit = 1 / (64 * factor)
-    assert(
-      Math.abs(expense.px - expectedPx) <= layoutUnit,
-      `${context}: altura de 1 centavo fora de escala (${expense.px}px)`,
-    )
-    if (expectedPx >= layoutUnit) assert(expense.px > 0, `${context}: altura de 1 centavo deveria ser mensurável`)
-    assert.equal(await intermediate.count(), 1, `${context}: despesa de R$ 60,25 ausente da faixa 15–21`)
+    assert.equal(await intermediate.count(), 1, `${context}: despesa de R$ 60,25 ausente da faixa 15 a 21`)
     const midExpense = await measure(intermediate)
     assert.equal(value(midExpense), 50, `${context}: despesa intermediária deve ocupar 50%`)
-    const assertIntermediateHeight = bar =>
+    const assertIntermediateWidth = bar =>
       assert(
         bar.px >= 1 && Math.abs(bar.px - income.px / 2) <= layoutUnit,
-        `${context}: altura de despesa intermediária fora de escala (${bar.px}px)`,
+        `${context}: largura de despesa intermediária fora de escala (${bar.px}px)`,
       )
-    assertIntermediateHeight(midExpense)
+    assertIntermediateWidth(midExpense)
     results.push({
       view,
       viewport: suffix,
@@ -150,17 +157,17 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
     if (suffix === '320') {
       for (const [locator, original, validate, expected] of [
         [cent, expense, assertCentRatio, /proporção CSS de 1 centavo inválida \(0%\)/],
-        [intermediate, midExpense, assertIntermediateHeight, /altura de despesa intermediária fora de escala \(0px\)/],
+        [intermediate, midExpense, assertIntermediateWidth, /largura de despesa intermediária fora de escala \(4px\)/],
       ]) {
         await locator.evaluate(node => {
-          node.style.height = '0%'
+          node.style.width = '0%'
         })
         try {
           const mutated = await measure(locator)
           assert.throws(() => validate(mutated), expected)
         } finally {
           await locator.evaluate((node, css) => {
-            node.style.height = css
+            node.style.width = css
           }, original.css)
         }
       }
@@ -317,56 +324,19 @@ export async function browseWalletPilotJourney(page, screenshots, item, origin) 
       assert.match(await spending.getByRole('listitem').first().textContent(), /^Alimentação Gastou R\$\s35,90/)
       assert.equal(await page.locator('[data-ring]').count(), 0, 'Mês sem limite não deve ter anel.')
       await snap(`planejamento-${suffix}`)
-      await nav('Análises', 'Análises financeiras')
-      await page.getByText('Estatísticas', { exact: true }).waitFor()
-      await page.getByText('Maior total semanal: R$ 120,50', { exact: true }).waitFor()
+      await nav('Análises', 'Análises')
+      await page.getByText('99% do que saiu foi entre os dias 15 e 21.', { exact: true }).waitFor()
+      assert.deepEqual((await page.locator(selectors.analyticsTotals).allTextContents()).map(clean), [
+        'R$ 60,26',
+        'R$ 120,50',
+        'R$ 60,24',
+        'R$ 60,25',
+      ])
+      for (const control of [category, button('Ver lançamentos')])
+        assert((await control.boundingBox())?.height >= 44, 'Alvo de Análises menor que 44 px CSS')
       assert.equal(await page.locator(selectors.ledger).count(), 0)
       await scale('Análises', suffix, factor)
       await snap(`analises-${suffix}`)
-      const details = page.locator('summary').filter({ hasText: 'Ver valores do gráfico' })
-      await details.evaluate(node => {
-        window.chartTableMotion = []
-        node.parentElement.addEventListener('animationstart', event => {
-          if (event.target instanceof HTMLTableElement)
-            window.chartTableMotion.push(getComputedStyle(event.target).animationDuration)
-        })
-      })
-      await details.press('Enter')
-      const table = role('table', 'Valores por faixa de dias')
-      assert(await table.isVisible())
-      assert.match(await table.getByRole('row').filter({ hasText: '15–21' }).textContent(), /-R\$\s60,25/)
-      assert(await focus(details))
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-      assert.deepEqual(
-        await page.evaluate(() => window.chartTableMotion),
-        ['0.18s'],
-        'A tabela do gráfico deve animar uma vez ao abrir.',
-      )
-      const chevron = details.locator('svg')
-      assert.equal(
-        await chevron.evaluate(async node => {
-          await Promise.all(node.getAnimations().map(animation => animation.finished))
-          return getComputedStyle(node).transform
-        }),
-        'matrix(-1, 0, 0, -1, 0, 0)',
-      )
-      await snap(`analises-valores-grafico-${suffix}`, false)
-      await details.press('Space')
-      assert.equal(await table.isVisible(), false)
-      if (suffix === '320') {
-        await page.emulateMedia({ reducedMotion: 'reduce' })
-        try {
-          await details.press('Space')
-          assert(await table.isVisible())
-          assert(await focus(details))
-          assert.equal(await table.evaluate(node => getComputedStyle(node).animationName), 'none')
-          assert.equal(await chevron.evaluate(node => getComputedStyle(node).transitionDuration), '0s')
-          await details.press('Enter')
-          assert.equal(await table.isVisible(), false)
-        } finally {
-          await page.emulateMedia({ reducedMotion: null })
-        }
-      }
       await nav('Lançamentos', 'Lançamentos')
       await button('Importar extrato').waitFor()
       const listed = await page.locator(selectors.ledgerRows).count()
