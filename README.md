@@ -10,7 +10,7 @@
 
 Aplicação web de finanças pessoais. Registre receitas e despesas, edite ou exclua lançamentos, acompanhe o saldo por mês e categoria e defina quanto pode gastar em cada uma.
 
-![Carteira do Ez-Finance no tema Verde editorial, com filtros mensais, saldo de R$ 84,60, gráfico de fluxo de caixa, lançamentos fictícios e formulário de nova transação](assets/readme/resumo-mensal.png)
+![Ez-Finance em uso, com dados fictícios: a Carteira com o saldo do mês, uma despesa sendo registrada, os limites no Planejamento, os gastos por categoria em Análises e a lista de Lançamentos](assets/readme/ez-finance.gif)
 
 ## Conteúdo
 
