@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { categories } from '../../src/finance/model/categories.ts'
 import {
   amountField as amountOf,
+  categoryFilter,
   chooseCategory,
   chosenCategory,
   clean,
@@ -461,8 +462,10 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
     releaseRetry.resolve()
   }
   const scope = page.locator(selectors.confirmedScope)
-  const clearCategory = scope.getByRole('button', { name: 'Limpar categoria', exact: true })
-  const categoryFilter = field('Categoria do resumo')
+  const clearFilter = button('Limpar')
+  const filterFocused = () => categoryFilter(page).evaluate(el => el === document.activeElement)
+  const listTotals = async (income, expense) =>
+    assert.deepEqual((await page.locator(selectors.ledgerTotals).allTextContents()).map(clean), [income, expense])
   const captureScope = async (name, target = scope) => {
     if (!screenshots) return
     await target.scrollIntoViewIfNeeded()
@@ -476,40 +479,50 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await captureScope('filtro-na-carteira', page.locator(selectors.ledger))
   await button('Lançamentos').press('Enter')
   assert.equal(await chosenCategory(page), 'expense-food')
-  await scope.getByText(/Alimentação/).waitFor()
-  assert(await clearCategory.isVisible())
+  assert.match(await scope.getAttribute('aria-label'), / · Alimentação$/)
+  await listTotals('R$ 0,00', 'R$ 35,90')
+  assert.equal(await button('Importar extrato').count(), 0)
   await captureScope('filtro-com-resultados')
-  await withoutReading(() => clearCategory.press('Enter'))
-  await scope.getByText(/Todas as categorias/).waitFor()
-  assert.equal(await categoryFilter.inputValue(), '')
-  assert(await categoryFilter.evaluate(el => el === document.activeElement))
+  await withoutReading(() => clearFilter.press('Enter'))
+  assert.equal(await chosenCategory(page), '')
+  assert(await filterFocused())
+  assert.equal(await clearFilter.count(), 0)
+  await button('Importar extrato').waitFor()
+
+  await choose('income-salary')
+  const emptyFilter = text('Nenhum lançamento para este filtro.')
+  await emptyFilter.waitFor()
+  await listTotals('R$ 0,00', 'R$ 0,00')
+  assert.equal(await page.locator('.ledger svg[viewBox="0 0 104 80"]').count(), 0)
+  await captureScope('filtro-sem-resultados', emptyFilter)
+  await withoutReading(() => clearFilter.press('Enter'))
+  await row(expenseName).waitFor()
+  assert(await filterFocused())
 
   await choose('expense-food')
   await row(expenseName).waitFor()
   await comparisonSettled(page)
   await page.route('**/v1/monthly?*', route => route.abort('connectionreset'), { times: 1 })
   await button('Próximo mês').click()
-  await scope.getByText(/Exibindo dados anteriores:/).waitFor()
-  await scope.getByText(/Alimentação/).waitFor()
-  assert.equal(await clearCategory.count(), 0)
+  await page.getByText(/Esta é a última versão de .+ que chegou\.$/).waitFor()
+  assert.match(await scope.getAttribute('aria-label'), / · Alimentação$/)
+  await listTotals('R$ 0,00', 'R$ 35,90')
+  assert.equal(await row(expenseName).getByRole('button').count(), 0, 'Dado anterior não abre o lançamento.')
   await captureScope('filtro-dados-anteriores')
 
-  assert.equal((await waitMonthly(() => button('Tentar novamente').press('Enter'))).month, movedMonth)
-  const emptyFilter = text('Nenhum lançamento para este filtro.')
-  await emptyFilter.waitFor()
-  assert.equal(await page.locator('.ledger svg[viewBox="0 0 104 80"]').count(), 0)
-  assert(await clearCategory.isVisible())
-  await captureScope('filtro-sem-resultados', emptyFilter)
-  await withoutReading(() => clearCategory.press('Enter'))
-  await text('Nenhum lançamento neste mês.').waitFor()
-  assert(await categoryFilter.evaluate(el => el === document.activeElement))
+  assert.equal((await waitMonthly(() => button('Tentar de novo').press('Enter'))).month, movedMonth)
+  await emptyMonth()
+  await button('Registrar lançamento').waitFor()
+  await captureScope('lancamentos-mes-vazio')
   assert.equal((await waitMonthly(() => button('Mês anterior').click())).month, activeMonth)
   await row(expenseName).waitFor()
+  assert.equal(await chosenCategory(page), 'expense-food', 'O mês vazio não desfaz o filtro.')
+  await withoutReading(() => clearFilter.press('Enter'))
   await button('Carteira').press('Enter')
   await row(expenseName).waitFor()
   console.log('OK E2 editorial: GET de recuperação atrasado não tira o foco de Registrar.')
   console.log(
-    'OK E2 editorial: limpar com e sem linhas mantém mês e restaura foco; recorte anterior não oferece limpeza; vazio filtrado sem recibo.',
+    'OK E2 editorial: limpar com e sem linhas mantém mês e restaura foco; dado anterior mantém o filtro e não abre linha; vazio filtrado sem recibo.',
   )
 
   await register.press('Enter')
@@ -662,7 +675,7 @@ export async function browseEditDeleteJourney(browser, [a, b], screenshots, orig
   await page.waitForFunction(() => document.activeElement.id === 'ledger-title')
   await openEntry(expenseName)
   await field('Descrição').fill('Rascunho de navegação')
-  const back = button('Voltar a Análises')
+  const back = button('Voltar para Análises')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.keyboard.press('Escape')
   const discard = discardQuestion(page)
