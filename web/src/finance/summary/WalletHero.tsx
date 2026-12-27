@@ -4,13 +4,11 @@ import { monthLabel, monthName } from '../model/dates'
 import { balanceSign, money } from '../model/money'
 import type { Monthly } from '../model/transaction'
 import type { Comparison } from '../useComparison'
-import { hero } from '../../ui/classes'
+import { hero, heroAmount } from '../../ui/classes'
 import { Flow } from './Flow'
 import { Amount } from './Amount'
 import { TopExpenses, type Shares } from './TopExpenses'
 
-// De um milhão para cima, o saldo usa o degrau menor para caber em 320 px.
-const long = 100_000_000
 const situation = { positive: 'Sobraram em', negative: 'Faltaram em', zero: 'Nem sobrou nem faltou em' }
 
 // Bloco lilás da Carteira: quanto sobrou no mês, a comparação com o anterior e para onde foi.
@@ -47,9 +45,7 @@ export function WalletHero({
           <dt data-balance-sign className="type-body text-(--text-hero-muted)">
             {situation[sign]} {monthName(data.month)}
           </dt>
-          <dd
-            className={`mt-1 text-(--balance-ink) [overflow-wrap:anywhere] ${Math.abs(balanceCents) < long ? 'type-balance' : 'type-display'}`}
-          >
+          <dd className={`mt-1 text-(--balance-ink) [overflow-wrap:anywhere] ${heroAmount(balanceCents)}`}>
             <span className="sr-only" data-balance-final>
               {money(balanceCents)}
             </span>
@@ -65,7 +61,7 @@ export function WalletHero({
         <Flow name="Entraram" icon="arrowIn" cents={incomeCents} />
         <Flow name="Saíram" icon="arrowUp" cents={expenseCents} />
       </dl>
-      <TopExpenses data={data} category={category} select={select} shares={shares} />
+      <TopExpenses on="hero" destination=".ledger" data={data} category={category} select={select} shares={shares} />
     </section>
   )
 }

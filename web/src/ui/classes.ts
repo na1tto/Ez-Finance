@@ -27,4 +27,6 @@ export const info = `${message} bg-(--surface-info) text-(--text-link)`
 export const summaryAction = `${textAction} type-ui text-(--text-accent)`
 // Ação secundária sobre o bloco lilás.
 export const heroAction = `${button} control-motion bg-(--surface-hero-control) text-(--text-hero) enabled:hover:bg-(--surface-raised) enabled:active:bg-(--surface-raised)`
+// Valor principal do bloco lilás. De um milhão para cima, o degrau menor, para caber em 320 px.
+export const heroAmount = (cents: number) => (Math.abs(cents) < 100_000_000 ? 'type-balance' : 'type-display')
 export const dialogActions = 'mt-3 flex flex-wrap gap-2'

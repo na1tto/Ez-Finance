@@ -13,13 +13,13 @@ Figma: [Ez-Finance Design System](https://www.figma.com/design/ZECYkXctl5BbQy3Ae
 
 ## Decisões da identidade nova
 
-Valem para tela nova ou refeita; tela ainda não refeita segue o layout que tem.
+Valem para toda tela, nova ou existente.
 
-- **Topo:** cada tela responde a uma pergunta no bloco lilás do topo (`hero`): número, comparação e ação. Um bloco por tela; cartões brancos embaixo detalham.
+- **Topo:** cada tela responde a uma pergunta no bloco lilás do topo (`hero`): número, comparação e ação. Um bloco por tela; cartões brancos embaixo detalham. Configurações não tem pergunta nem bloco, só cartões.
 - **Gráficos:** comparação de valores é em barras; quanto já foi usado de um limite, em anel. Nunca linha, bolha ou mapa. Até 5 ou 6 itens; o resto vai no painel. Todo gráfico oferece leitura equivalente em texto ou tabela.
 - **Navegação:** menu lateral a partir de 1024 px e barra embaixo até lá, com Registrar em todas as telas. O mês fica ao lado do título; “Sair”, em Configurações.
 - **Painel:** criar, editar e importar acontecem no painel (`SheetDialog`), sem sair da tela: cabeçalho e rodapé parados, só o meio rola. A ação principal, o progresso, o erro da operação e a pergunta de descartar ou excluir dividem o rodapé; janela separada só ao sair da conta ou da tela com algo pendente.
-- **Filtro por categoria:** na Carteira recorta só a lista e marca a barra; o topo continua o do mês inteiro. Em Lançamentos recorta a lista e os totais do topo. Nada é relido.
+- **Filtro por categoria:** na Carteira recorta só a lista e marca a barra; o topo continua o do mês inteiro. Em Lançamentos recorta a lista e os totais do topo. Em Análises recorta o bloco lilás e as semanas; “Para onde foi” continua o do mês inteiro. Nada é relido.
 - **Destino na tela:** toda ação que leva a outro ponto da mesma tela chama `goTo`, que destaca o destino mesmo quando já está visível e nada rola; com zoom muito baixo, a pessoa pode não perceber para onde foi.
 - **Sem empurrar:** nada empurra nada; erro e confirmação usam espaço já reservado.
 - **Movimento:** só anima o que mudou, do valor antigo ao novo. Nenhuma ação espera a animação. Com `prefers-reduced-motion: reduce`, tudo aparece pronto; foco e Escape são imediatos; hover não desloca o alvo; movimento contínuo só no login.
@@ -29,7 +29,7 @@ Valem para tela nova ou refeita; tela ainda não refeita segue o layout que tem.
 
 ## Comportamento e acessibilidade
 
-- **Não inventar dados:** sem zero fictício antes da leitura confirmada; sem bandeira, limite, ranking ou suporte fictício. Tela vazia pode terminar cedo, sem indicador decorativo. Configurações segue ilustrativa até ganhar implementação real.
+- **Não inventar dados:** sem zero fictício antes da leitura confirmada; sem bandeira, limite, ranking ou suporte fictício. Tela vazia pode terminar cedo, sem indicador decorativo.
 - **Três estados separados:** nunca misture **dado confirmado**, **dado anterior** e **rascunho**.
   - Carregando mostra status sem totais nem retentativa; gravando mostra rótulo explícito e bloqueia reenvio.
   - Falha de leitura mantém o recorte anterior, dizendo que é anterior, sem ações que dependam de dados atuais.
@@ -37,7 +37,7 @@ Valem para tela nova ou refeita; tela ainda não refeita segue o layout que tem.
   - Toast anuncia sem mover o foco e some em 2 s; aviso de item fora do recorte fica até mudar mês ou categoria; erros e recuperação não expiram.
 - **Mais de um canal:** nunca dependa só de cor, animação ou `hover` para comunicar situação ou liberar informação. Mês vazio sem filtro pode levar ilustração decorativa; filtro sem resultado, não. Use `tabular-nums` nos valores e nomeie resultado e próximo passo (mês vazio ≠ filtro sem resultado).
 - **Comparação:** compara o mês em curso na mesma base de dias do anterior (ou mês inteiro se encerrado), sem cor de julgamento; mês futuro não compara e falha só omite a linha.
-- **Teclado, foco e formulários:** ordem no DOM igual à visual e à do teclado; primeira parada pula a navegação. Trocar de área foca o título; limpar categoria devolve o foco ao filtro; abrir painel foca o primeiro campo (ou título); fechar devolve o foco ao acionador (ou ao item, se ele mudou de lugar; sem ele, ao título da lista). Escape e Fechar protegem o rascunho; pergunta destrutiva começa no botão seguro. Os erros de campo aparecem juntos, ao lado de cada rótulo, e o foco vai ao primeiro. Entrada, edição, confirmação e erro pedem uma decisão por vez.
+- **Teclado, foco e formulários:** ordem no DOM igual à visual e à do teclado; primeira parada pula a navegação. Trocar de área foca o título; limpar categoria pelo menu devolve o foco ao filtro; abrir painel foca o primeiro campo (ou título); fechar devolve o foco ao acionador (ou ao item, se ele mudou de lugar; sem ele, ao título da lista). Escape e Fechar protegem o rascunho; pergunta destrutiva começa no botão seguro. Os erros de campo aparecem juntos, ao lado de cada rótulo, e o foco vai ao primeiro. Entrada, edição, confirmação e erro pedem uma decisão por vez.
 - **Alvos, largura e zoom:** alvos principais de 44 px (`min-h-11`); sem rolagem horizontal nem corte até 320 px e zoom de 200%.
 - **URL:** restaura só `?area=...` (`routes.ts`, com `replaceState`); sem área válida abre Carteira. Nunca gravar filtros, rascunhos ou resultados na URL.
 - **Planejamento:** total = soma dos limites menos gasto nas categorias com limite (excesso de uma reduz o total; gasto sem limite fica fora). Anel decorativo; o texto traz situação (“Perto do limite” ≥ 80%, “Limite atingido”, “Passou R$ X”) e valores. Só o mês atual edita limites e mostra valor por dia (o que resta dividido pelos dias restantes, contando hoje, para baixo); mês encerrado usa “Sobraram”; futuro mostra só limites. Se a gravação ficar sem resposta, reler o orçamento e só avisar se o salvo diferir do pedido.

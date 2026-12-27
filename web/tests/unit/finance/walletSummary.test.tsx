@@ -133,6 +133,6 @@ describe('Carteira', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Próximo mês' }))
     await screen.findByRole('button', { name: 'Almoço' })
     await user.click(nav.getByRole('button', { name: 'Configurações' }))
-    expect(screen.queryByLabelText('Categoria do resumo')).toBeNull()
+    expect(document.getElementById('wallet-category')).toBeNull()
   })
 })

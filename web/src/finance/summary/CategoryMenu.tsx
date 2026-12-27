@@ -23,16 +23,28 @@ function placeFor(button: HTMLElement, height: number) {
   return { up, maxHeight: Math.min(tallest, Math.max(up ? above : below, 0)) }
 }
 
-// Filtro da lista, na Carteira e em Lançamentos. O foco entra na opção marcada e volta ao botão ao escolher ou desistir.
+const plain = `bg-(--surface-tint)! hover:bg-(--surface-hover)! aria-expanded:bg-(--surface-hover)! ${secondary}`
+const raised = `bg-(--surface-raised)! hover:bg-(--surface-hover)! aria-expanded:bg-(--surface-hover)! ${secondary}`
+// Onde o botão fica: a cor dele e o lado em que o menu se alinha.
+const places = {
+  card: { button: plain, menu: 'end-0' },
+  hero: {
+    button: `aria-expanded:bg-(--surface-raised) max-sm:w-full max-sm:justify-between ${heroAction}`,
+    menu: 'category-menu-start start-0 text-(--text-strong)',
+  },
+  // Abaixo de 376 px o cabeçalho empilha (shell/FinanceShell.tsx) e o botão vai para a esquerda.
+  header: { button: raised, menu: 'end-0 max-[376px]:start-0 max-[376px]:end-auto' },
+}
+
+// Filtro de categoria da Carteira, de Lançamentos e de Análises. O foco entra na opção marcada e volta ao botão ao escolher ou desistir.
 export function CategoryMenu({
   category,
   select,
-  onHero = false,
+  on = 'card',
 }: {
   category: Category | ''
   select: (category: Category | '') => void
-  /** Sobre o bloco lilás, à esquerda; no celular ocupa a largura inteira. */
-  onHero?: boolean
+  on?: keyof typeof places
 }) {
   const name = category ? categories[category] : 'Categorias'
   const [open, setOpen] = useState(false)
@@ -118,7 +130,7 @@ export function CategoryMenu({
           event.preventDefault()
           setOpen(true)
         }}
-        className={`inline-flex items-center gap-2 ${onHero ? `aria-expanded:bg-(--surface-raised) max-sm:w-full max-sm:justify-between ${heroAction}` : `bg-(--surface-tint)! hover:bg-(--surface-hover)! aria-expanded:bg-(--surface-hover)! ${secondary}`}`}
+        className={`inline-flex items-center gap-2 ${places[on].button}`}
       >
         <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
         <Icon name="chevronDown" className="menu-chevron size-4" />
@@ -131,7 +143,7 @@ export function CategoryMenu({
           tabIndex={-1}
           onKeyDown={move}
           style={{ maxHeight: place.maxHeight }}
-          className={`category-menu absolute ${onHero ? 'category-menu-start start-0 text-(--text-strong)' : 'end-0'} z-10 w-[min(18rem,calc(100vw-4rem))] overflow-y-auto overscroll-contain border border-(--border-panel) p-2 ${place.up ? 'category-menu-up bottom-full mb-2' : 'top-full mt-2'} ${panel}`}
+          className={`category-menu absolute ${places[on].menu} z-20 w-[min(18rem,calc(100vw-4rem))] overflow-y-auto overscroll-contain border border-(--border-panel) p-2 ${place.up ? 'category-menu-up bottom-full mb-2' : 'top-full mt-2'} ${panel}`}
         >
           <MenuOption category="" selected={category === ''} choose={choose} />
           {groups.map(({ name, options }) => (

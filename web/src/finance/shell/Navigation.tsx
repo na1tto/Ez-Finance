@@ -4,7 +4,7 @@ import { Icon } from '../../ui/Icon'
 export const destinations = {
   wallet: { label: 'Carteira', title: 'Carteira' },
   planning: { label: 'Planejamento', title: 'Planejamento' },
-  analytics: { label: 'Análises', title: 'Análises financeiras' },
+  analytics: { label: 'Análises', title: 'Análises' },
   transactions: { label: 'Lançamentos', title: 'Lançamentos' },
   settings: { label: 'Configurações', title: 'Configurações' },
 } as const

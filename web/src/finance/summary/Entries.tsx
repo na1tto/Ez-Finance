@@ -3,9 +3,10 @@ import { categories } from '../model/categories'
 import { monthLabel } from '../model/dates'
 import { hero, summaryAction } from '../../ui/classes'
 import { CategoryMenu } from './CategoryMenu'
-import { CountedTotal, type Shown } from './CountedTotal'
+import { CountedTotal } from './CountedTotal'
 import { Ledger } from './Ledger'
 import { clearCategory, MonthReport, type MonthScreen } from './MonthReport'
+import type { Shown } from './useCount'
 
 // Menos folga dos lados: em 320 px a ação cabe na linha do título e filtrar não mexe a lista.
 const listAction = `-me-2 px-2! ${summaryAction}`
@@ -16,7 +17,7 @@ export function Entries({ open, locked, ...month }: MonthScreen) {
   // Vive aqui, e não no bloco lilás, para os totais contarem do valor de antes da leitura.
   const shown = useRef<Shown>(new Map())
   return (
-    <MonthReport {...month} view="transactions" lowHero>
+    <MonthReport {...month} view="transactions">
       {({ display, scope, notice, openFrom }) => {
         const { category } = display.query
         const { items, totals } = display.data
@@ -33,7 +34,7 @@ export function Entries({ open, locked, ...month }: MonthScreen) {
               aria-label={`Resumo de ${monthLabel(display.query.month)}${category ? ` · ${categories[category]}` : ''}`}
               className={`entries-hero p-4 tabular-nums lg:px-6 ${hero}`}
             >
-              <CategoryMenu category={category} select={monthly.selectCategory} onHero />
+              <CategoryMenu category={category} select={monthly.selectCategory} on="hero" />
               <dl className="totals flex min-w-0 flex-wrap gap-x-6 gap-y-2 max-lg:px-1">
                 <CountedTotal name="Entraram" cents={totals.incomeCents} shown={shown} />
                 <CountedTotal name="Saíram" cents={totals.expenseCents} shown={shown} />

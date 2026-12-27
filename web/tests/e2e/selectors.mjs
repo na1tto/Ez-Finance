@@ -6,11 +6,9 @@ export const clean = text => text.trim().replace(/\s/g, ' ')
 export const ids = {
   monthlyTitle: 'monthly-title',
   ledgerTitle: 'ledger-title',
-  periodReadingTitle: 'period-reading-title',
   transactionDialog: 'transaction-dialog',
   confirmedScope: 'confirmed-scope',
-  // Análises filtra por um select; a Carteira e Lançamentos, por um menu.
-  summaryCategory: 'summary-category',
+  analyticsEntries: 'analytics-entries',
   walletCategory: 'wallet-category',
 }
 
@@ -29,18 +27,24 @@ export const selectors = {
   balanceSelector: '[data-balance-final], .totals > :not([data-balance]) dd:not([data-comparison])',
   // Entradas e saídas do que está na lista, em Lançamentos.
   ledgerTotals: '.totals [data-total-final]',
+  // Análises: o valor principal e, depois dele, os fatos do mês (entraram, sobraram ou faltaram, maior gasto).
+  analyticsTotals: '.analytics-hero [data-total-final]',
+  analyticsMain: '.analytics-hero [data-main-total]',
+  weeks: '[aria-labelledby="weeks-title"] li',
   comparisonPending: '[data-comparison="pending"]',
   transactionDialog: `#${ids.transactionDialog}`,
   confirmedScope: `#${ids.confirmedScope}`,
 }
 
-// A Carteira lê o mês anterior depois do recorte. Espere essa leitura antes de observar ou interceptar
+// A Carteira e Análises leem o mês anterior depois do recorte. Espere essa leitura antes de observar ou interceptar
 // o próximo `/v1/monthly`, senão a resposta da comparação passa pela do recorte.
 export const comparisonSettled = page =>
   page.waitForFunction(selector => !document.querySelector(selector), selectors.comparisonPending)
 
+// Em Análises e Lançamentos, mais de um valor conta ao mesmo tempo.
+export const countingDone = page => page.waitForFunction(() => !document.querySelector('[data-counting]'))
+
 export const entrySelector = id => `#entry-${id}`
-export const categorySelector = id => `#category-${id}`
 
 // "Sair" fica no cartão da conta em Configurações.
 export async function signOut(page) {
@@ -79,14 +83,18 @@ export const formGeometry = page =>
   })
 
 // Filtro de categoria da tela aberta. Trocar não relê o mês: a tela já muda no mesmo instante.
-export const categoryFilter = page => page.locator(`#${ids.summaryCategory}, #${ids.walletCategory}`)
+export const categoryFilter = page => page.locator(`#${ids.walletCategory}`)
 export async function filterCategory(page, id) {
-  const filter = categoryFilter(page)
-  if ((await filter.getAttribute('id')) === ids.summaryCategory) await filter.selectOption(id)
-  else {
-    await filter.click()
-    await page.locator(`[role="menuitemradio"][data-category="${id}"]`).click()
-  }
+  await categoryFilter(page).click()
+  await page.locator(`[role="menuitemradio"][data-category="${id}"]`).click()
 }
-export const chosenCategory = page =>
-  categoryFilter(page).evaluate(node => (node instanceof HTMLSelectElement ? node.value : node.dataset.category))
+export const chosenCategory = page => categoryFilter(page).getAttribute('data-category')
+
+// Uma faixa de "Semana a semana": o texto lido e, em centavos, o que entrou e o que saiu.
+export const readWeeks = page =>
+  page.locator(selectors.weeks).evaluateAll(rows =>
+    rows.map(row => {
+      const cents = kind => Number(row.querySelector(`[data-flow="${kind}"]`)?.textContent.replace(/\D/g, '') ?? 0)
+      return { days: row.firstElementChild.textContent, income: cents('income'), expense: cents('expense') }
+    }),
+  )

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FinanceScreen } from '../../../src/finance/FinanceScreen'
@@ -50,7 +50,7 @@ describe('casca do app', () => {
     ])
     expect(nav.getByRole('button', { name: 'Carteira' }).getAttribute('aria-current')).toBe('page')
     for (const [label, title] of [
-      ['Análises', 'Análises financeiras'],
+      ['Análises', 'Análises'],
       ['Configurações', 'Configurações'],
     ] as const) {
       await user.click(nav.getByRole('button', { name: label }))
@@ -119,6 +119,6 @@ describe('casca do app', () => {
     releasePost()
     await screen.findByText('Despesa salva.')
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Sair' }).disabled).toBe(false)
-    expect(document.activeElement).not.toBe(document.body)
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
   })
 })

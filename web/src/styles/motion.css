@@ -104,7 +104,7 @@
   }
 }
 
-/* Carteira: a barra cresce de `--bar-from` até o valor novo e o menu abre a partir do botão. */
+/* Carteira e Análises: a barra cresce de `--bar-from` até o valor novo e o menu abre a partir do botão. */
 .stage [aria-expanded='true'] > .menu-chevron {
   transform: rotate(180deg);
 }

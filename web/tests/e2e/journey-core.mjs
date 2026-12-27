@@ -13,6 +13,7 @@ import {
   filterCategory,
   formGeometry,
   ids,
+  readWeeks,
   selectors,
   signOut,
 } from './selectors.mjs'
@@ -152,8 +153,8 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await empty()
   await button(page, 'Importar extrato').waitFor()
   await navigation.getByRole('button', { name: 'Análises', ...exact }).press('Enter')
-  await heading('Análises financeiras').waitFor()
-  await heading('Fluxo de caixa').waitFor()
+  await heading('Análises').waitFor()
+  await empty()
   assert.equal(await chosenCategory(page), 'expense-food', 'O recorte de Planejamento deve seguir até Análises.')
   await filterCategory(page, '')
   await navigation.getByRole('button', { name: 'Carteira', ...exact }).click()
@@ -298,15 +299,17 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   await heading('Carteira').waitFor()
   await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
   await navigation.getByRole('button', { name: 'Análises', ...exact }).click()
-  await heading('Análises financeiras').waitFor()
-  await totals('-R$ 35,90', 'R$ 0,00', 'R$ 35,90')
-  assert.equal(
-    await page
-      .getByRole('list', { name: 'Movimentação por faixa de dias' })
-      .getByText(/despesas R\$\s35,90/)
-      .count(),
-    1,
-    'Gráfico de movimentação deve exibir despesa de R$ 35,90.',
+  await heading('Análises').waitFor()
+  assert.deepEqual(
+    (await page.locator(selectors.analyticsTotals).allTextContents()).map(clean),
+    ['R$ 35,90', 'R$ 0,00', '-R$ 35,90', 'R$ 35,90'],
+    'Análises deve mostrar o gasto, o que entrou, o que faltou e o maior gasto do mês.',
+  )
+  const weeks = await readWeeks(page)
+  assert.deepEqual(
+    weeks.filter(week => week.income || week.expense).map(({ income, expense }) => [income, expense]),
+    [[0, 3590]],
+    'Semana a semana deve ter a despesa de R$ 35,90 em uma faixa só.',
   )
   const tabReaches = async (name, message) => {
     await page.keyboard.press('Tab')
@@ -314,8 +317,8 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
     if (typeof name === 'string') assert.equal(label, name, message)
     else assert.match(label, name, message)
   }
-  await page.getByLabel('Categoria do resumo', exact).focus()
-  for (const name of ['Como o saldo é calculado?', 'Ver valores do gráfico', 'Ver lançamentos de Alimentação'])
+  await button(page, 'Próximo mês').focus()
+  for (const name of ['Ver lançamentos', /^Alimentação R\$ 35,90$/])
     await tabReaches(name, `Em Análises, o Tab seguinte deve focar "${name}".`)
   await navigation.getByRole('button', { name: 'Carteira', ...exact }).click()
   await heading('Carteira').waitFor()
@@ -498,7 +501,7 @@ export async function browseCoreJourney(browser, [a, b], screenshots, origin) {
   assert.equal(await text(expenseName).count(), 0, 'Lançamento da conta A não deve aparecer para a conta B.')
   await navigation.getByRole('button', { name: 'Análises', ...exact }).press('Enter')
   assert.equal(await chosenCategory(page), '', 'Filtro de categoria deve resetar ao trocar de conta.')
-  await totals('R$ 0,00', 'R$ 0,00', 'R$ 0,00')
+  await empty()
   await navigation.getByRole('button', { name: 'Carteira', ...exact }).press('Enter')
   await signOut(page)
   await login(a)

@@ -15,8 +15,8 @@ export function writeAmount(visual: HTMLElement, cents: number) {
   })
 }
 
-// Conta o saldo do valor anterior ao novo (ou de zero, ao entrar na tela). Na Carteira o saldo é sempre o do mês
-// inteiro e conta também de um mês a outro; em Análises, só dentro do mesmo recorte.
+// Conta o saldo da Carteira do valor anterior ao novo, também de um mês a outro, ou de zero ao entrar na tela.
+// É sempre o saldo do mês inteiro.
 export function useBalanceCount({
   display,
   failed,
@@ -29,15 +29,14 @@ export function useBalanceCount({
   visualRef: RefObject<HTMLSpanElement | null>
 }) {
   const balanceView = useRef<FinanceView | null>(null)
-  const previousBalance = useRef<{ data: Monthly; scope: string; cents: number } | null>(null)
+  const previousBalance = useRef<{ data: Monthly; cents: number } | null>(null)
   const countedResult = useRef<Monthly>(undefined)
   const interruptedCount = useRef(false)
   const wallet = view === 'wallet'
-  const data = wallet ? display?.whole : display?.data
-  const scope = wallet ? view : `${display?.query.month ?? ''}:${display?.query.category ?? ''}`
+  const data = display?.whole
 
   useLayoutEffect(() => {
-    if (failed || (!wallet && view !== 'analytics')) {
+    if (failed || !wallet) {
       balanceView.current = view
       previousBalance.current = null
       interruptedCount.current = false
@@ -48,12 +47,12 @@ export function useBalanceCount({
     balanceView.current = view
     const prior = previousBalance.current
     const cents = data.totals.balanceCents
-    previousBalance.current = { data, scope, cents }
+    previousBalance.current = { data, cents }
     const interrupted = interruptedCount.current
     interruptedCount.current = false
     const visual = visualRef.current
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
-    const from = entering ? 0 : prior?.scope === scope ? prior.cents : undefined
+    const from = entering ? 0 : prior?.cents
     if (!visual || motion.matches || (!entering && interrupted) || from === undefined || from === cents) return
 
     countedResult.current = data
@@ -100,7 +99,7 @@ export function useBalanceCount({
       if (surface) delete surface.dataset.balanceCrossing
       finish()
     }
-  }, [data, scope, failed, view, wallet, visualRef])
+  }, [data, failed, view, wallet, visualRef])
 
   return countedResult
 }

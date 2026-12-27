@@ -22,7 +22,6 @@ export function FinanceShell({
   onRegister,
   back,
   month,
-  toolbar,
   children,
 }: {
   view: FinanceView
@@ -30,10 +29,8 @@ export function FinanceShell({
   onRegister: (trigger: HTMLButtonElement) => void
   /** Volta à tela de origem, acima do título. */
   back?: ReactNode
-  /** Seletor de mês, alinhado à direita do título. */
+  /** Mês e, em Análises, categoria: alinhados à direita do título. */
   month?: ReactNode
-  /** Seletor secundário do recorte (categoria), numa linha abaixo do título. */
-  toolbar?: ReactNode
   children: ReactNode
 }) {
   const compact = useSyncExternalStore(subscribeCompact, isCompact, () => false)
@@ -99,7 +96,6 @@ export function FinanceShell({
             {month}
           </header>
         )}
-        {toolbar ? <div className="mb-4 empty:hidden">{toolbar}</div> : null}
         <div className="grid gap-6">{children}</div>
       </div>
       {compact ? <Navigation view={view} compact select={select} onRegister={onRegister} /> : null}

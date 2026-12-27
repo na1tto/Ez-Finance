@@ -165,7 +165,8 @@ export function browseFinanceCspJourney(browser, origin) {
     const button = name => page.getByRole('button', { name, exact: true })
 
     await open('/?area=analises', page.getByRole('list', { name: 'Movimentação por faixa de dias' }))
-    await checkBars('Análises', 2)
+    // Duas categorias e, na primeira faixa de dias, entrada e saída.
+    await checkBars('Análises', 4)
     await open('/?area=planejamento', page.getByRole('heading', { name: 'Com limite', exact: true }))
     // O do total, o de Alimentação, que passou do limite, e o de Transporte. A animação parte de uma variável em `style`.
     const rings = await page.locator('[data-ring-share]').evaluateAll(nodes =>
