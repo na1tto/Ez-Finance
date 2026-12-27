@@ -87,6 +87,8 @@ describe('filtro da lista', () => {
   it('não relê nem carrega; "Limpar" desfaz e devolve o foco', async () => {
     const { user, reads } = setup()
     await ready()
+    // A comparação com o mês anterior chega depois e também muda o topo.
+    await waitFor(() => expect(document.querySelector('[data-comparison="ready"]')).toBeTruthy())
     const top = document.querySelector('.wallet-hero')?.textContent
     await user.click(filter())
     await user.click(screen.getByRole('menuitemradio', { name: 'Rendimentos' }))

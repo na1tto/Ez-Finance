@@ -168,7 +168,7 @@ describe('FinanceScreen', () => {
     await within(dialog).findByRole('checkbox', { name: 'Farmácia Bem' })
     await user.click(within(dialog).getByRole('button', { name: 'Importar 2 lançamentos' }))
     await waitFor(() => expect(entry('Farmácia Bem')).toBeTruthy())
-    expect(document.activeElement).toBe(ledger())
+    await waitFor(() => expect(document.activeElement).toBe(ledger()))
   })
 
   it('sem conseguir reler depois de salvar no mês vazio, o foco vai a "Tentar de novo" e não repete a gravação', async () => {
