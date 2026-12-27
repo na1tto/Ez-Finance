@@ -20,6 +20,7 @@ export function FinanceShell({
   view,
   select,
   onRegister,
+  back,
   month,
   toolbar,
   children,
@@ -27,6 +28,8 @@ export function FinanceShell({
   view: FinanceView
   select: (view: FinanceView) => void
   onRegister: (trigger: HTMLButtonElement) => void
+  /** Volta à tela de origem, acima do título. */
+  back?: ReactNode
   /** Seletor de mês, alinhado à direita do título. */
   month?: ReactNode
   /** Seletor secundário do recorte (categoria), numa linha abaixo do título. */
@@ -84,6 +87,7 @@ export function FinanceShell({
         </aside>
       )}
       <div className="shell-main min-w-0 px-3 pt-2 lg:px-6 lg:pt-6 lg:pb-8">
+        {back}
         {compact ? (
           <div className="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3 px-1 max-[376px]:flex-col max-[376px]:items-start">
             {heading}

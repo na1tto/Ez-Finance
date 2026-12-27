@@ -25,8 +25,8 @@ export function useReportMotion({
   const revealed = useRef(new WeakSet<MonthData>())
   const animatedSave = useRef<Saved | null>(null)
 
-  // Na Carteira o relatório é o do mês inteiro: escolher categoria não o revela de novo.
-  const shown = view === 'wallet' ? monthly.display?.whole : monthly.display?.data
+  // Só Análises muda inteira com a categoria; nas outras telas, escolher uma não revela o relatório de novo.
+  const shown = view === 'analytics' ? monthly.display?.data : monthly.display?.whole
 
   useEffect(() => {
     if (!shown || monthly.failed || revealed.current.has(shown)) return

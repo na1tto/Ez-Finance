@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { categories, expenseCategories, incomeCategories, type Category } from '../model/categories'
-import { secondary, panel } from '../../ui/classes'
+import { heroAction, panel, secondary } from '../../ui/classes'
 import { Icon } from '../../ui/Icon'
 import { MenuOption } from './MenuOption'
 
@@ -23,13 +23,16 @@ function placeFor(button: HTMLElement, height: number) {
   return { up, maxHeight: Math.min(tallest, Math.max(up ? above : below, 0)) }
 }
 
-// Filtro da lista da Carteira. O foco entra na opção marcada e volta ao botão ao escolher ou desistir.
+// Filtro da lista, na Carteira e em Lançamentos. O foco entra na opção marcada e volta ao botão ao escolher ou desistir.
 export function CategoryMenu({
   category,
   select,
+  onHero = false,
 }: {
   category: Category | ''
   select: (category: Category | '') => void
+  /** Sobre o bloco lilás, à esquerda; no celular ocupa a largura inteira. */
+  onHero?: boolean
 }) {
   const name = category ? categories[category] : 'Categorias'
   const [open, setOpen] = useState(false)
@@ -115,7 +118,7 @@ export function CategoryMenu({
           event.preventDefault()
           setOpen(true)
         }}
-        className={`group inline-flex items-center gap-2 bg-(--surface-tint)! hover:bg-(--surface-hover)! aria-expanded:bg-(--surface-hover)! ${secondary}`}
+        className={`inline-flex items-center gap-2 ${onHero ? `aria-expanded:bg-(--surface-raised) max-sm:w-full max-sm:justify-between ${heroAction}` : `bg-(--surface-tint)! hover:bg-(--surface-hover)! aria-expanded:bg-(--surface-hover)! ${secondary}`}`}
       >
         <span className="min-w-0 [overflow-wrap:anywhere]">{name}</span>
         <Icon name="chevronDown" className="menu-chevron size-4" />
@@ -128,7 +131,7 @@ export function CategoryMenu({
           tabIndex={-1}
           onKeyDown={move}
           style={{ maxHeight: place.maxHeight }}
-          className={`category-menu absolute end-0 z-10 w-[min(18rem,calc(100vw-4rem))] overflow-y-auto overscroll-contain border border-(--border-panel) p-2 ${place.up ? 'category-menu-up bottom-full mb-2' : 'top-full mt-2'} ${panel}`}
+          className={`category-menu absolute ${onHero ? 'category-menu-start start-0 text-(--text-strong)' : 'end-0'} z-10 w-[min(18rem,calc(100vw-4rem))] overflow-y-auto overscroll-contain border border-(--border-panel) p-2 ${place.up ? 'category-menu-up bottom-full mb-2' : 'top-full mt-2'} ${panel}`}
         >
           <MenuOption category="" selected={category === ''} choose={choose} />
           {groups.map(({ name, options }) => (

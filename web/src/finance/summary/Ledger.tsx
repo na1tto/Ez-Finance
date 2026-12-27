@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { dayHeading } from '../model/dates'
+import { money } from '../model/money'
 import type { Item } from '../model/transaction'
 import { panel, subtitle } from '../../ui/classes'
 import { EntryRow } from './EntryRow'
@@ -7,13 +8,16 @@ import { EntryRow } from './EntryRow'
 // Daqui em diante a linha só é desenhada quando chega perto da tela: a lista pode ter centenas.
 const drawnAtOnce = 24
 
+// Entradas menos saídas, em centavos.
+const daySum = (items: Item[]) =>
+  items.reduce((sum, item) => sum + (item.kind === 'income' ? item.amountCents : -item.amountCents), 0)
+
 // Lançamentos por dia, na ordem em que a API manda (do mais novo ao mais antigo).
 export function Ledger({
   title,
   actions,
   notice,
   items,
-  empty,
   stale,
   open,
   locked,
@@ -23,8 +27,6 @@ export function Ledger({
   actions?: ReactNode
   notice?: ReactNode
   items: Item[]
-  /** No lugar da lista quando não há lançamento. */
-  empty: ReactNode
   /** Dado de uma leitura anterior: as linhas não abrem o lançamento. */
   stale: boolean
   open: (id: string) => void
@@ -46,20 +48,30 @@ export function Ledger({
         {actions}
       </div>
       {notice}
-      {items.length
-        ? [...days].map(([day, rows]) => (
-            <section key={day} aria-labelledby={`day-${day}`} className="mt-3 first-of-type:mt-1">
-              <h3 id={`day-${day}`} className="type-ui font-semibold text-(--text-muted)">
+      {items.length ? (
+        [...days].map(([day, rows]) => (
+          <section key={day} aria-labelledby={`day-${day}`} className="mt-3 first-of-type:mt-1">
+            <div className="flex items-baseline justify-between gap-3 type-ui text-(--text-muted)">
+              <h3 id={`day-${day}`} className="font-semibold">
                 {dayHeading(day)}
               </h3>
-              <ul role="list" className="mt-1">
-                {rows.map(({ item, far }) => (
-                  <EntryRow key={item.id} item={item} far={far} stale={stale} open={open} locked={locked} />
-                ))}
-              </ul>
-            </section>
-          ))
-        : empty}
+              {rows.length > 1 ? (
+                <p className="whitespace-nowrap tabular-nums">
+                  <span className="sr-only">Soma do dia: </span>
+                  {money(daySum(rows.map(row => row.item)))}
+                </p>
+              ) : null}
+            </div>
+            <ul role="list" className="mt-1">
+              {rows.map(({ item, far }) => (
+                <EntryRow key={item.id} item={item} far={far} stale={stale} open={open} locked={locked} />
+              ))}
+            </ul>
+          </section>
+        ))
+      ) : (
+        <p className="py-4 type-body font-semibold">Nenhum lançamento para este filtro.</p>
+      )}
     </section>
   )
 }

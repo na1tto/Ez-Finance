@@ -7,7 +7,7 @@ import type { useMonthly } from './useMonthly'
 type Display = ReturnType<typeof useMonthly>['display']
 
 // Escreve o valor nas três partes desenhadas por `Amount`.
-function write(visual: HTMLElement, cents: number) {
+export function writeAmount(visual: HTMLElement, cents: number) {
   const parts = moneyParts(cents)
   parts.forEach((part, index) => {
     const node = visual.children[index]
@@ -75,7 +75,7 @@ export function useBalanceCount({
       running = false
       cancelAnimationFrame(frame)
       motion.removeEventListener('change', finish)
-      write(visual, cents)
+      writeAmount(visual, cents)
       delete visual.dataset.counting
       if (surface) delete surface.dataset.balanceTone
     }
@@ -84,7 +84,7 @@ export function useBalanceCount({
       if (t === 1) return finish()
       const target = from + Math.round(delta * (1 - (1 - t) ** 3))
       displayed = Math.abs(delta) <= 10 && Math.abs(target - displayed) > 1 ? displayed + Math.sign(delta) : target
-      write(visual, displayed)
+      writeAmount(visual, displayed)
       if (surface?.dataset.balanceTone && balanceSign(displayed) === confirmedSign) {
         if (initialSign !== 'zero' && confirmedSign !== 'zero') surface.dataset.balanceCrossing = initialSign
         delete surface.dataset.balanceTone
@@ -92,7 +92,7 @@ export function useBalanceCount({
       frame = requestAnimationFrame(draw)
     }
     visual.dataset.counting = 'true'
-    write(visual, from)
+    writeAmount(visual, from)
     motion.addEventListener('change', finish)
     frame = requestAnimationFrame(draw)
     return () => {

@@ -106,7 +106,7 @@ async function openImport(user: ReturnType<typeof userEvent.setup>) {
 
 // A pergunta do rodapé, no próprio painel.
 const question = () => screen.getByRole('group', { name: /^(Descartar|A prévia|O que não foi)/ })
-const ledger = () => screen.getByRole('heading', { name: /^(Lançamentos|Histórico do período)$/, level: 2 })
+const ledger = () => screen.getByRole('heading', { name: 'Lançamentos', level: 2 })
 const entry = (description: string) => screen.getByRole('button', { name: new RegExp(description) })
 
 describe('FinanceScreen', () => {
@@ -311,8 +311,9 @@ describe('FinanceScreen', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Lançamentos' })).toBeTruthy()
     await waitFor(() => expect(document.getElementById('confirmed-scope')?.textContent).toContain('Alimentação'))
+    expect(screen.getByRole('heading', { level: 2, name: '1 lançamento' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Salário/ })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Voltar a Análises' }))
+    await user.click(screen.getByRole('button', { name: 'Voltar para Análises' }))
     await screen.findByRole('heading', { level: 1, name: 'Análises financeiras' })
 
     await user.click(nav().getByRole('button', { name: 'Planejamento' }))
@@ -320,7 +321,7 @@ describe('FinanceScreen', () => {
     const spending = await screen.findByRole('region', { name: 'Categorias por gasto' })
     await user.click(within(spending).getByRole('button', { name: 'Ver lançamentos de Alimentação' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Lançamentos' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Voltar a Análises' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Voltar para Análises' })).toBeNull()
 
     await user.click(nav().getByRole('button', { name: 'Configurações' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Configurações' })).toBeTruthy()
