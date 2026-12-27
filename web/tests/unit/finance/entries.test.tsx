@@ -104,7 +104,7 @@ describe('Lançamentos', () => {
     await waitFor(() => expect(calls).toHaveLength(3))
     await user.click(screen.getByRole('button', { name: 'Importar extrato' }))
     const dialog = screen.getByRole('dialog', { name: 'Importar extrato' })
-    expect(within(dialog).getByLabelText('Arquivo OFX')).toBeTruthy()
+    expect(within(dialog).getByLabelText('Escolha o arquivo do extrato')).toBeTruthy()
   })
 
   it('falha mantém o dado anterior sem abrir linhas; tentar de novo leva o foco ao resumo', async () => {
