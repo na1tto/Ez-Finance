@@ -83,7 +83,7 @@ export function SheetDialog({
         event.preventDefault()
         if (!locked) dismiss()
       }}
-      className={`sheet inset-x-0 top-auto bottom-0 w-full max-w-none rounded-b-none shadow-lg backdrop:bg-(--surface-backdrop) sm:start-auto sm:top-0 sm:h-dvh sm:max-h-none sm:w-[28.75rem] sm:rounded-tr-none sm:rounded-bl-lg h-[min(95dvh,45.625rem)] max-h-none flex-col overflow-hidden p-0 open:flex ${className} ${panel}`}
+      className={`sheet inset-x-0 top-auto bottom-0 w-full max-w-none rounded-b-none shadow-lg backdrop:bg-(--surface-backdrop) sm:start-auto sm:top-0 sm:h-dvh sm:max-h-none sm:w-[28.75rem] sm:rounded-tr-none sm:rounded-bl-lg h-[min(95dvh,45.625rem)] max-h-none flex-col overflow-hidden p-0 text-(--text-strong) open:flex ${className} ${panel}`}
     >
       {header}
       <div

@@ -204,6 +204,10 @@ export function browseFinanceCspJourney(browser, origin) {
 
     await button('Registrar').click()
     const dialog = page.locator(selectors.transactionDialog)
+    const [panelInk, pageInk] = await dialog.evaluate(node =>
+      [node, document.querySelector('.stage')].map(element => getComputedStyle(element).color),
+    )
+    assert.equal(panelInk, pageInk, 'O painel não usa a cor de texto da página.')
     await dialog.getByLabel('Descrição', { exact: true }).fill('Fixture de CSP')
     await amountField(page).fill('1234')
     await chooseCategory(page, 'expense-food')
