@@ -9,7 +9,7 @@ Leia antes de criar ou mudar interface. Aqui fica só o que exige julgamento; es
 - `web/src/ui/classes.ts`: receitas prontas (`hero`, `panel`, botões, campos, avisos). Reaproveite antes de montar classe nova.
 - `web/src/ui/`: peças compartilhadas (`SheetDialog`, `Field`, `CategoryIcon` e `goTo` em `motion.ts`). Só mova uma peça para cá quando outra área precisar dela.
 
-Figma: [Ez-Finance Design System](https://www.figma.com/design/ZECYkXctl5BbQy3Ae5W4Je/Ez-Finance-Design-System) (ainda mostra a identidade anterior; o código vence).
+Figma: [Ez-Finance Design System](https://www.figma.com/design/ZECYkXctl5BbQy3Ae5W4Je/Ez-Finance-Design-System) (mostra a identidade atual, com as propostas ainda no layout anterior; se divergir, o código vence).
 
 ## Decisões da identidade nova
 
