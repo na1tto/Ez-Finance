@@ -18,11 +18,16 @@ const rejected = (classes: string[]) =>
     classes.map(name => `'${name}'`),
   )
 
+async function lintRules(code: string, file = 'ui/Icon.tsx') {
+  const [result] = await eslint.lintText(code, { filePath: `${root}src/${file}` })
+  return result?.messages.map(({ line, ruleId }) => ({ line, ruleId })) ?? []
+}
+
 async function rejectedCode(classes: string[], expressions = classes, file = 'ui/Icon.tsx') {
   const code = expressions.map((value, index) => `export const c${String(index)} = ${value}`).join('\n')
-  const [result] = await eslint.lintText(code, { filePath: `${root}src/${file}` })
-  const lines = result?.messages.filter(({ ruleId }) => ruleId === 'no-restricted-syntax').map(({ line }) => line)
-  return classes.filter((_, index) => lines?.includes(index + 1))
+  const messages = await lintRules(code, file)
+  const lines = messages.filter(({ ruleId }) => ruleId === 'no-restricted-syntax').map(({ line }) => line)
+  return classes.filter((_, index) => lines.includes(index + 1))
 }
 
 const forbidden = [
@@ -47,6 +52,16 @@ const forbidden = [
   'truncate',
   'line-clamp-2',
   'uppercase',
+  'dark:bg-(--surface-raised)',
+  'sm:dark:text-(--text-strong)',
+  'light-dark(#fff, #000)',
+  'bg-[red]',
+  'border-[purple]',
+  '[padding:17px]',
+  '[color:red]',
+  '[font-size:13px]',
+  '[border-radius:6px]',
+  '[box-shadow:0_2px_4px_black]',
   'shadow-lg',
   'sm:drop-shadow-md',
   'shadow-(--shadow-card)',
@@ -124,17 +139,73 @@ it(
   async () => {
     const refused = [
       '() => <button type="button">Salvar</button>',
+      '() => <button type="button" className="px-4 py-2">Salvar</button>',
+      '() => <button type="button" className="min-h-8 px-4">Salvar</button>',
       '() => <input type="text" />',
       '() => <select className="mt-2" />',
     ]
     const accepted = [
       '(primary: string) => <button type="button" className={primary}>Salvar</button>',
+      '() => <button type="button" className="min-h-11 px-4">Salvar</button>',
+      '() => <button type="button" className="grid size-11 place-items-center">X</button>',
       '(field: string) => <input type="text" className={`${field} mt-0`} />',
       '(props: object) => <select {...props} />',
       '() => <input type="radio" className="peer sr-only" />',
     ]
     expect(await rejectedCode(refused)).toEqual(refused)
     expect(await rejectedCode(accepted)).toEqual([])
+  },
+  lintTimeout,
+)
+
+it(
+  'o lint restringe style inline a variável de animação ou medida dinâmica nas peças donas',
+  async () => {
+    const alwaysRefused = [
+      '() => <div style={{ padding: "17px" }} />',
+      '(x: string) => <div style={{ color: x }} />',
+      '(x: object) => <div style={x} />',
+      '(x: object) => <div style={{ ...x }} />',
+      '() => <div style={{ width: "50%" }} />',
+      '(x: string) => <div style={{ "--surface-raised": x } as React.CSSProperties} />',
+    ]
+    const dynamicMeasure = ['(n: number) => <div style={{ width: `${n}%` }} />']
+    const customVar = ['(n: number) => <div style={{ "--ring-from": `${n} 100` } as React.CSSProperties} />']
+    expect(await rejectedCode(alwaysRefused)).toEqual(alwaysRefused)
+    expect(await rejectedCode(dynamicMeasure)).toEqual(dynamicMeasure)
+    expect(await rejectedCode(customVar)).toEqual([])
+    expect(await rejectedCode(dynamicMeasure, undefined, 'finance/summary/GrowingBar.tsx')).toEqual([])
+    expect(await rejectedCode(alwaysRefused, undefined, 'finance/summary/GrowingBar.tsx')).toEqual(alwaysRefused)
+  },
+  lintTimeout,
+)
+
+it(
+  'o lint recusa token CSS inexistente e qualquer eslint-disable em src/',
+  async () => {
+    const missingTokens = await lintRules(
+      [
+        "export const a = 'bg-(--surface-card)'",
+        'export const b = `text-(--text-primary) px-(--page-gutter)`',
+        "export const c = 'bg-(--surface-raised) text-(--text-muted)'",
+      ].join('\n'),
+    )
+    expect(missingTokens.filter(({ ruleId }) => ruleId === 'ez/known-theme-token').map(({ line }) => line)).toEqual([
+      1, 2,
+    ])
+
+    const disabled = await lintRules(
+      [
+        '// eslint-disable-next-line no-restricted-syntax -- motivo',
+        "export const a = 'text-sm'",
+        '// eslint-disable-next-line no-console -- motivo',
+        'export const b = () => console.log(1)',
+      ].join('\n'),
+    )
+    const disableLines = disabled
+      .filter(({ ruleId }) => ruleId === '@eslint-community/eslint-comments/no-restricted-disable')
+      .map(({ line }) => line)
+    expect(disableLines).toEqual([1, 3])
   },
   lintTimeout,
 )
@@ -225,14 +296,17 @@ const withoutContrastPair = [
 it('todo papel de cor tem par de contraste ou isenção explicada', async () => {
   const css = await readFile(`${root}src/styles/theme.css`, 'utf8')
   const pairs = await readFile(`${root}tests/e2e/visual-contrast.mjs`, 'utf8')
-  const roles = [...css.matchAll(/^\s*--((?!art-)[\w-]+): (?:var\(--raw-|color-mix)/gm)].map(([, name = '']) => name)
+  const roles = [...css.matchAll(/^\s*--((?!art-)[\w-]+): (?:var\(--raw-|color-mix|light-dark)/gm)].map(
+    ([, name = '']) => name,
+  )
   const tested = new Set(pairs.match(/[a-z]+(?:-[a-z]+)*/g))
   expect(roles.length).toBeGreaterThan(0)
   expect(roles.filter(name => !tested.has(name)).map(name => `--${name}`)).toEqual(withoutContrastPair)
 })
 
-it('theme.css separa valores crus de papéis', async () => {
+it('theme.css declara color-scheme e separa valores crus de papéis', async () => {
   const css = (await readFile(`${root}src/styles/theme.css`, 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')
+  expect(css).toMatch(/^\s*color-scheme:\s*light(?:\s+dark)?;/m)
   const declarations = [...css.matchAll(/^\s*(--[\w-]+):\s*(.+);$/gm)].map(([, name = '', value = '']) => ({
     name,
     value,
@@ -242,7 +316,7 @@ it('theme.css separa valores crus de papéis', async () => {
   expect(raw.length).toBeGreaterThan(0)
   // Dois nomes para o mesmo valor cru são paleta inchada: o segundo nome devia ser um papel.
   expect(new Set(raw.map(({ value }) => value)).size).toBe(raw.length)
-  expect(roles.filter(({ value }) => value.includes('#'))).toEqual([])
+  expect(roles.filter(({ value }) => /#|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/.test(value))).toEqual([])
   expect(raw.filter(({ name }) => !roles.some(({ value }) => value.includes(`var(${name})`)))).toEqual([])
   const outsideRoles = css.split('\n').filter(line => line.includes('var(--raw-') && !/^\s*--[\w-]+:/.test(line))
   expect(outsideRoles).toEqual([])

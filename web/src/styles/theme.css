@@ -1,8 +1,11 @@
 /*
  * Camada 1: valores crus. Cor literal só aqui e no bloco das categorias, e só os papéis leem `--raw-*`.
  * Antes de acrescentar um valor aqui, procure um papel que já resolva a intenção.
+ * Para ativar tema escuro no futuro, troque `color-scheme` para `light dark` e use `light-dark(var(--raw-...), var(--raw-...))`
+ * nos papéis abaixo: os componentes não mudam e `visual-contrast.mjs` passa a validar os dois esquemas.
  */
 .stage {
+  color-scheme: light;
   --raw-green-600: #0b6b43;
   --raw-green-900: #0c3826;
   --raw-ink-500: #56645c;
