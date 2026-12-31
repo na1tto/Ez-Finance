@@ -72,32 +72,44 @@ try {
       4.5,
     ],
   ]
-  const rows = await page.evaluate(groups => {
-    const sample = document.querySelector('.stage').appendChild(document.createElement('span'))
-    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
-    function luminance(token) {
-      if (!getComputedStyle(sample).getPropertyValue(`--${token}`).trim()) throw Error(`Token ausente: ${token}`)
-      sample.style.color = `var(--${token})`
-      ctx.fillStyle = getComputedStyle(sample).color
-      ctx.fillRect(0, 0, 1, 1)
-      const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, v => {
-        const s = v / 255
-        return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
-      })
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  const schemes = await page.evaluate(() => {
+    const declared = getComputedStyle(document.querySelector('.stage')).colorScheme.split(/\s+/)
+    const active = ['light', 'dark'].filter(scheme => declared.includes(scheme))
+    return active.length > 0 ? active : ['light']
+  })
+  for (const scheme of schemes) {
+    await page.emulateMedia({ colorScheme: scheme })
+    const rows = await page.evaluate(groups => {
+      const sample = document.querySelector('.stage').appendChild(document.createElement('span'))
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+      function luminance(token) {
+        if (!getComputedStyle(sample).getPropertyValue(`--${token}`).trim()) throw Error(`Token ausente: ${token}`)
+        sample.style.color = `var(--${token})`
+        ctx.fillStyle = getComputedStyle(sample).color
+        ctx.fillRect(0, 0, 1, 1)
+        const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, v => {
+          const s = v / 255
+          return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+      }
+      try {
+        return groups.flatMap(([inks, surfaces, minimum]) =>
+          inks.split(' ').flatMap(ink =>
+            surfaces.split(' ').map(surface => {
+              const [low, high] = [luminance(ink), luminance(surface)].sort((a, b) => a - b)
+              return { ink, surface, minimum, ratio: (high + 0.05) / (low + 0.05) }
+            }),
+          ),
+        )
+      } finally {
+        sample.remove()
+      }
+    }, groups)
+    for (const { ink, surface, minimum, ratio } of rows) {
+      console.log(`[${scheme}] ${ink}/${surface}: ${ratio.toFixed(2)}:1`)
+      assert.ok(ratio >= minimum, `Contraste abaixo de ${minimum}:1 (${scheme}: ${ink}/${surface})`)
     }
-    return groups.flatMap(([inks, surfaces, minimum]) =>
-      inks.split(' ').flatMap(ink =>
-        surfaces.split(' ').map(surface => {
-          const [low, high] = [luminance(ink), luminance(surface)].sort((a, b) => a - b)
-          return { ink, surface, minimum, ratio: (high + 0.05) / (low + 0.05) }
-        }),
-      ),
-    )
-  }, groups)
-  for (const { ink, surface, minimum, ratio } of rows) {
-    console.log(`${ink}/${surface}: ${ratio.toFixed(2)}:1`)
-    assert.ok(ratio >= minimum, `Contraste abaixo de ${minimum}:1 (${ink}/${surface})`)
   }
 } finally {
   await browser.close()

@@ -5,7 +5,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
 
 const colorLiteral =
-  /#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/
+  /#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|light-dark)\(/
 
 function colorLines(css: string) {
   return css
@@ -15,8 +15,13 @@ function colorLines(css: string) {
 }
 
 it('reconhece cores literais e ignora ids e variáveis', () => {
-  const css = ['a { color: #0a0; }', 'b { fill: oklch(0.5 0 0); }', '#ledger-title { color: var(--ink); }'].join('\n')
-  expect(colorLines(css).map(({ line }) => line)).toEqual([1, 2])
+  const css = [
+    'a { color: #0a0; }',
+    'b { fill: oklch(0.5 0 0); }',
+    'c { color: light-dark(var(--a), var(--b)); }',
+    '#ledger-title { color: var(--ink); }',
+  ].join('\n')
+  expect(colorLines(css).map(({ line }) => line)).toEqual([1, 2, 3])
 })
 
 it('nenhum CSS de web/src fora de theme.css declara cor literal', async () => {

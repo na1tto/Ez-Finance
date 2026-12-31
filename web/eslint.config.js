@@ -1,4 +1,5 @@
 // ESLint 9 (flat config) do front-end. Rodado por `npm run lint` e por `make ci-web` com --max-warnings=0.
+import { readFileSync } from 'node:fs'
 import comments from '@eslint-community/eslint-plugin-eslint-comments/configs'
 import js from '@eslint/js'
 import jsxA11y from 'eslint-plugin-jsx-a11y'
@@ -21,9 +22,41 @@ const areaImports = {
   ],
 }
 
+// Tokens declarados em styles/theme.css: detectar nome inexistente no lint evita esperar pelos testes.
+const themeCss = readFileSync(new URL('./src/styles/theme.css', import.meta.url), 'utf8')
+const themeTokens = new Set([...themeCss.matchAll(/(--[\w-]+):/g)].map(([, name]) => name))
+
+const ezPlugin = {
+  rules: {
+    'known-theme-token': {
+      meta: { type: 'problem', schema: [] },
+      create(context) {
+        function check(node, text) {
+          for (const [, token] of text.matchAll(/\((--[a-z][\w-]*)\)/g)) {
+            if (!themeTokens.has(token)) {
+              context.report({
+                node,
+                message: `Token CSS "${token}" não existe em styles/theme.css. Use um papel já declarado lá.`,
+              })
+            }
+          }
+        }
+        return {
+          Literal(node) {
+            if (typeof node.value === 'string') check(node, node.value)
+          },
+          TemplateElement(node) {
+            check(node, node.value.raw)
+          },
+        }
+      },
+    },
+  },
+}
+
 // Cores só em styles/theme.css, por função: nada de hex nem funções de cor no código TS/TSX.
 const colorLiteral =
-  '/#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\\w-])|\\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(/'
+  '/#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\\w-])|\\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|light-dark)\\(/'
 const colorMessage =
   'Cores ficam em styles/theme.css como variáveis por função; par novo de cores entra em `npm --prefix web run test:contrast`.'
 const colorRules = [
@@ -58,6 +91,18 @@ const never = [
     'Nunca corte valor ou descrição: deixe quebrar com [overflow-wrap:anywhere].',
   ],
   [/(?<![\w-])uppercase(?![\w-])/, 'Caixa alta só pelo degrau type-caps.'],
+  [
+    /(?<![\w-])dark:/,
+    'Nunca variante dark: em componente: o tema claro/escuro mora nos papéis de styles/theme.css com light-dark().',
+  ],
+  [
+    /(?<![\w-])(bg|border|fill|stroke|outline|ring|decoration|divide|accent|from|via|to)-\[/,
+    'Nunca valor arbitrário de cor ou borda: use um papel de styles/theme.css (surface-, border-, text-).',
+  ],
+  [
+    /\[(color|background(-[a-z]+)?|padding(-[a-z]+)?|margin(-[a-z]+)?|gap|row-gap|column-gap|font-(size|family|weight)|line-height|letter-spacing|border-(radius|color)|box-shadow|text-transform):/,
+    'Nunca propriedade visual arbitrária em colchetes: use os papéis de styles/theme.css, degraus type-* ou receitas de ui/classes.ts.',
+  ],
 ]
 const classRules = ([pattern, message]) => [
   { selector: `Literal[value=${pattern}]`, message },
@@ -95,11 +140,54 @@ const owned = [
   },
 ]
 
-// Peças com dono: rolagem, diálogo e animação já têm uma versão pronta.
+// Peças com dono: rolagem, diálogo, animação e medida inline já têm lugar certo.
 const scrollCall = '/^scroll(IntoView|To|By)$/'
 const scrollMessage = 'Role com goTo(elemento), de ui/motion.ts: rola só se precisar e destaca o destino.'
 const motionMessage =
   'Animação mora em styles/ (motion.css ou theme.css): crie a classe lá e toque-a com playOnce ou goTo, de ui/motion.ts.'
+const styleMessage =
+  'Estilo inline só para variável CSS de animação (--bar-from, --ring-from) ou medida dinâmica nas peças donas; use classes do sistema.'
+const styleRules = [
+  {
+    selector: "JSXAttribute[name.name='style'] > Literal",
+    message: styleMessage,
+  },
+  {
+    selector: "JSXAttribute[name.name='style'] > JSXExpressionContainer > :not(ObjectExpression):not(TSAsExpression)",
+    message: styleMessage,
+  },
+  {
+    selector:
+      "JSXAttribute[name.name='style'] > JSXExpressionContainer > TSAsExpression[expression.type!='ObjectExpression']",
+    message: styleMessage,
+  },
+  {
+    selector: "JSXAttribute[name.name='style'] ObjectExpression > SpreadElement",
+    message: styleMessage,
+  },
+  {
+    selector: "JSXAttribute[name.name='style'] Property[value.type='Literal']",
+    message: styleMessage,
+  },
+  {
+    selector: "JSXAttribute[name.name='style'] Property[value.type='TemplateLiteral'][value.expressions.length=0]",
+    message: styleMessage,
+  },
+  {
+    selector:
+      "JSXAttribute[name.name='style'] Property[key.value=/^--(raw|surface|text|border|category|flow|art|shadow)-|^--focus$/]",
+    message: 'Nunca sobrescreva papéis do tema em style inline: declare a intenção em styles/theme.css.',
+  },
+  {
+    selector: "JSXAttribute[name.name='style'] Property[key.type='Literal'][key.value!=/^--/]",
+    message: styleMessage,
+  },
+  {
+    selector:
+      "JSXAttribute[name.name='style'] Property[key.type='Identifier'][key.name!=/^(width|maxHeight|gridTemplateRows|animationDelay|animationDuration)$/]",
+    message: styleMessage,
+  },
+]
 const pieces = [
   {
     files: ['src/ui/motion.ts'],
@@ -123,13 +211,34 @@ const pieces = [
       },
     ],
   },
+  {
+    files: [
+      'src/finance/editor/CategoryPicker.tsx',
+      'src/finance/import/ImportFooter.tsx',
+      'src/finance/summary/CategoryMenu.tsx',
+      'src/finance/summary/GrowingBar.tsx',
+      'src/ui/Toast.tsx',
+    ],
+    rules: [
+      {
+        selector: "JSXAttribute[name.name='style'] Property[key.type='Identifier']",
+        message: styleMessage,
+      },
+    ],
+  },
 ]
 
-// Controle sem as classes do sistema sai com a aparência do navegador.
+// Controle sem as classes do sistema sai com a aparência do navegador ou abaixo do alvo de 44 px.
 const controlRules = [
   {
     selector: "JSXOpeningElement[name.name='button']:not(:has(JSXAttribute[name.name='className']))",
     message: 'Botão usa uma classe de ui/classes.ts (primary, secondary, destructive, textAction).',
+  },
+  {
+    selector:
+      "JSXOpeningElement[name.name='button']:has(JSXAttribute[name.name='className'] > Literal[value!=/(?<![\\w-])((min-h|size)-(1[1-9]|[2-9]\\d)|min-h-\\[(?:2\\.75|[3-9](?:\\.\\d+)?)rem\\])(?![\\w-])/])",
+    message:
+      'Botão usa uma receita de ui/classes.ts (primary, secondary, destructive, textAction, roundButton) ou alvo mínimo de 44 px (min-h-11 ou size-11).',
   },
   {
     selector:
@@ -167,7 +276,7 @@ const urlRules = [
   { selector: `MemberExpression[object.property.name='location'][property.name=${urlParts}]`, message: urlMessage },
 ]
 
-const commonRules = [...colorRules, ...designRules, ...controlRules, ...splitClassRules, ...schemaRules]
+const commonRules = [...colorRules, ...designRules, ...styleRules, ...controlRules, ...splitClassRules, ...schemaRules]
 const owners = [...owned, ...pieces]
 const sourceRules = [...commonRules, ...owners.flatMap(({ rules }) => rules)]
 // Um arquivo pode ter mais de uma posse, e no ESLint a última configuração vence: a dele tira todas de uma vez.
@@ -200,12 +309,15 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    plugins: { react, 'react-hooks': reactHooks, 'jsx-a11y': jsxA11y },
+    plugins: { ez: ezPlugin, react, 'react-hooks': reactHooks, 'jsx-a11y': jsxA11y },
     languageOptions: { globals: globals.browser },
     settings: { react: { version: 'detect' } },
     rules: {
       ...reactHooks.configs.recommended.rules,
       ...jsxA11y.flatConfigs.recommended.rules,
+      'ez/known-theme-token': 'error',
+      // Silenciar lint no código de produção esconde lacuna do sistema visual ou de arquitetura: exceção vira posse aqui.
+      '@eslint-community/eslint-comments/no-restricted-disable': ['error', '*'],
       'react-hooks/exhaustive-deps': 'error',
       'react/no-multi-comp': 'error',
       'react/jsx-key': 'error',
@@ -271,6 +383,14 @@ export default tseslint.config(
   {
     files: ['*.{js,ts}', 'tests/**/*.{js,mjs,ts,tsx}'],
     languageOptions: { globals: globals.node },
+    rules: {
+      '@eslint-community/eslint-comments/no-restricted-disable': [
+        'error',
+        'no-restricted-syntax',
+        'no-restricted-imports',
+        'ez/*',
+      ],
+    },
   },
   {
     // As jornadas Playwright também executam funções dentro da página (page.evaluate).
