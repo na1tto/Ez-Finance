@@ -116,7 +116,7 @@ A conta de deploy continua única, com as mesmas variáveis de repositório.
 
 ## Adotar uma base que já tem dados
 
-O início rápido do README vale só para banco novo. Tabelas com o mesmo nome não provam compatibilidade.
+O “Como rodar” do README vale só para banco novo. Tabelas com o mesmo nome não provam compatibilidade.
 
 1. Confirme projeto, instância e portas, e que nenhum comando atinge um banco remoto.
 2. Tenha um backup que inclua Auth e demonstre a restauração em ambiente isolado.
@@ -124,6 +124,19 @@ O início rápido do README vale só para banco novo. Tabelas com o mesmo nome n
 4. Divergiu: escreva uma migration incremental e prove que os dados se preservam. Nunca edite uma migration aplicada.
 5. É idêntica: decida com o responsável como registrar a versão. `migration repair` muda o histórico, não prova equivalência.
 6. Rode `make test-sql` e `make integration` com duas contas fictícias na cópia. Só então marque a janela.
+
+## Diagnóstico local
+
+Abra `http://127.0.0.1:5173/diagnostico` ou consulte:
+
+```sh
+curl -i http://127.0.0.1:5173/v1/health
+curl -i http://127.0.0.1:5173/v1/ready
+```
+
+`health` diz se o processo responde; `ready`, se o banco aceita a conexão com o papel exigido. Com `unsafe_database_role` ou `database_role_permission_denied` no log, reinicie a API pelo `make api`, que cria o login dedicado. Depois, repita a gravação no formulário ainda aberto, para manter o UUID original.
+
+Não publique a saída completa do CLI do Supabase: ela pode trazer credenciais administrativas locais. E não rode `make integration`, `make smoke` nem `make test-web` contra uma base com dados sem revisão.
 
 ## Manutenção manual
 
